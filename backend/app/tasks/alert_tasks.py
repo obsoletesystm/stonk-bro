@@ -27,18 +27,19 @@ class DatabaseTask(Task):
 @celery_app.task(bind=True, base=DatabaseTask, name="check_alerts")
 def check_all_alerts_task(self):
     """
-    Check all active alerts (price and news) and trigger notifications
+    Check all active price alerts and trigger notifications. News alerts belong to
+    check_news_alerts: if both tasks checked them, one alert could trigger twice.
 
     This task:
-    1. Gets all active price and news alerts
+    1. Gets all active price alerts
     2. Checks each alert's condition
     3. Triggers alerts that meet their conditions
     4. Sends email notifications for triggered alerts
     """
-    print("Starting alert check (price + news)...")
+    print("Starting price alert check...")
 
     try:
-        triggered = AlertService.check_all_active_alerts(self.db, include_news=True)
+        triggered = AlertService.check_all_active_alerts(self.db, include_news=False)  # check_news_alerts owns news alerts
 
         print(f"Checked alerts. Triggered: {len(triggered)}")
 

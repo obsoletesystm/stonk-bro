@@ -5,6 +5,7 @@ import re
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timedelta
 import requests
+from celery.exceptions import SoftTimeLimitExceeded
 from sqlalchemy.orm import Session
 from sqlalchemy import cast, Text
 
@@ -266,6 +267,8 @@ class NewsFetcher:
                 article.analyzed_at = datetime.now()
                 self.db.commit()
                 scored += 1
+            except SoftTimeLimitExceeded:
+                raise  # stop here: what is scored is saved, the rest is picked up next run
             except Exception as e:
                 logger.error(f"Error scoring article {article.id}: {e}")
                 self.db.rollback()
