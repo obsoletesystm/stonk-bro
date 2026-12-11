@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: api}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # ml-models PVC is ReadWriteOnce
+  selector:
+    matchLabels: {app: stonk-bro, component: api}
+  template:
+    metadata:
+      labels: {app: stonk-bro, component: api}
+    spec:
+      initContainers:
+        # Waits for Postgres, creates the timescaledb extension, then applies Alembic migrations on every rollout.
+        - name: migrate
+          image: localhost:30500/stonk-bro/api:0.1.4
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h postgres -U "$POSTGRES_USER" -d "$POSTGRES_DB"; do sleep 3; done
+              psql "$DATABASE_URL" -c 'CREATE EXTENSION IF NOT EXISTS timescaledb'
+              alembic upgrade head
+          envFrom:
+            - secretRef: {name: stonk-bro-secrets}
+            - configMapRef: {name: stonk-bro-config}
+      containers:
+        - name: api
+          image: localhost:30500/stonk-bro/api:0.1.4
+          imagePullPolicy: IfNotPresent
+          command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef: {name: stonk-bro-secrets}
+            - configMapRef: {name: stonk-bro-config}
+          readinessProbe:
+            httpGet: {path: /ready, port: 8000}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests: {memory: 512Mi, cpu: 100m}
+            limits: {memory: 2Gi, cpu: "1"}
+          volumeMounts:
+            - name: ml-models
+              mountPath: /app/ml/artifacts
+      volumes:
+        - name: ml-models
+          persistentVolumeClaim:
+            claimName: ml-models

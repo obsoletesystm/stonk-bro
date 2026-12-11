@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     LOG_LEVEL: str = "info"
 
+    # Browser origins allowed to call the API (comma separated)
+    CORS_ORIGINS: str = "http://localhost:3000,http://stonks.local"
+
     # Database
     DATABASE_URL: str
 
@@ -21,6 +24,17 @@ class Settings(BaseSettings):
     # API Keys
     ALPHA_VANTAGE_KEY: Optional[str] = None
     NEWS_API_KEY: Optional[str] = None
+
+    # Reddit API (PRAW)
+    REDDIT_CLIENT_ID: Optional[str] = None
+    REDDIT_CLIENT_SECRET: Optional[str] = None
+    REDDIT_USER_AGENT: str = "stonk-bro:v1.0.0 (by /u/your_username)"
+
+    # Ollama (sentiment analysis)
+    OLLAMA_URL: str = "http://ollama.ollama.svc.cluster.local:11434"
+    OLLAMA_MODEL: str = "qwen2.5:3b"
+    # qwen2.5:3b answers an empty list for company extraction; llama3.2:3b does not
+    OLLAMA_EXTRACT_MODEL: str = "llama3.2:3b"
 
     # TFSA Settings
     TFSA_BIRTH_YEAR: int = 1990

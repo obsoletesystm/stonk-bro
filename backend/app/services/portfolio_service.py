@@ -1,4 +1,5 @@
 """Portfolio business logic"""
+from decimal import Decimal
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from fastapi import HTTPException, status
@@ -14,6 +15,15 @@ from app.schemas.portfolio import (
     PortfolioPerformance,
     HoldingResponse
 )
+
+
+def _d(x) -> Decimal:
+    """Float or Decimal to Decimal without binary float noise."""
+    return Decimal(str(x))
+
+
+_SHARES_Q = Decimal("0.00000001")
+_MONEY_Q = Decimal("0.000001")
 
 
 class PortfolioService:
@@ -153,63 +163,65 @@ class PortfolioService:
                 detail=f"Portfolio {transaction.portfolio_id} not found"
             )
 
-        # Calculate total amount
-        total_amount = (transaction.shares * transaction.price_per_share) + transaction.fees
+        symbol = transaction.symbol.upper()
+        shares = _d(transaction.shares)
+        price = _d(transaction.price_per_share)
+        fees = _d(transaction.fees)
+        is_buy = transaction.transaction_type == TransactionType.BUY
+        is_sell = transaction.transaction_type == TransactionType.SELL
 
-        # Create transaction record
-        db_transaction = Transaction(
-            portfolio_id=transaction.portfolio_id,
-            symbol=transaction.symbol.upper(),
-            transaction_type=transaction.transaction_type,
-            shares=transaction.shares,
-            price_per_share=transaction.price_per_share,
-            total_amount=total_amount,
-            fees=transaction.fees,
-            transaction_date=transaction.transaction_date,
-            notes=transaction.notes
-        )
-        db.add(db_transaction)
+        # Buy pays fees on top, sell receives proceeds minus fees
+        gross = shares * price
+        total_amount = gross - fees if is_sell else gross + fees
 
-        # Update or create holding
         holding = db.query(PortfolioHolding).filter(
             PortfolioHolding.portfolio_id == transaction.portfolio_id,
-            PortfolioHolding.symbol == transaction.symbol.upper()
+            PortfolioHolding.symbol == symbol
         ).first()
 
-        if transaction.transaction_type == TransactionType.BUY:
+        if is_buy:
             if holding:
-                # Update average cost and shares
-                total_cost = (holding.shares * holding.average_cost) + total_amount
-                total_shares = holding.shares + transaction.shares
-                holding.average_cost = total_cost / total_shares
-                holding.shares = total_shares
+                total_shares = _d(holding.shares) + shares
+                holding.average_cost = ((_d(holding.shares) * _d(holding.average_cost) + total_amount)
+                                        / total_shares).quantize(_MONEY_Q)
+                holding.shares = total_shares.quantize(_SHARES_Q)
             else:
-                # Create new holding
-                holding = PortfolioHolding(
+                db.add(PortfolioHolding(
                     portfolio_id=transaction.portfolio_id,
-                    symbol=transaction.symbol.upper(),
-                    shares=transaction.shares,
-                    average_cost=transaction.price_per_share + (transaction.fees / transaction.shares)
-                )
-                db.add(holding)
-
-        elif transaction.transaction_type == TransactionType.SELL:
+                    symbol=symbol,
+                    shares=shares.quantize(_SHARES_Q),
+                    average_cost=(total_amount / shares).quantize(_MONEY_Q)
+                ))
+        elif is_sell:
             if not holding:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"No holding found for {transaction.symbol}"
                 )
-            if holding.shares < transaction.shares:
+            if _d(holding.shares) < shares:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Insufficient shares. Have {holding.shares}, trying to sell {transaction.shares}"
                 )
 
-            holding.shares -= transaction.shares
-
-            # If no shares left, delete holding
-            if holding.shares == 0:
+            remaining = (_d(holding.shares) - shares).quantize(_SHARES_Q)
+            if remaining == 0:
                 db.delete(holding)
+            else:
+                holding.shares = remaining
+
+        db_transaction = Transaction(
+            portfolio_id=transaction.portfolio_id,
+            symbol=symbol,
+            transaction_type=transaction.transaction_type,
+            shares=shares,
+            price_per_share=price,
+            total_amount=total_amount.quantize(_MONEY_Q),
+            fees=fees,
+            transaction_date=transaction.transaction_date,
+            notes=transaction.notes
+        )
+        db.add(db_transaction)
 
         db.commit()
         db.refresh(db_transaction)

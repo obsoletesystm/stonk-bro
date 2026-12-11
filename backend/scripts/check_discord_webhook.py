@@ -1,5 +1,8 @@
 """Test Discord webhook integration"""
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.utils.discord import (
     send_discord_webhook,
     send_price_alert_discord,

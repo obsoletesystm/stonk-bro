@@ -39,7 +39,7 @@ You can test your Discord webhook using the provided test script:
 
 ```bash
 # From the backend directory
-docker exec stonk-api python test_discord_webhook.py
+docker exec stonk-api python scripts/check_discord_webhook.py
 ```
 
 This will send a test message to your Discord channel.

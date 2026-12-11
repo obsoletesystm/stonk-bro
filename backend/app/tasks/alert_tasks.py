@@ -1,4 +1,5 @@
 """Alert-related Celery tasks"""
+import os
 from celery import Task
 from app.celery_app import celery_app
 from app.core.db import SessionLocal
@@ -116,7 +117,15 @@ def check_news_alerts_task(self):
         }
 
 
-@celery_app.task(bind=True, base=DatabaseTask, name="send_alert_notification")
+@celery_app.task(
+    bind=True,
+    base=DatabaseTask,
+    name="send_alert_notification",
+    autoretry_for=(Exception,),
+    max_retries=5,
+    retry_backoff=True,
+    retry_backoff_max=600,
+)
 def send_alert_notification_task(
     self,
     alert_id: int,
@@ -147,6 +156,11 @@ def send_alert_notification_task(
     """
     print(f"Sending {alert_type} notification for alert {alert_id} ({symbol})...")
 
+    # Nothing can succeed without a webhook, so skip instead of retrying
+    if not os.getenv("DISCORD_WEBHOOK_URL"):
+        print("DISCORD_WEBHOOK_URL not set; notification skipped")
+        return {"status": "skipped", "alert_id": alert_id, "reason": "no_webhook"}
+
     try:
         # Send Discord notification based on alert type
         if alert_type == "news":
@@ -169,21 +183,19 @@ def send_alert_notification_task(
                 message=message
             )
 
-        # Mark notification as sent in database
-        if success and history_id:
+        # Raise so Celery retries; the alert is already TRIGGERED and is never checked again
+        if not success:
+            raise RuntimeError(f"{alert_type} notification failed for alert {alert_id}")
+
+        if history_id:
             AlertService.mark_notification_sent(self.db, history_id)
 
         return {
-            "status": "success" if success else "failed",
+            "status": "success",
             "alert_id": alert_id,
             "symbol": symbol,
             "alert_type": alert_type
         }
-
     except Exception as e:
         print(f"Error sending notification for alert {alert_id}: {e}")
-        return {
-            "status": "error",
-            "alert_id": alert_id,
-            "error": str(e)
-        }
+        raise

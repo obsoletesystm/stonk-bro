@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: worker}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: stonk-bro, component: worker}
+  template:
+    metadata:
+      labels: {app: stonk-bro, component: worker}
+    spec:
+      containers:
+        - name: worker
+          image: localhost:30500/stonk-bro/api:0.1.4
+          imagePullPolicy: IfNotPresent
+          command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+          envFrom:
+            - secretRef: {name: stonk-bro-secrets}
+            - configMapRef: {name: stonk-bro-config}
+          resources:
+            requests: {memory: 512Mi, cpu: 100m}
+            limits: {memory: 4Gi, cpu: "2"}
+          volumeMounts:
+            - name: ml-models
+              mountPath: /app/ml/artifacts
+      volumes:
+        - name: ml-models
+          persistentVolumeClaim:
+            claimName: ml-models

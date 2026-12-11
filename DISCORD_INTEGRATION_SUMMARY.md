@@ -17,7 +17,7 @@ The alert notification system has been updated to use Discord webhooks instead o
    - Troubleshooting guide
    - Security notes
 
-3. **`backend/test_discord_webhook.py`** - Test script
+3. **`backend/scripts/check_discord_webhook.py`** - Test script
    - Tests simple messages
    - Tests price alerts (positive/negative)
    - Tests news alerts (positive/negative/neutral sentiment)
@@ -62,7 +62,7 @@ docker compose restart api celery-worker
 ### 4. Test It
 
 ```bash
-docker exec stonk-api python test_discord_webhook.py
+docker exec stonk-api python scripts/check_discord_webhook.py
 ```
 
 Check your Discord channel - you should see test messages!

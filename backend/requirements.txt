@@ -16,6 +16,7 @@ hiredis==2.3.2
 
 # Task Queue
 celery==5.3.6
+kombu==5.3.7  # newer kombu needs redis-py>=6.1
 
 # Data Processing
 pandas==2.2.0
@@ -25,6 +26,9 @@ polars==0.20.6
 # Market Data
 yfinance==0.2.35
 requests==2.31.0
+beautifulsoup4==4.12.3  # Web scraping
+praw==7.7.1  # Reddit API
+feedparser==6.0.11  # RSS feed parsing
 
 # Technical Analysis
 # Implementing indicators using pure pandas/numpy (no external dependencies needed)
@@ -40,10 +44,6 @@ torch==2.0.1
 # Time Series
 statsmodels==0.14.1
 prophet==1.1.5
-
-# NLP / Sentiment
-transformers==4.36.2
-sentencepiece==0.1.99
 
 # Utilities
 python-dotenv==1.0.0

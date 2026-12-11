@@ -14,9 +14,7 @@ LOG_DIR=/var/log/stonk-bro
 
 # ===== Daily Operations =====
 
-# Update daily stock prices (5:00 PM ET weekdays, after market close)
-# Runs Monday-Friday
-0 17 * * 1-5 cd $STONK_DIR && docker compose exec -T api python scripts/update_daily_prices.py >> $LOG_DIR/daily-update.log 2>&1
+# Daily prices and alert checks run in celery beat (see app/celery_app.py).
 
 # ===== Weekly Operations =====
 
@@ -28,16 +26,10 @@ LOG_DIR=/var/log/stonk-bro
 # Fetch news (every 6 hours)
 # 0 */6 * * * cd $STONK_DIR && docker compose exec -T api python scripts/fetch_news.py >> $LOG_DIR/news.log 2>&1
 
-# Check alerts (every 15 minutes during market hours: 9:30 AM - 4:00 PM ET)
-*/15 9-16 * * 1-5 cd $STONK_DIR && docker compose exec -T api python scripts/check_alerts.py >> $LOG_DIR/alerts.log 2>&1
-
 # ===== Maintenance =====
 
 # Daily database backup (3:00 AM)
 0 3 * * * $STONK_DIR/scripts/backup.sh /backups/stonk-bro >> $LOG_DIR/backup.log 2>&1
-
-# Weekly cleanup of old data (Sunday 4:00 AM - keep 2 years)
-0 4 * * 0 cd $STONK_DIR && docker compose exec -T api python scripts/cleanup_old_data.py --days 730 >> $LOG_DIR/cleanup.log 2>&1
 
 # Weekly health check (Sunday 5:00 AM)
 0 5 * * 0 $STONK_DIR/scripts/healthcheck.sh >> $LOG_DIR/healthcheck.log 2>&1

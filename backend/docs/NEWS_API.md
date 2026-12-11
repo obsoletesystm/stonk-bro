@@ -5,7 +5,7 @@ The News & Sentiment Analysis API provides comprehensive financial news aggregat
 ## Features
 
 - **News Aggregation**: Fetch news from multiple sources (NewsAPI, mock data for testing)
-- **Sentiment Analysis**: AI-powered sentiment analysis using FinBERT
+- **Sentiment Analysis**: AI-powered sentiment analysis using a local Ollama model (default `qwen2.5:3b`)
 - **Historical Tracking**: Daily sentiment aggregation and trend analysis
 - **Flexible Querying**: Filter by symbol, sentiment, date range, source
 - **Real-time Analysis**: Analyze sentiment of arbitrary text
@@ -13,8 +13,8 @@ The News & Sentiment Analysis API provides comprehensive financial news aggregat
 
 ## Technology Stack
 
-- **Sentiment Model**: ProsusAI/FinBERT (fine-tuned for financial text)
-- **NLP Framework**: HuggingFace Transformers
+- **Sentiment Model**: Ollama chat model, set with `OLLAMA_MODEL`
+- **LLM server**: Ollama, set with `OLLAMA_URL`
 - **News Sources**: NewsAPI (configurable), mock data for testing
 - **Database**: PostgreSQL with JSON support for flexible article storage
 
@@ -624,7 +624,8 @@ Configure news sources in `.env`:
 NEWS_API_KEY=your_newsapi_key_here
 
 # Sentiment Model Configuration
-SENTIMENT_MODEL=ProsusAI/finbert
+OLLAMA_URL=http://ollama.ollama.svc.cluster.local:11434
+OLLAMA_MODEL=qwen2.5:3b
 SENTIMENT_DEVICE=cpu  # or 'cuda' for GPU
 ```
 

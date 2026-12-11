@@ -37,7 +37,7 @@ docker compose restart api celery-worker
 Run the test script to verify everything works:
 
 ```bash
-docker exec stonk-api python test_discord_webhook.py
+docker exec stonk-api python scripts/check_discord_webhook.py
 ```
 
 You should see test messages in your Discord channel! 🎊
@@ -144,7 +144,7 @@ curl -X POST "http://localhost:8000/api/v1/alerts/news/check/MSFT"
 
 4. **Test webhook directly:**
    ```bash
-   docker exec stonk-api python test_discord_webhook.py
+   docker exec stonk-api python scripts/check_discord_webhook.py
    ```
 
 ### Webhook URL not working?

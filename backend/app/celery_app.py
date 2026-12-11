@@ -25,7 +25,8 @@ celery_app.conf.update(
 # Import tasks
 celery_app.autodiscover_tasks(['app.tasks'])
 
-# Periodic task schedule
+# Periodic task schedule. Used by docker-compose (worker -B).
+# k8s runs the same jobs as CronJobs in k8s/scheduled-jobs.yaml: keep both in sync.
 celery_app.conf.beat_schedule = {
     # Fetch daily stock data
     'fetch-daily-data': {
@@ -49,6 +50,12 @@ celery_app.conf.beat_schedule = {
     'fetch-news': {
         'task': 'app.tasks.news_tasks.fetch_news_task',
         'schedule': crontab(minute=0, hour='14-22', day_of_week='1-5'),
+    },
+
+    # Score collected Reddit/RSS content with Ollama
+    'process-unprocessed-content': {
+        'task': 'process_unprocessed_content',
+        'schedule': crontab(minute='15,45'),
     },
 
     # Update sentiment history daily

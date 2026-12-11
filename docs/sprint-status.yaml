@@ -1,0 +1,358 @@
+# BMAD Method Sprint Status
+# Generated: 2026-01-21
+# Project: Stock Research Platform
+
+project_name: "Stock Research Platform"
+last_updated: "2026-01-22T09:55:00Z"
+current_sprint: 1
+total_sprints: 8
+
+# Story Point Tracking
+velocity:
+  target: 16  # points per sprint
+  actual: 0   # updated as sprints complete
+
+# Sprint Status
+# Status values: planned, in_progress, completed, blocked
+
+sprints:
+  - number: 1
+    name: "Foundation & Data Infrastructure"
+    goal: "Data infrastructure operational, Reddit data flowing into database"
+    status: "completed"
+    start_date: "2026-01-21"
+    end_date: "2026-01-21"
+    points_planned: 16
+    points_completed: 16
+    stories:
+      - id: S-001
+        title: "Set up PostgreSQL + TimescaleDB with Docker"
+        points: 3
+        status: "completed"
+        completion_date: "2026-01-21"
+        fr_refs: ["FR-005"]
+        nfr_refs: ["NFR-008", "NFR-009", "NFR-010"]
+        notes: "Infrastructure already existed from initial commit. Validated docker-compose config, init.sql, and SQLAlchemy connection setup."
+      - id: S-002
+        title: "Create database schema for raw content"
+        points: 3
+        status: "completed"
+        completion_date: "2026-01-21"
+        fr_refs: ["FR-005"]
+        nfr_refs: ["NFR-008"]
+        notes: "Created comprehensive schema: raw_content, stocks, scraped_sources, content_stock_mentions, sentiment_scores (hypertable), mention_volumes (hypertable), discoveries, watchlist. Added SQLAlchemy models and Alembic migration with TimescaleDB compression."
+      - id: S-006
+        title: "Create Celery worker with Redis broker"
+        points: 3
+        status: "completed"
+        completion_date: "2026-01-21"
+        fr_refs: ["FR-004"]
+        nfr_refs: ["NFR-002", "NFR-003"]
+        notes: "Created sentiment_tasks.py with 5 collection tasks (Reddit, Twitter, News, orchestrator, processor). Added DatabaseTask base class for session management. Configured retry logic (3 retries, exponential backoff, jitter). Added beat schedules for hourly collection and processing. Created comprehensive test script."
+      - id: S-003
+        title: "Implement Reddit scraper with PRAW"
+        points: 5
+        status: "completed"
+        completion_date: "2026-01-21"
+        fr_refs: ["FR-001"]
+        nfr_refs: ["NFR-002", "NFR-004"]
+        notes: "Created PRAW-based Reddit scraper service (434 lines) storing to raw_content table. Supports post + comment scraping, multiple subreddits, duplicate detection, rate limit handling with exponential backoff. Updated collect_reddit_content_task to use new scraper. Added Reddit API credentials to config. Created test suite with 4 test categories. Requires REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET in .env."
+      - id: S-010
+        title: "Create stocks table and association"
+        points: 2
+        status: "completed"
+        completion_date: "2026-01-21"
+        fr_refs: ["FR-006"]
+        nfr_refs: []
+        notes: "Schema already created in S-002 migration. Verified Stock model and ContentStockMention junction table. Created comprehensive test script (327 lines) validating table existence, schema, CRUD operations, and associations. Created STOCKS_SCHEMA.md documentation with usage examples."
+
+  - number: 2
+    name: "Complete Data Collection"
+    goal: "All data sources collecting hourly, stocks identified from content"
+    status: "in_progress"
+    start_date: "2026-01-22"
+    end_date: null
+    points_planned: 15
+    points_completed: 8
+    stories:
+      - id: S-004
+        title: "Implement Twitter scraper via Nitter"
+        points: 5
+        status: "completed"
+        completion_date: "2026-01-22"
+        fr_refs: ["FR-002"]
+        nfr_refs: ["NFR-002", "NFR-004"]
+        notes: "Created Nitter-based Twitter scraper (509 lines) with 5 public instance rotation. Implements account scraping and cashtag search. Parses tweet text, author, engagement metrics (likes, retweets, replies). Handles rate limits with exponential backoff, retries with instance rotation. Stores to raw_content table with duplicate detection. Updated collect_twitter_content_task. Created test script (286 lines)."
+      - id: S-005
+        title: "Implement RSS news aggregator"
+        points: 3
+        status: "completed"
+        completion_date: "2026-01-22"
+        fr_refs: ["FR-003"]
+        nfr_refs: ["NFR-002"]
+        notes: "Created RSS news aggregator (327 lines) using feedparser. Implements stock content filtering with 30+ keywords and regex patterns ($SYMBOL, tickers). Parses RSS/Atom feeds, extracts title/description/author/date. Handles malformed feeds gracefully. Stores to raw_content table. Created migration to seed 7 default feeds (Reuters, Yahoo Finance, MarketWatch, Seeking Alpha, Benzinga, Globe and Mail, Financial Post). Updated collect_news_content_task. Created test script (311 lines)."
+      - id: S-007
+        title: "Implement hourly collection scheduler"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-004"]
+        nfr_refs: ["NFR-002"]
+      - id: S-008
+        title: "Implement ticker symbol extraction"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-006"]
+        nfr_refs: []
+      - id: S-009
+        title: "Implement company name to ticker mapping"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-006"]
+        nfr_refs: []
+
+  - number: 3
+    name: "Sentiment Analysis Core"
+    goal: "ML sentiment analysis operational, quality filtering in place"
+    status: "planned"
+    start_date: null
+    end_date: null
+    points_planned: 14
+    points_completed: 0
+    stories:
+      - id: S-013
+        title: "Integrate FinBERT for sentiment scoring"
+        points: 5
+        status: "pending"
+        fr_refs: ["FR-014"]
+        nfr_refs: []
+      - id: S-011
+        title: "Calculate mention volume baseline"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-007"]
+        nfr_refs: []
+      - id: S-020
+        title: "Aggregate sentiment scores per stock"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-014"]
+        nfr_refs: []
+      - id: S-022
+        title: "Implement source quality filtering"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-018"]
+        nfr_refs: []
+
+  - number: 4
+    name: "Discovery Engine"
+    goal: "Discovery engine live, generating legitimate opportunity signals"
+    status: "planned"
+    start_date: null
+    end_date: null
+    points_planned: 15
+    points_completed: 0
+    stories:
+      - id: S-012
+        title: "Implement volume spike detection"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-008"]
+        nfr_refs: []
+      - id: S-014
+        title: "Implement sentiment shift detection"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-009"]
+        nfr_refs: []
+      - id: S-015
+        title: "Create discovery alert logic"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-010"]
+        nfr_refs: []
+      - id: S-023
+        title: "Implement cross-source consistency check"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-019"]
+        nfr_refs: []
+      - id: S-024
+        title: "Calculate legitimacy score"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-021"]
+        nfr_refs: []
+
+  - number: 5
+    name: "Frontend Foundation"
+    goal: "Dashboard visible with discoveries and manual watchlist"
+    status: "planned"
+    start_date: null
+    end_date: null
+    points_planned: 15
+    points_completed: 0
+    stories:
+      - id: S-028
+        title: "Set up React frontend with Vite + Tailwind"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-022"]
+        nfr_refs: ["NFR-012"]
+      - id: S-029
+        title: "Create combined dashboard layout"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-022"]
+        nfr_refs: ["NFR-001"]
+      - id: S-030
+        title: "Implement stock card component"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-022"]
+        nfr_refs: []
+      - id: S-016
+        title: "Create watchlist database schema"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-013"]
+        nfr_refs: []
+      - id: S-017
+        title: "Implement manual add/remove API"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-013"]
+        nfr_refs: []
+      - id: S-021
+        title: "Generate plain-language sentiment summary"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-015"]
+        nfr_refs: []
+
+  - number: 6
+    name: "Stock Detail & Notifications"
+    goal: "Full stock analysis view, Discord notifications live"
+    status: "planned"
+    start_date: null
+    end_date: null
+    points_planned: 16
+    points_completed: 0
+    stories:
+      - id: S-031
+        title: "Create sentiment trend chart"
+        points: 5
+        status: "pending"
+        fr_refs: ["FR-023"]
+        nfr_refs: ["NFR-001"]
+      - id: S-032
+        title: "Implement stock detail page"
+        points: 5
+        status: "pending"
+        fr_refs: ["FR-026"]
+        nfr_refs: ["NFR-001"]
+      - id: S-035
+        title: "Implement Discord webhook sender"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-027"]
+        nfr_refs: []
+      - id: S-036
+        title: "Create minimal alert format"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-030"]
+        nfr_refs: []
+      - id: S-037
+        title: "Send alerts on discoveries"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-027"]
+        nfr_refs: []
+
+  - number: 7
+    name: "Polish & Should-Haves"
+    goal: "Watchlist automation live, alerts configurable"
+    status: "planned"
+    start_date: null
+    end_date: null
+    points_planned: 14
+    points_completed: 0
+    stories:
+      - id: S-018
+        title: "Auto-add discovered stocks to watchlist"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-011"]
+        nfr_refs: []
+      - id: S-019
+        title: "Auto-remove inactive stocks"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-012"]
+        nfr_refs: []
+      - id: S-038
+        title: "Implement alert configuration API"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-028"]
+        nfr_refs: []
+      - id: S-039
+        title: "Add threshold configuration"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-029"]
+        nfr_refs: []
+      - id: S-025
+        title: "Extract key quotes from sources"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-016"]
+        nfr_refs: []
+      - id: S-026
+        title: "Store source links for traceability"
+        points: 2
+        status: "pending"
+        fr_refs: ["FR-017"]
+        nfr_refs: []
+
+  - number: 8
+    name: "Advanced Features & Hardening"
+    goal: "Advanced analytics, accuracy tracking, production ready"
+    status: "planned"
+    start_date: null
+    end_date: null
+    points_planned: 11
+    points_completed: 0
+    stories:
+      - id: S-033
+        title: "Add mention volume heatmap"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-024"]
+        nfr_refs: []
+      - id: S-034
+        title: "Overlay price on sentiment chart"
+        points: 3
+        status: "pending"
+        fr_refs: ["FR-025"]
+        nfr_refs: []
+      - id: S-027
+        title: "Track historical accuracy"
+        points: 5
+        status: "pending"
+        fr_refs: ["FR-020"]
+        nfr_refs: []
+
+# Summary Statistics
+summary:
+  total_stories: 39
+  total_points: 116
+  must_have_stories: 31
+  must_have_points: 95
+  should_have_stories: 8
+  should_have_points: 21
+  completed_stories: 0
+  completed_points: 0
+  remaining_stories: 39
+  remaining_points: 116
