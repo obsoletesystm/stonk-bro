@@ -19,6 +19,7 @@ import Card from '../components/Card'
 import Loader from '../components/Loader'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AddHoldingModal from '../components/AddHoldingModal'
+import { sentimentKind } from '../lib/sentiment'
 import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getPortfolios } from '../lib/api'
 import type { StockQuote, Prediction, SentimentSummary, Portfolio } from '../types'
 import { format } from 'date-fns'
@@ -74,7 +75,8 @@ export default function StockDetails() {
     queryKey: ['portfolios'],
     queryFn: async () => (await getPortfolios()).data,
   })
-  const portfolioId: number | undefined = ((portfoliosData as Portfolio[] | undefined) || [])[0]?.id
+  const portfolios = (portfoliosData as Portfolio[] | undefined) || []
+  const portfolioId: number | undefined = portfolios[0]?.id
 
   const quote: StockQuote | null = quoteData || null
   const history: any[] = historyData || []
@@ -116,10 +118,13 @@ export default function StockDetails() {
     price: item.close,
   }))
 
-  const getSentimentLabel = (score: number) => {
-    if (score >= 0.6) return { label: 'Positive', color: 'text-green-600', bg: 'bg-green-100' }
-    if (score >= 0.4) return { label: 'Neutral', color: 'text-gray-600', bg: 'bg-gray-100' }
-    return { label: 'Negative', color: 'text-red-600', bg: 'bg-red-100' }
+  // No articles means no sentiment, not a neutral or negative one
+  const getSentimentLabel = (score: number, articles: number) => {
+    const kind = articles === 0 ? 'unknown' : sentimentKind(score)
+    if (kind === 'positive') return { label: 'Positive', color: 'text-green-600', bg: 'bg-green-100' }
+    if (kind === 'negative') return { label: 'Negative', color: 'text-red-600', bg: 'bg-red-100' }
+    if (kind === 'neutral') return { label: 'Neutral', color: 'text-gray-600', bg: 'bg-gray-100' }
+    return { label: 'No news', color: 'text-gray-600', bg: 'bg-gray-100' }
   }
 
   return (
@@ -195,7 +200,7 @@ export default function StockDetails() {
           </div>
         </Card>
 
-        {quote.market_cap && (
+        {quote.market_cap ? (
           <Card>
             <div className="flex items-center justify-between">
               <div>
@@ -207,9 +212,9 @@ export default function StockDetails() {
               <Building2 className="w-8 h-8 text-primary-600" />
             </div>
           </Card>
-        )}
+        ) : null}
 
-        {quote.pe_ratio && (
+        {quote.pe_ratio ? (
           <Card>
             <div className="flex items-center justify-between">
               <div>
@@ -219,9 +224,9 @@ export default function StockDetails() {
               <DollarSign className="w-8 h-8 text-primary-600" />
             </div>
           </Card>
-        )}
+        ) : null}
 
-        {quote.dividend_yield && (
+        {quote.dividend_yield ? (
           <Card>
             <div className="flex items-center justify-between">
               <div>
@@ -233,7 +238,7 @@ export default function StockDetails() {
               <Percent className="w-8 h-8 text-primary-600" />
             </div>
           </Card>
-        )}
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
@@ -413,10 +418,10 @@ export default function StockDetails() {
                   </span>
                   <span
                     className={`px-3 py-1 rounded-full text-sm font-medium ${
-                      getSentimentLabel(sentiment.avg_sentiment).bg
-                    } ${getSentimentLabel(sentiment.avg_sentiment).color}`}
+                      getSentimentLabel(sentiment.avg_sentiment, sentiment.total_articles).bg
+                    } ${getSentimentLabel(sentiment.avg_sentiment, sentiment.total_articles).color}`}
                   >
-                    {getSentimentLabel(sentiment.avg_sentiment).label}
+                    {getSentimentLabel(sentiment.avg_sentiment, sentiment.total_articles).label}
                   </span>
                 </div>
               </div>
@@ -446,6 +451,9 @@ export default function StockDetails() {
           isOpen={isAddHoldingModalOpen}
           onClose={() => setIsAddHoldingModalOpen(false)}
           portfolioId={portfolioId}
+          portfolios={portfolios}
+          symbol={symbol}
+          price={quote?.price}
         />
       )}
     </div>
