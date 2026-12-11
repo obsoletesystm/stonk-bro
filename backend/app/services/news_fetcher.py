@@ -54,6 +54,11 @@ class NewsFetcher:
                     found = [name] if name else []
                 except Exception as e:
                     logger.warning(f"No company name for {symbol}: {e}")
+            # ETF coverage says "XEQT", not "iShares Core Equity ETF Portfolio" or "XEQT.TO".
+            # A short base like "T" would match everything, so only tickers of 4+ letters count.
+            base = symbol.upper().split('.')[0]
+            if base != symbol.upper() and len(base) >= 4 and base.lower() not in (n.lower() for n in found):
+                found = found + [base]
             names[symbol.upper()] = found
         return names
 

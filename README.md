@@ -18,7 +18,7 @@ Manifests are in `k8s/` and applied with kustomize. Images come from the in-clus
 2. **Build and push the api image** on the server (it is amd64). Do not pack the source with plain `tar` from macOS: it adds `._*` files (`backend/.dockerignore` excludes them from the image):
    ```bash
    git archive HEAD backend | ssh will@server.local 'rm -rf /tmp/stonk-build && mkdir -p /tmp/stonk-build && tar -x -C /tmp/stonk-build'
-   ssh will@server.local 'cd /tmp/stonk-build/backend && docker build -t localhost:30500/stonk-bro/api:<tag> . && docker push localhost:30500/stonk-bro/api:<tag>'
+   ssh will@server.local 'cd /tmp/stonk-build/backend && docker build --build-arg APP_VERSION=<tag> -t localhost:30500/stonk-bro/api:<tag> . && docker push localhost:30500/stonk-bro/api:<tag>'
    ```
 3. **Set the tag** under `images:` in `k8s/kustomization.yaml`, then `kubectl apply -k k8s`. The api pod runs `alembic upgrade head` in an init container on every rollout.
 4. **Basic auth (optional):** the manifests include a Traefik middleware. Create the users file with `htpasswd -nb will 'PASSWORD' > k8s/basic-auth.users` before `apply -k`. The build fails without it.
