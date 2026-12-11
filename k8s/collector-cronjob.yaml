@@ -7,6 +7,7 @@ metadata:
   labels: {app: stonk-bro, component: collect}
 spec:
   schedule: "0 * * * *"
+  timeZone: UTC
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 2
   failedJobsHistoryLimit: 3

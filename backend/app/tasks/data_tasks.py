@@ -2,6 +2,7 @@
 import logging
 from app.celery_app import celery_app
 from app.core.db import SessionLocal
+from app.models.stock import StockQuote
 from app.services.data_fetcher import DataFetcher
 
 logger = logging.getLogger(__name__)
@@ -42,8 +43,11 @@ def fetch_daily_data_task(self):
 
         for symbol in symbols:
             try:
-                # Fetch and store latest data
-                fetcher.fetch_and_store_stock_data(symbol, period='1d')
+                # Five days, not one: a missed run is repaired, and the previous day's bar is
+                # rewritten with its final close
+                saved = fetcher.fetch_and_save(symbol, period='5d', use_cache=False)
+                if saved == 0:
+                    raise RuntimeError("no price rows saved")
                 results['symbols_processed'] += 1
                 logger.info(f"Successfully fetched data for {symbol}")
 
@@ -81,14 +85,19 @@ def fetch_stock_data_task(self, symbol: str, period: str = '1mo'):
         logger.info(f"Fetching {period} data for {symbol}")
 
         fetcher = DataFetcher(db)
-        fetcher.fetch_and_store_stock_data(symbol, period=period)
+        saved = fetcher.fetch_and_save(symbol, period=period, use_cache=False)
 
-        logger.info(f"Successfully fetched {period} data for {symbol}")
+        if saved == 0:
+            logger.error(f"No {period} price rows saved for {symbol}")
+            return {'status': 'failed', 'symbol': symbol, 'period': period, 'error': 'no rows saved'}
+
+        logger.info(f"Saved {saved} {period} rows for {symbol}")
 
         return {
             'status': 'success',
             'symbol': symbol,
-            'period': period
+            'period': period,
+            'rows_saved': saved
         }
 
     except Exception as e:
@@ -103,42 +112,15 @@ def fetch_stock_data_task(self, symbol: str, period: str = '1mo'):
         db.close()
 
 
-@celery_app.task(bind=True)
-def backfill_historical_data_task(self, symbol: str, start_date: str, end_date: str = None):
-    """
-    Backfill historical data for a symbol
+def queue_history_if_missing(db, symbol: str) -> None:
+    """Queue a one-year price fetch the first time a symbol is held.
 
-    Args:
-        symbol: Stock symbol
-        start_date: Start date (YYYY-MM-DD)
-        end_date: End date (YYYY-MM-DD), defaults to today
-
-    Returns:
-        Dict with backfill status
+    Indicators and models need history, and the daily job only adds one day at a time.
+    Never raises: a broker or database problem must not fail adding a holding.
     """
-    db = SessionLocal()
+    symbol = symbol.upper()
     try:
-        logger.info(f"Backfilling historical data for {symbol} from {start_date}")
-
-        fetcher = DataFetcher(db)
-        rows_saved = fetcher.backfill_historical_data(symbol, start_date, end_date)
-
-        logger.info(f"Successfully backfilled {rows_saved} rows for {symbol}")
-
-        return {
-            'status': 'success',
-            'symbol': symbol,
-            'rows_saved': rows_saved,
-            'start_date': start_date,
-            'end_date': end_date
-        }
-
-    except Exception as e:
-        logger.error(f"Error backfilling data for {symbol}: {e}")
-        return {
-            'status': 'failed',
-            'symbol': symbol,
-            'error': str(e)
-        }
-    finally:
-        db.close()
+        if db.query(StockQuote.symbol).filter(StockQuote.symbol == symbol).first() is None:
+            fetch_stock_data_task.delay(symbol, '1y')
+    except Exception:
+        logger.exception(f"Could not queue price history for {symbol}")

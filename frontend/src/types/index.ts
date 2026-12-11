@@ -98,6 +98,17 @@ export interface Prediction {
   timestamp: string
 }
 
+export interface CompanyAlias {
+  id: number
+  alias: string
+  symbol: string
+  status: 'pending' | 'approved' | 'rejected'
+  source: string
+  seen_count: number
+  created_at?: string
+  reviewed_at?: string
+}
+
 export interface StockSearchResult {
   symbol: string
   name: string

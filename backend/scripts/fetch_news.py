@@ -55,11 +55,6 @@ def main():
         action="store_true",
         help="Skip sentiment analysis"
     )
-    parser.add_argument(
-        "--use-newsapi",
-        action="store_true",
-        help="Use NewsAPI (requires API key)"
-    )
 
     args = parser.parse_args()
 
@@ -89,12 +84,8 @@ def main():
 
     try:
         # Fetch news
-        if args.use_newsapi:
-            print("Fetching from NewsAPI...")
-            articles = fetcher.fetch_from_newsapi(symbols=symbols, days=args.days)
-        else:
-            print("Using mock news for testing...")
-            articles = fetcher.fetch_mock_news(symbols, count=min(len(symbols) * 5, 50))
+        print("Fetching from NewsAPI...")
+        articles = fetcher.fetch_from_newsapi(symbols=symbols, days=args.days)
 
         if not articles:
             print("No articles fetched")

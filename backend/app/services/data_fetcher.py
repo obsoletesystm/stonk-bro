@@ -62,7 +62,8 @@ class DataFetcher:
         self,
         symbol: str,
         period: str = "1y",
-        interval: str = "1d"
+        interval: str = "1d",
+        use_cache: bool = True
     ) -> List[Dict]:
         """
         Fetch historical data from yfinance (primary source)
@@ -71,13 +72,15 @@ class DataFetcher:
             symbol: Stock symbol
             period: 1d, 5d, 1mo, 3mo, 6mo, 1y, 2y, 5y, 10y, ytd, max
             interval: 1m, 2m, 5m, 15m, 30m, 60m, 90m, 1h, 1d, 5d, 1wk, 1mo, 3mo
+            use_cache: Scheduled jobs pass False. The cache lives 24h and a daily job runs
+                about every 24h, so it would often be served yesterday's answer.
 
         Returns:
             List of price data dictionaries
         """
         # Check cache first
         cache_key = self._get_cache_key(symbol, f"history_{period}_{interval}")
-        cached = self._get_cached(cache_key)
+        cached = self._get_cached(cache_key) if use_cache else None
         if cached:
             print(f"Cache hit for {symbol} {period}")
             return cached
@@ -307,7 +310,8 @@ class DataFetcher:
         self,
         symbol: str,
         period: str = "1y",
-        source: str = "yfinance"
+        source: str = "yfinance",
+        use_cache: bool = True
     ) -> int:
         """
         Fetch data and save to database (convenience method)
@@ -321,7 +325,7 @@ class DataFetcher:
             Number of records saved
         """
         if source == "yfinance":
-            data = self.fetch_historical_yfinance(symbol, period=period)
+            data = self.fetch_historical_yfinance(symbol, period=period, use_cache=use_cache)
         elif source == "alpha_vantage":
             outputsize = "full" if period in ["5y", "10y", "max"] else "compact"
             data = self.fetch_historical_alpha_vantage(symbol, outputsize=outputsize)

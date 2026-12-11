@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   User,
   Bell,
   Palette,
-  DollarSign,
   Save,
   CheckCircle,
   AlertCircle,
@@ -14,6 +13,7 @@ import {
 import Card from '../components/Card'
 import Loader from '../components/Loader'
 import { getTFSARoom, getPortfolios } from '../lib/api'
+import type { Portfolio } from '../types'
 
 export default function Settings() {
   const [activeTab, setActiveTab] = useState<'profile' | 'notifications' | 'display' | 'tfsa'>('profile')
@@ -307,7 +307,7 @@ function DisplaySettings() {
     },
   })
 
-  const portfolios = portfoliosData || []
+  const portfolios: Portfolio[] = portfoliosData || []
 
   const [settings, setSettings] = useState({
     defaultPortfolio: '1',

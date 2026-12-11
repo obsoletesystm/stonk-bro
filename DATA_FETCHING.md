@@ -133,7 +133,7 @@ The system caches data in Redis to minimize API calls:
 
 ### Scheduling
 
-In k8s the `fetch-daily-data` CronJob (`k8s/scheduled-jobs.yaml`) queues the daily price task at 20:00 UTC. To run it by hand:
+In k8s the `fetch-daily-data` CronJob (`k8s/scheduled-jobs.yaml`) queues the daily price task at 4:30 PM ET on weekdays (America/New_York, so it follows daylight saving). To run it by hand:
 
 ```bash
 kubectl -n stonk-bro exec deploy/api -- python scripts/update_daily_prices.py

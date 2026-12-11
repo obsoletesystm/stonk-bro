@@ -1,0 +1,39 @@
+"""News fetching never invents articles: with no NewsAPI key it does nothing."""
+from unittest.mock import MagicMock, patch
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.api.v1.endpoints import news
+from app.tasks import news_tasks
+
+
+def test_scheduled_news_task_skips_without_an_api_key():
+    with patch.object(news_tasks.settings, "NEWS_API_KEY", None), \
+         patch.object(news_tasks, "SessionLocal") as session, \
+         patch.object(news_tasks, "NewsFetcher") as fetcher:
+        result = news_tasks.fetch_news_task.run(symbols=["AAPL"])
+    assert result["status"] == "skipped"
+    fetcher.assert_not_called()
+    session.return_value.close.assert_called_once()
+
+
+def test_scheduled_news_task_uses_newsapi_with_a_key():
+    fetcher = MagicMock()
+    fetcher.fetch_from_newsapi.return_value = [{"title": "real"}]
+    fetcher.save_articles_with_sentiment.return_value = 1
+    with patch.object(news_tasks.settings, "NEWS_API_KEY", "key"), \
+         patch.object(news_tasks, "SessionLocal"), \
+         patch.object(news_tasks, "NewsFetcher", return_value=fetcher):
+        result = news_tasks.fetch_news_task.run(symbols=["AAPL"], days=2)
+    fetcher.fetch_from_newsapi.assert_called_once_with(symbols=["AAPL"], days=2)
+    assert (result["status"], result["articles_saved"]) == ("success", 1)
+
+
+def test_fetch_endpoint_is_503_without_an_api_key():
+    app = FastAPI()
+    app.include_router(news.router, prefix="/news")
+    with patch.object(news.settings, "NEWS_API_KEY", None):
+        r = TestClient(app).post("/news/fetch", json={"symbols": ["AAPL"]})
+    assert r.status_code == 503
+    assert "NEWS_API_KEY" in r.json()["detail"]

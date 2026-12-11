@@ -10,6 +10,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.db import Base
 from app.models.alert import Alert
+from app.models.news import NewsArticle
 from app.models.portfolio import Portfolio, PortfolioHolding
 from app.models.sentiment import CompanyAlias, ContentStockMention, RawContent, Stock
 from app.services.content_processor import extract_symbols, process_unprocessed
@@ -32,7 +33,7 @@ def test_price_and_lowercase_are_not_cashtags():
 @pytest.fixture
 def db():
     engine = create_engine("sqlite://")
-    tables = [m.__table__ for m in (Portfolio, PortfolioHolding, Alert, RawContent, Stock, ContentStockMention, CompanyAlias)]
+    tables = [m.__table__ for m in (Portfolio, PortfolioHolding, Alert, RawContent, Stock, ContentStockMention, CompanyAlias, NewsArticle)]
     Base.metadata.create_all(engine, tables=tables)
     session = sessionmaker(bind=engine)()
     yield session
@@ -117,3 +118,35 @@ def test_symbol_only_seen_as_cashtag_does_not_match_bare_words(db):
     db.refresh(row)
     assert row.sentiment_label is None
     a.analyze_text.assert_not_called()
+
+
+def add_news(db, content, url="https://example.com/a"):
+    row = RawContent(
+        source="news", source_id=f"n{db.query(RawContent).count()}", title="Apple soars", content=content,
+        url=url, collected_at=datetime.now(timezone.utc), processed=False,
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
+def test_news_about_a_stock_is_published_for_the_news_page(db):
+    add_news(db, "$AAPL beat estimates")
+    stats = process_unprocessed(db, analyzer(GOOD))
+    assert stats["published"] == 1
+    article = db.query(NewsArticle).one()
+    assert (article.title, article.symbols, article.sentiment_label) == ("Apple soars", ["AAPL"], "positive")
+    assert process_unprocessed(db, analyzer())["published"] == 0  # not published twice
+
+
+def test_news_without_a_stock_or_url_is_not_published(db):
+    add_news(db, "Weather is nice")
+    add_news(db, "$AAPL again", url=None)
+    stats = process_unprocessed(db, analyzer(GOOD))
+    assert stats["published"] == 0
+    assert db.query(NewsArticle).count() == 0
+
+
+def test_reddit_posts_are_not_published_as_news(db):
+    add_row(db, "$AAPL looks strong")
+    assert process_unprocessed(db, analyzer(GOOD))["published"] == 0

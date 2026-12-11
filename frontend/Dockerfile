@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npx vite build  # skips tsc: the frontend has existing type errors
+RUN npm run build  # tsc, then vite build: a type error fails the image build
 
 FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf

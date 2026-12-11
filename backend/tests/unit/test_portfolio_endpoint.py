@@ -1,4 +1,6 @@
 """Adding a holding the way the UI does: portfolio in the path, no portfolio_id in the body."""
+from unittest.mock import patch
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -27,7 +29,10 @@ def client():
     app = FastAPI()
     app.include_router(portfolio.router, prefix="/portfolio")
     app.dependency_overrides[get_db] = override
-    return TestClient(app)
+    with patch.object(portfolio, "queue_history_if_missing") as queued:
+        client = TestClient(app)
+        client.queued = queued
+        yield client
 
 
 def test_add_holding_without_portfolio_id_in_body(client):
@@ -38,6 +43,8 @@ def test_add_holding_without_portfolio_id_in_body(client):
     assert r.status_code == 201, r.text
     body = r.json()
     assert (body["symbol"], body["portfolio_id"], body["shares"]) == ("AAPL", 1, 10)
+    client.queued.assert_called_once()
+    assert client.queued.call_args.args[1] == "AAPL"  # first holding of a symbol queues its price history
 
 
 def test_add_holding_to_missing_portfolio_is_404(client):
