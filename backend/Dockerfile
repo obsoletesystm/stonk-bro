@@ -14,7 +14,10 @@ WORKDIR /app
 
 # Copy requirements first for better caching
 COPY requirements.txt .
+# CPU-only torch first. The default wheel bundles about 4 GB of CUDA libraries, and no pod
+# asks for a GPU. requirements.txt still pins torch==2.0.1, which the +cpu build satisfies.
 RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir torch==2.0.1 --index-url https://download.pytorch.org/whl/cpu && \
     pip install --no-cache-dir -r requirements.txt
 
 # Copy application code
