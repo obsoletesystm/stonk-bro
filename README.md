@@ -1,349 +1,81 @@
 # Stonk Bro - Personal Stock Research Platform
 
-A self-hosted stock research and prediction platform for managing a Canadian TFSA portfolio. Built with FastAPI, PostgreSQL + TimescaleDB, and Machine Learning.
+A self-hosted stock research platform for managing a Canadian TFSA portfolio. FastAPI backend, React frontend, PostgreSQL + TimescaleDB, Redis and Celery, running on a single-node k3s server. Sentiment analysis uses a local Ollama model.
 
 ## Features
 
-- 📊 **Portfolio Tracking** - Track holdings, transactions, and performance
-- 🔍 **Stock Screening** - Filter stocks by fundamental and technical criteria
-- 📈 **Price Alerts** - Get notified when prices hit targets
-- 🤖 **ML Predictions** - ARIMA, Random Forest, and LSTM price predictions
-- 💰 **TFSA Tracking** - Calculate contribution room and manage tax-free accounts
-- 📰 **News & Sentiment** - Aggregate news with sentiment analysis
-- 📉 **Technical Analysis** - Calculate indicators and identify patterns
+- **Portfolio tracking**: holdings, buy/sell transactions, performance
+- **Price and news alerts**: Discord notifications
+- **Sentiment pipeline**: Reddit and RSS collected into `raw_content`, scored by Ollama, linked to stocks
+- **Company-to-ticker audit queue**: Ollama proposes names, you approve them (`/api/v1/company-aliases`)
+- **Technical indicators and ML predictions**
 
-## Quick Start
+## Deploy (k3s)
 
-### Prerequisites
+Manifests are in `k8s/` and applied with kustomize. Images come from the in-cluster registry at `localhost:30500`.
 
-- Docker and Docker Compose installed
-- NVIDIA Docker runtime (optional, for GPU ML training)
-- 32GB RAM recommended
-- 100GB+ free disk space
+1. **Secrets:** copy `k8s/secret.example.yaml` to `k8s/secret.yaml` (git-ignored) and fill it in. `DATABASE_URL` must use the same password as `POSTGRES_PASSWORD`. Reddit collection only runs when `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET` are set.
+2. **Build and push the api image** on the server (it is amd64). Do not pack the source with plain `tar` from macOS: it adds `._*` files (`backend/.dockerignore` excludes them from the image):
+   ```bash
+   git archive HEAD backend | ssh will@server.local 'rm -rf /tmp/stonk-build && mkdir -p /tmp/stonk-build && tar -x -C /tmp/stonk-build'
+   ssh will@server.local 'cd /tmp/stonk-build/backend && docker build -t localhost:30500/stonk-bro/api:<tag> . && docker push localhost:30500/stonk-bro/api:<tag>'
+   ```
+3. **Set the tag** under `images:` in `k8s/kustomization.yaml`, then `kubectl apply -k k8s`. The api pod runs `alembic upgrade head` in an init container on every rollout.
+4. **Basic auth (optional):** the manifests include a Traefik middleware. Create the users file with `htpasswd -nb will 'PASSWORD' > k8s/basic-auth.users` before `apply -k`. The build fails without it.
+5. **Roll back a bad rollout:** `kubectl -n stonk-bro rollout undo deploy/api` (the api uses a Recreate strategy, so a failed rollout means downtime).
 
-### Initial Setup
+The site is served at `http://stonks.local` (ingress, port 80). Pods reach Ollama at `http://ollama.ollama.svc.cluster.local:11434`; pods cannot resolve `.local` names.
 
-1. **Clone the repository** (or you're already in it)
+### Scheduled jobs
 
-```bash
-cd ~/Documents/code/stonk-bro
-```
+Timed jobs are CronJobs in `k8s/scheduled-jobs.yaml`, plus `k8s/collector-cronjob.yaml` (hourly collection) and `k8s/backup-cronjob.yaml` (nightly `pg_dump`, 14 days kept). Each job queues one Celery task and exits; the worker does the work. `tests/unit/test_tasks_import.py` checks every task name a CronJob calls is registered.
 
-2. **Create environment file**
+### Backups and restore
 
-```bash
-cp .env.example .env
-# Edit .env with your settings
-nano .env
-```
+Dumps are written to the `backups` PVC on the server's own disk. Copy them off the box as well. The restore procedure, tested on 2026-12-11, is in the header of `k8s/backup-cronjob.yaml`.
 
-**Required settings:**
-- `DB_PASSWORD` - Set a secure database password
-- `ALPHA_VANTAGE_KEY` - Get free key from https://www.alphavantage.co/support/#api-key
-- `NEWS_API_KEY` - Get free key from https://newsapi.org/register
-
-3. **Start the services**
+## Common operations
 
 ```bash
-# Start core services
-docker compose up -d
-
-# Check status
-docker compose ps
-
-# View logs
-docker compose logs -f
-```
-
-4. **Run database migrations**
-
-```bash
-# Create initial migration
-docker compose exec api alembic revision --autogenerate -m "Initial schema"
-
-# Apply migrations
-docker compose exec api alembic upgrade head
-```
-
-5. **Access the application**
-
-- **Frontend:** http://server.local:3000 or http://localhost:3000
-- **API Docs:** http://server.local:8000/docs
-- **API ReDoc:** http://server.local:8000/redoc
-- **Health Check:** http://server.local:8000/health
-
-### Test the API
-
-```bash
-# Get a stock quote
-curl http://localhost:8000/api/v1/stocks/quote/AAPL
-
-# Get historical data
-curl "http://localhost:8000/api/v1/stocks/history/AAPL?period=1mo"
-
-# Search for stocks
-curl http://localhost:8000/api/v1/stocks/search/apple
-
-# Detailed health check
-curl http://localhost:8000/api/v1/health/detailed
-```
-
-## Production Deployment
-
-### 1. Set up systemd auto-start
-
-```bash
-# Copy systemd service file
-sudo cp systemd/stonk-bro.service /etc/systemd/system/
-
-# Edit paths if needed
-sudo nano /etc/systemd/system/stonk-bro.service
-
-# Enable and start
-sudo systemctl daemon-reload
-sudo systemctl enable stonk-bro
-sudo systemctl start stonk-bro
-
-# Check status
-sudo systemctl status stonk-bro
-```
-
-### 2. Set up scheduled tasks (cron)
-
-```bash
-# Edit crontab
-crontab -e
-
-# Add these lines (adjust paths as needed):
-
-# Daily data fetch (5 PM ET, weekdays)
-0 17 * * 1-5 cd /home/willmcnaughton/Documents/code/stonk-bro && docker compose exec -T api python scripts/update_daily_prices.py >> /var/log/stonk-bro-fetch.log 2>&1
-
-# Weekly model training (Sunday 2 AM)
-0 2 * * 0 cd /home/willmcnaughton/Documents/code/stonk-bro && docker compose --profile ml-training run --rm ml-trainer >> /var/log/stonk-bro-training.log 2>&1
-
-# Daily backup (3 AM)
-0 3 * * * /home/willmcnaughton/Documents/code/stonk-bro/scripts/backup.sh /backups/stonk-bro >> /var/log/stonk-bro-backup.log 2>&1
-
-# Create log directory
-sudo mkdir -p /var/log
-sudo touch /var/log/stonk-bro-{fetch,training,backup}.log
-sudo chown $USER:$USER /var/log/stonk-bro-*.log
-```
-
-### 3. Optional: Set up monitoring
-
-```bash
-# Start with monitoring stack
-docker compose --profile monitoring up -d
-
-# Access Grafana
-# URL: http://server.local:3001
-# Default credentials: admin / admin (change on first login)
-
-# Access Prometheus
-# URL: http://server.local:9090
-```
-
-## Common Operations
-
-### Managing Services
-
-```bash
-# Start all services
-docker compose up -d
-
-# Stop all services
-docker compose down
-
-# Restart a specific service
-docker compose restart api
-
-# View logs
-docker compose logs -f api
-
-# Execute commands in containers
-docker compose exec api bash
-docker compose exec postgres psql -U stockuser stockdb
-docker compose exec redis redis-cli
-
-# Check resource usage
-docker stats
-```
-
-### Database Operations
-
-```bash
-# Create new migration
-docker compose exec api alembic revision --autogenerate -m "Add new table"
-
-# Apply migrations
-docker compose exec api alembic upgrade head
-
-# Rollback migration
-docker compose exec api alembic downgrade -1
-
-# Access database
-docker compose exec postgres psql -U stockuser stockdb
-
-# Backup database
-./scripts/backup.sh /backups/stonk-bro
-
-# Restore database
-./scripts/restore.sh /backups/stonk-bro/stonk-bro-backup-20260106.sql.gz
-```
-
-### ML Training
-
-```bash
-# Train models with GPU
-docker compose --profile ml-training run --rm ml-trainer
-
-# Train specific model
-docker compose exec api python ml/training/train_models.py --model arima
-
-# View model artifacts
-ls -lh backend/ml/artifacts/
-```
-
-### Health Checks
-
-```bash
-# Run health check script
-./scripts/healthcheck.sh
-
-# Manual checks
-curl http://localhost:8000/health
-curl http://localhost:8000/api/v1/health/detailed
-docker compose ps
+kubectl -n stonk-bro get pods
+kubectl -n stonk-bro logs -f deploy/api
+kubectl -n stonk-bro logs -f deploy/worker
+kubectl -n stonk-bro exec deploy/api -- alembic current
+kubectl -n stonk-bro exec deploy/api -- python scripts/check_alerts.py
+kubectl -n stonk-bro create job --from=cronjob/backup backup-now
 ```
 
 ## Development
 
-### Local Development
-
 ```bash
-# Install Python dependencies locally (optional)
 cd backend
-python -m venv venv
-source venv/bin/activate  # or `venv\Scripts\activate` on Windows
+python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-
-# Run tests
-pytest
-
-# Run tests with coverage
-pytest --cov=app tests/
-
-# Lint code
-ruff check .
-black --check .
-
-# Format code
-black .
+pytest                       # tests/ only; the Postgres integration test skips without a database
 ```
 
-### Adding New Endpoints
+- New endpoint: add it under `backend/app/api/v1/endpoints/`, register the router in `backend/app/api/v1/api.py`. Use plain `def` for routes that call the database or yfinance, so they run in a thread pool.
+- New model: add it in `backend/app/models/`, import it in `backend/app/models/__init__.py`, then `alembic revision --autogenerate -m "description"`.
+- API docs: `http://stonks.local/docs`.
 
-1. Create endpoint in `backend/app/api/v1/endpoints/`
-2. Add router to `backend/app/api/v1/api.py`
-3. Test with: `http://localhost:8000/docs`
-
-### Adding Database Models
-
-1. Create model in `backend/app/models/`
-2. Import in `backend/app/models/__init__.py`
-3. Create migration: `docker compose exec api alembic revision --autogenerate -m "description"`
-4. Apply: `docker compose exec api alembic upgrade head`
-
-## Troubleshooting
-
-### Container won't start
-
-```bash
-# Check logs
-docker compose logs api
-
-# Check if ports are in use
-sudo lsof -i :8000
-sudo lsof -i :5432
-
-# Rebuild containers
-docker compose down
-docker compose up -d --build
-```
-
-### Database connection errors
-
-```bash
-# Check if PostgreSQL is healthy
-docker compose exec postgres pg_isready -U stockuser
-
-# Check database logs
-docker compose logs postgres
-
-# Restart database
-docker compose restart postgres
-```
-
-### API errors
-
-```bash
-# Check API logs
-docker compose logs -f api
-
-# Execute shell in container
-docker compose exec api bash
-
-# Test database connection
-docker compose exec api python -c "from app.core.db import engine; engine.connect()"
-```
-
-### GPU not working
-
-```bash
-# Check NVIDIA runtime
-docker run --rm --gpus all nvidia/cuda:11.8.0-base-ubuntu22.04 nvidia-smi
-
-# If fails, install nvidia-docker2
-sudo apt-get install -y nvidia-docker2
-sudo systemctl restart docker
-```
-
-## Project Structure
+## Project structure
 
 ```
 stonk-bro/
-├── backend/              # Python FastAPI application
-│   ├── app/
-│   │   ├── api/         # API endpoints
-│   │   ├── core/        # Configuration
-│   │   ├── models/      # Database models
-│   │   ├── schemas/     # Pydantic schemas
-│   │   ├── services/    # Business logic
-│   │   └── tasks/       # Celery tasks
-│   ├── ml/              # Machine learning
-│   ├── scripts/         # Data fetching scripts
-│   ├── tests/           # Tests
-│   └── alembic/         # Database migrations
-├── frontend/            # Web interface
-├── nginx/               # Nginx configuration
-├── scripts/             # Utility scripts
-├── systemd/             # Systemd service files
-├── docker-compose.yml   # Docker Compose configuration
-└── .env                 # Environment variables (create from .env.example)
+├── backend/             # FastAPI app, Celery tasks, Alembic migrations, tests
+│   ├── app/             # api, core, models, schemas, services, tasks, ml
+│   ├── alembic/         # database migrations
+│   ├── scripts/         # manual data and check scripts
+│   └── tests/
+├── frontend/            # React + Vite, served by nginx in its own image
+├── k8s/                 # kustomize manifests (deployments, CronJobs, ingress, backup)
+├── docs/, bmad/         # planning docs and BMAD config
+└── CLAUDE.md            # architecture notes
 ```
 
 ## Resources
 
-- **Documentation:** See [CLAUDE.md](CLAUDE.md) for detailed architecture and development guide
-- **Spec:** See [stock-research-app-spec.md](stock-research-app-spec.md) for complete feature specifications
-- **API Docs:** http://localhost:8000/docs (when running)
-
-## License
+- [CLAUDE.md](CLAUDE.md): architecture and development notes
+- [stock-research-app-spec.md](stock-research-app-spec.md): feature specification
 
 Personal use only.
-
-## Support
-
-This is a personal project. See [CLAUDE.md](CLAUDE.md) for implementation notes and architecture decisions.

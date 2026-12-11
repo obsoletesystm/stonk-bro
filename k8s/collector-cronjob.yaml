@@ -18,7 +18,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: queue
-              image: localhost:30500/stonk-bro/api:0.1.4
+              image: localhost:30500/stonk-bro/api
               imagePullPolicy: IfNotPresent
               command:
                 - python

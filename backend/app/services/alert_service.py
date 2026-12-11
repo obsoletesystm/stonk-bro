@@ -85,45 +85,38 @@ class AlertService:
         return True
 
     @staticmethod
-    def check_alert_condition(alert: Alert, current_price: float) -> bool:
+    def check_alert_condition(
+        alert: Alert,
+        current_price: float,
+        prev_close: Optional[float] = None,
+        volume: Optional[float] = None
+    ) -> bool:
         """
-        Check if an alert condition is met
+        Check if a price alert condition is met
 
         Args:
             alert: The alert to check
-            current_price: Current stock price
+            current_price: Latest close
+            prev_close: Close before the latest one (needed for PRICE_CHANGE_PERCENT)
+            volume: Latest volume (needed for VOLUME_ABOVE)
 
         Returns:
-            True if alert should trigger, False otherwise
+            True if alert should trigger. False when the data a condition needs is missing.
         """
         if alert.condition == AlertCondition.PRICE_ABOVE:
             return current_price > alert.threshold_value
 
-        elif alert.condition == AlertCondition.PRICE_BELOW:
+        if alert.condition == AlertCondition.PRICE_BELOW:
             return current_price < alert.threshold_value
 
-        elif alert.condition == AlertCondition.PRICE_CHANGE_PERCENT:
-            # For percent change, we need historical data
-            # threshold_value represents the percentage change (e.g., 5 for 5%)
-            # This is a simplified version - in production you'd compare to previous close
-            ticker = yf.Ticker(alert.symbol)
-            hist = ticker.history(period="2d")
-            if len(hist) < 2:
+        if alert.condition == AlertCondition.PRICE_CHANGE_PERCENT:
+            # threshold_value is a percentage (5 means 5%), up or down
+            if not prev_close:
                 return False
+            return abs((current_price - prev_close) / prev_close * 100) >= alert.threshold_value
 
-            prev_close = hist['Close'].iloc[-2]
-            pct_change = ((current_price - prev_close) / prev_close) * 100
-            return abs(pct_change) >= alert.threshold_value
-
-        elif alert.condition == AlertCondition.VOLUME_ABOVE:
-            # Get current volume
-            ticker = yf.Ticker(alert.symbol)
-            hist = ticker.history(period="1d")
-            if hist.empty:
-                return False
-
-            current_volume = hist['Volume'].iloc[-1]
-            return current_volume > alert.threshold_value
+        if alert.condition == AlertCondition.VOLUME_ABOVE:
+            return volume is not None and volume > alert.threshold_value
 
         return False
 
@@ -212,35 +205,40 @@ class AlertService:
             Alert.condition.in_(price_conditions)
         ).all()
 
+        # One yfinance call per symbol, however many alerts watch it
+        by_symbol = {}
         for alert in price_alerts:
-            try:
-                # Get current price
-                ticker = yf.Ticker(alert.symbol)
-                hist = ticker.history(period="1d")
+            by_symbol.setdefault(alert.symbol, []).append(alert)
 
+        for symbol, alerts in by_symbol.items():
+            try:
+                hist = yf.Ticker(symbol).history(period="2d")
                 if hist.empty:
                     continue
-
-                current_price = hist['Close'].iloc[-1]
-
-                # Check if condition is met
-                if AlertService.check_alert_condition(alert, current_price):
-                    history = AlertService.trigger_alert(db, alert, current_price=current_price)
-
-                    triggered.append({
-                        "alert_id": alert.id,
-                        "symbol": alert.symbol,
-                        "condition": alert.condition.value,
-                        "threshold": alert.threshold_value,
-                        "current_price": current_price,
-                        "message": alert.message,
-                        "history_id": history.id,
-                        "type": "price"
-                    })
-
+                current_price = float(hist['Close'].iloc[-1])
+                prev_close = float(hist['Close'].iloc[-2]) if len(hist) > 1 else None
+                volume = float(hist['Volume'].iloc[-1])
             except Exception as e:
-                print(f"Error checking price alert {alert.id}: {e}")
+                print(f"Error fetching {symbol} for alerts: {e}")
                 continue
+
+            for alert in alerts:
+                try:
+                    if AlertService.check_alert_condition(alert, current_price, prev_close, volume):
+                        history = AlertService.trigger_alert(db, alert, current_price=current_price)
+
+                        triggered.append({
+                            "alert_id": alert.id,
+                            "symbol": alert.symbol,
+                            "condition": alert.condition.value,
+                            "threshold": alert.threshold_value,
+                            "current_price": current_price,
+                            "message": alert.message,
+                            "history_id": history.id,
+                            "type": "price"
+                        })
+                except Exception as e:
+                    print(f"Error checking price alert {alert.id}: {e}")
 
         # Check news-based alerts
         if include_news:

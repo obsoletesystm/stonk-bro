@@ -56,13 +56,13 @@ DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOO
 ### 3. Restart Services
 
 ```bash
-docker compose restart api celery-worker
+kubectl -n stonk-bro rollout restart deploy/api deploy/worker
 ```
 
 ### 4. Test It
 
 ```bash
-docker exec stonk-api python scripts/check_discord_webhook.py
+kubectl -n stonk-bro exec deploy/api -- python scripts/check_discord_webhook.py
 ```
 
 Check your Discord channel - you should see test messages!

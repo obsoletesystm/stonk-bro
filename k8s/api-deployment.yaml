@@ -17,7 +17,7 @@ spec:
       initContainers:
         # Waits for Postgres, creates the timescaledb extension, then applies Alembic migrations on every rollout.
         - name: migrate
-          image: localhost:30500/stonk-bro/api:0.1.4
+          image: localhost:30500/stonk-bro/api
           imagePullPolicy: IfNotPresent
           command:
             - sh
@@ -31,7 +31,7 @@ spec:
             - configMapRef: {name: stonk-bro-config}
       containers:
         - name: api
-          image: localhost:30500/stonk-bro/api:0.1.4
+          image: localhost:30500/stonk-bro/api
           imagePullPolicy: IfNotPresent
           command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
           ports:

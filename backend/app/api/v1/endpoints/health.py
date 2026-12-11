@@ -11,13 +11,13 @@ router = APIRouter()
 
 
 @router.get("/")
-async def health_check():
+def health_check():
     """Simple health check"""
     return {"status": "ok"}
 
 
 @router.get("/detailed")
-async def detailed_health_check(db: Session = Depends(get_db)):
+def detailed_health_check(db: Session = Depends(get_db)):
     """Detailed health check including database and Redis"""
     health_status = {
         "app": settings.APP_NAME,

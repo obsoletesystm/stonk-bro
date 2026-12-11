@@ -29,7 +29,7 @@ Replace with the URL you copied from Discord.
 ### 3. Restart Services
 
 ```bash
-docker compose restart api celery-worker
+kubectl -n stonk-bro rollout restart deploy/api deploy/worker
 ```
 
 ### 4. Test the Integration
@@ -37,7 +37,7 @@ docker compose restart api celery-worker
 Run the test script to verify everything works:
 
 ```bash
-docker exec stonk-api python scripts/check_discord_webhook.py
+kubectl -n stonk-bro exec deploy/api -- python scripts/check_discord_webhook.py
 ```
 
 You should see test messages in your Discord channel! 🎊
@@ -129,12 +129,12 @@ curl -X POST "http://localhost:8000/api/v1/alerts/news/check/MSFT"
 
 1. **Check webhook URL is set:**
    ```bash
-   docker exec stonk-api env | grep DISCORD_WEBHOOK_URL
+   kubectl -n stonk-bro exec deploy/api -- env | grep DISCORD_WEBHOOK_URL
    ```
 
 2. **Verify services restarted:**
    ```bash
-   docker compose ps
+   kubectl -n stonk-bro get pods
    ```
 
 3. **Check Celery worker logs:**
@@ -144,7 +144,7 @@ curl -X POST "http://localhost:8000/api/v1/alerts/news/check/MSFT"
 
 4. **Test webhook directly:**
    ```bash
-   docker exec stonk-api python scripts/check_discord_webhook.py
+   kubectl -n stonk-bro exec deploy/api -- python scripts/check_discord_webhook.py
    ```
 
 ### Webhook URL not working?
@@ -157,7 +157,7 @@ curl -X POST "http://localhost:8000/api/v1/alerts/news/check/MSFT"
 ### Messages not formatted correctly?
 
 - Update to the latest code: `git pull`
-- Restart services: `docker compose restart api celery-worker`
+- Restart services: `kubectl -n stonk-bro rollout restart deploy/api deploy/worker`
 
 ## Rate Limits
 

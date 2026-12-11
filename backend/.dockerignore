@@ -1,0 +1,7 @@
+# macOS tar adds ._* files; Alembic loads them as migrations and crashes
+**/._*
+**/__pycache__
+**/*.pyc
+.pytest_cache
+tests
+pytest.ini

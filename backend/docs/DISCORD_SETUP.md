@@ -30,7 +30,7 @@ This guide shows you how to set up Discord webhooks to receive alert notificatio
 
 6. **Restart Services**:
    ```bash
-   docker compose restart api celery-worker
+   kubectl -n stonk-bro rollout restart deploy/api deploy/worker
    ```
 
 ## Testing Your Webhook
@@ -39,7 +39,7 @@ You can test your Discord webhook using the provided test script:
 
 ```bash
 # From the backend directory
-docker exec stonk-api python scripts/check_discord_webhook.py
+kubectl -n stonk-bro exec deploy/api -- python scripts/check_discord_webhook.py
 ```
 
 This will send a test message to your Discord channel.
@@ -106,7 +106,7 @@ Strong positive sentiment on earnings
 
 ### Not Receiving Alerts
 - Check Celery worker logs: `docker logs stonk-celery-worker --tail 50`
-- Verify DISCORD_WEBHOOK_URL is set: `docker exec stonk-api env | grep DISCORD`
+- Verify DISCORD_WEBHOOK_URL is set: `kubectl -n stonk-bro exec deploy/api -- env | grep DISCORD`
 - Ensure alerts are being triggered (check alert history in API)
 
 ### Rate Limiting

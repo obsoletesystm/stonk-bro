@@ -404,10 +404,10 @@ python scripts/fetch_news.py --symbols AAPL --use-newsapi
 
 ```bash
 # Fetch news in Docker container
-docker compose exec api python scripts/fetch_news.py --symbols AAPL,MSFT
+kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_news.py --symbols AAPL,MSFT
 
 # Fetch from portfolio
-docker compose exec api python scripts/fetch_news.py --from-portfolio
+kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_news.py --from-portfolio
 ```
 
 **Output Example:**

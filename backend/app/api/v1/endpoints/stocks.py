@@ -8,7 +8,7 @@ router = APIRouter()
 
 
 @router.get("/quote/{symbol}")
-async def get_stock_quote(symbol: str):
+def get_stock_quote(symbol: str):
     """
     Get current quote for a stock symbol
 
@@ -40,7 +40,7 @@ async def get_stock_quote(symbol: str):
 
 
 @router.get("/history/{symbol}")
-async def get_stock_history(
+def get_stock_history(
     symbol: str,
     period: str = "1mo",
     interval: str = "1d"
@@ -84,7 +84,7 @@ async def get_stock_history(
 
 
 @router.get("/search/{query}")
-async def search_stocks(query: str):
+def search_stocks(query: str):
     """
     Search for stocks by name or symbol
 

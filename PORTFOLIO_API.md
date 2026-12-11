@@ -75,21 +75,21 @@ cd /Users/willmcnaughton/Documents/code/stonk-bro
 cp .env.example .env
 nano .env  # Set DB_PASSWORD
 
-# Start services
-docker compose up -d --build
+# Deploy (see README.md)
+kubectl apply -k k8s
 
 # Watch logs
-docker compose logs -f api
+kubectl -n stonk-bro logs -f deploy/api
 ```
 
 ### 2. Initialize database
 
 ```bash
 # Create migration
-docker compose exec api alembic revision --autogenerate -m "Initial schema"
+kubectl -n stonk-bro exec deploy/api -- alembic revision --autogenerate -m "Initial schema"
 
 # Apply migration
-docker compose exec api alembic upgrade head
+kubectl -n stonk-bro exec deploy/api -- alembic upgrade head
 ```
 
 ### 3. Run automated tests
