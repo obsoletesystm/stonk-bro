@@ -1,4 +1,5 @@
 """Alert-related Celery tasks"""
+import os
 from celery import Task
 from app.celery_app import celery_app
 from app.core.db import SessionLocal
@@ -154,6 +155,11 @@ def send_alert_notification_task(
         alert_type: 'price' or 'news'
     """
     print(f"Sending {alert_type} notification for alert {alert_id} ({symbol})...")
+
+    # Nothing can succeed without a webhook, so skip instead of retrying
+    if not os.getenv("DISCORD_WEBHOOK_URL"):
+        print("DISCORD_WEBHOOK_URL not set; notification skipped")
+        return {"status": "skipped", "alert_id": alert_id, "reason": "no_webhook"}
 
     try:
         # Send Discord notification based on alert type

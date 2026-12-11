@@ -22,54 +22,6 @@ def upgrade() -> None:
 
     These feeds cover major financial news sources that focus on stock market coverage.
     """
-    # Default RSS feeds for stock-related news
-    default_feeds = [
-        # Major financial news
-        {
-            'name': 'Reuters Business News',
-            'identifier': 'https://www.reutersagency.com/feed/?taxonomy=best-topics&post_type=best',
-            'source_type': 'news',
-            'is_active': True
-        },
-        {
-            'name': 'Yahoo Finance - Stock Market News',
-            'identifier': 'https://finance.yahoo.com/news/rssindex',
-            'source_type': 'news',
-            'is_active': True
-        },
-        {
-            'name': 'MarketWatch - Top Stories',
-            'identifier': 'http://feeds.marketwatch.com/marketwatch/topstories/',
-            'source_type': 'news',
-            'is_active': True
-        },
-        {
-            'name': 'Seeking Alpha - Market News',
-            'identifier': 'https://seekingalpha.com/market_currents.xml',
-            'source_type': 'news',
-            'is_active': True
-        },
-        {
-            'name': 'Benzinga - All',
-            'identifier': 'https://www.benzinga.com/feed',
-            'source_type': 'news',
-            'is_active': True
-        },
-        # Canadian sources (for TFSA focus)
-        {
-            'name': 'Globe and Mail - Business',
-            'identifier': 'https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/business/',
-            'source_type': 'news',
-            'is_active': True
-        },
-        {
-            'name': 'Financial Post',
-            'identifier': 'https://financialpost.com/feed/',
-            'source_type': 'news',
-            'is_active': True
-        },
-    ]
-
     # Insert feeds
     op.execute(
         sa.text("""
