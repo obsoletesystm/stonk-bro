@@ -61,6 +61,11 @@ class RawContent(Base):
     processed = Column(Boolean, default=False, index=True)
     processed_at = Column(DateTime(timezone=True), nullable=True)
 
+    # Sentiment of the whole item, set when it mentions a stock (NULL if none or unscorable)
+    sentiment_label = Column(String(10), nullable=True)
+    sentiment_score = Column(Float, nullable=True)  # -1 to 1
+    sentiment_confidence = Column(Float, nullable=True)
+
     __table_args__ = (
         Index('idx_raw_content_collected', 'collected_at'),
         Index('idx_raw_content_source_collected', 'source', 'collected_at'),

@@ -52,6 +52,12 @@ celery_app.conf.beat_schedule = {
         'schedule': crontab(minute=0, hour='14-22', day_of_week='1-5'),
     },
 
+    # Score collected Reddit/RSS content with Ollama
+    'process-unprocessed-content': {
+        'task': 'process_unprocessed_content',
+        'schedule': crontab(minute='15,45'),
+    },
+
     # Update sentiment history daily
     'update-sentiment-history': {
         'task': 'app.tasks.news_tasks.update_sentiment_history_task',

@@ -3,9 +3,7 @@ Sentiment collection and analysis tasks.
 
 These tasks handle:
 - Scraping Reddit and news sources
-- Processing raw content
-- Running sentiment analysis
-- Stock mention detection
+- Scoring raw content with Ollama and detecting stock mentions
 """
 from celery import Task
 from celery.utils.log import get_task_logger
@@ -14,7 +12,6 @@ from datetime import datetime, timedelta
 
 from app.celery_app import celery_app
 from app.core.db import SessionLocal
-from app.models.sentiment import RawContent, ScrapedSource, Stock, ContentStockMention
 
 logger = get_task_logger(__name__)
 
@@ -210,12 +207,10 @@ def collect_news_content_task(
 )
 def process_unprocessed_content_task(self, batch_size: int = 100):
     """
-    Process raw content that hasn't been analyzed yet.
+    Score raw content with Ollama and link it to the stocks it mentions.
 
-    This includes:
-    - Stock ticker extraction
-    - Sentiment analysis
-    - Quality filtering
+    See app.services.content_processor for the rules. Ollama being down raises,
+    so Celery retries the task.
 
     Args:
         batch_size: Number of content items to process in one batch
@@ -223,37 +218,9 @@ def process_unprocessed_content_task(self, batch_size: int = 100):
     Returns:
         dict: Processing statistics
     """
-    try:
-        logger.info(f"Processing unprocessed content. Batch size: {batch_size}")
+    from app.services.content_processor import process_unprocessed
+    from app.services.sentiment_service import get_sentiment_analyzer
 
-        # Get unprocessed content
-        unprocessed = self.db.query(RawContent).filter(
-            RawContent.processed == False
-        ).limit(batch_size).all()
-
-        if not unprocessed:
-            logger.info("No unprocessed content found")
-            return {"status": "success", "processed_count": 0}
-
-        logger.info(f"Found {len(unprocessed)} unprocessed items")
-
-        # NOTE: Actual processing logic will be implemented in later stories
-        # For now, just mark as processed
-        processed_count = 0
-        for content in unprocessed:
-            content.processed = True
-            content.processed_at = datetime.utcnow()
-            processed_count += 1
-
-        self.db.commit()
-
-        return {
-            "status": "success",
-            "processed_count": processed_count,
-            "timestamp": datetime.utcnow().isoformat()
-        }
-
-    except Exception as e:
-        logger.error(f"Content processing failed: {e}", exc_info=True)
-        self.db.rollback()
-        raise
+    stats = process_unprocessed(self.db, get_sentiment_analyzer(), batch_size)
+    logger.info(f"Processed raw content: {stats}")
+    return {"status": "success", **stats, "timestamp": datetime.utcnow().isoformat()}

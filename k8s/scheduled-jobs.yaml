@@ -140,3 +140,31 @@ spec:
               envFrom:
                 - secretRef: {name: stonk-bro-secrets}
                 - configMapRef: {name: stonk-bro-config}
+---
+# Score collected Reddit/RSS content with Ollama
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: process-unprocessed-content
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: process-unprocessed-content}
+spec:
+  schedule: "15,45 * * * *"
+  timeZone: UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: queue
+              image: stonk-bro/api:0.1.2
+              imagePullPolicy: IfNotPresent
+              command: ["celery", "-A", "app.celery_app.celery_app", "call", "process_unprocessed_content"]
+              envFrom:
+                - secretRef: {name: stonk-bro-secrets}
+                - configMapRef: {name: stonk-bro-config}

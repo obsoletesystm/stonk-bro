@@ -1,0 +1,107 @@
+"""Ollama content processing: symbol detection, scoring, and failure handling."""
+from datetime import datetime, timedelta, timezone
+from unittest.mock import MagicMock
+
+import pytest
+import requests
+from sqlalchemy import BigInteger, create_engine
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.orm import sessionmaker
+
+from app.core.db import Base
+from app.models.alert import Alert
+from app.models.portfolio import Portfolio, PortfolioHolding
+from app.models.sentiment import ContentStockMention, RawContent, Stock
+from app.services.content_processor import extract_symbols, process_unprocessed
+
+
+@compiles(BigInteger, "sqlite")
+def _bigint_as_integer(type_, compiler, **kw):
+    return "INTEGER"  # SQLite only autoincrements INTEGER primary keys
+
+
+def test_cashtag_always_counts_bare_ticker_only_if_known():
+    found = extract_symbols("$TSLA and MSFT and CEO said THE", {"MSFT"})
+    assert found == {"TSLA": "cashtag", "MSFT": "ticker"}
+
+
+def test_price_and_lowercase_are_not_cashtags():
+    assert extract_symbols("costs $5 or $aapl, US$ABC", set()) == {}
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite://")
+    tables = [m.__table__ for m in (Portfolio, PortfolioHolding, Alert, RawContent, Stock, ContentStockMention)]
+    Base.metadata.create_all(engine, tables=tables)
+    session = sessionmaker(bind=engine)()
+    yield session
+    session.close()
+
+
+def add_row(db, content, minutes_ago=0, title=None):
+    row = RawContent(
+        source="reddit", source_id=f"id{db.query(RawContent).count()}", content=content, title=title,
+        collected_at=datetime.now(timezone.utc) - timedelta(minutes=minutes_ago), processed=False,
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
+def analyzer(*results):
+    a = MagicMock()
+    a.analyze_text.side_effect = list(results)
+    return a
+
+
+GOOD = {"label": "positive", "score": 0.9, "confidence": 0.9, "normalized_score": 0.9}
+
+
+def test_row_with_stock_is_scored_and_linked(db):
+    row = add_row(db, "$AAPL looks strong")
+    stats = process_unprocessed(db, analyzer(GOOD))
+    db.refresh(row)
+    assert (row.processed, row.sentiment_label, row.sentiment_score) == (True, "positive", 0.9)
+    assert db.query(Stock).one().symbol == "AAPL"
+    assert db.query(ContentStockMention).one().content_id == row.id
+    assert stats["scored"] == 1
+
+
+def test_row_without_stock_skips_ollama(db):
+    row = add_row(db, "nice weather today")
+    a = analyzer()
+    process_unprocessed(db, a)
+    db.refresh(row)
+    assert row.processed and row.sentiment_label is None
+    a.analyze_text.assert_not_called()
+
+
+def test_ollama_down_saves_earlier_rows_and_leaves_failed_one(db):
+    newer = add_row(db, "$AAPL up", minutes_ago=1)
+    older = add_row(db, "$MSFT up", minutes_ago=5)
+    with pytest.raises(requests.ConnectionError):
+        process_unprocessed(db, analyzer(GOOD, requests.ConnectionError("down")))
+    db.refresh(newer)
+    db.refresh(older)
+    assert newer.processed is True
+    assert older.processed is False
+
+
+def test_bad_answer_marks_row_processed_without_sentiment(db):
+    row = add_row(db, "$AAPL up")
+    stats = process_unprocessed(db, analyzer(ValueError("unknown label")))
+    db.refresh(row)
+    assert row.processed and row.sentiment_label is None
+    assert stats["bad_answer"] == 1
+
+
+def test_known_holding_symbol_matches_without_dollar_sign(db):
+    db.add(Portfolio(name="p"))
+    db.commit()
+    db.add(PortfolioHolding(portfolio_id=1, symbol="SHOP", shares=1, average_cost=1))
+    db.commit()
+    row = add_row(db, "SHOP surges after earnings")
+    process_unprocessed(db, analyzer(GOOD))
+    db.refresh(row)
+    assert row.sentiment_label == "positive"
