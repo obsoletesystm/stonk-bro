@@ -3,8 +3,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
 
+from pydantic import BaseModel, Field
+
 from app.core.db import get_db
 from app.services.portfolio_service import PortfolioService
+from app.services.wealthsimple_import import import_activities
 from app.tasks.data_tasks import queue_history_if_missing
 from app.schemas.portfolio import (
     PortfolioCreate,
@@ -324,6 +327,26 @@ def create_transaction(
     created = PortfolioService.create_transaction(db, transaction)
     queue_history_if_missing(db, created.symbol)
     return created
+
+
+class ActivityImport(BaseModel):
+    csv_text: str = Field(..., max_length=5_000_000)
+    dry_run: bool = True
+
+
+@router.post("/{portfolio_id}/import/wealthsimple")
+def import_wealthsimple(portfolio_id: int, body: ActivityImport, db: Session = Depends(get_db)):
+    """Import buys and sells from a Wealthsimple activity export.
+
+    With dry_run (the default) nothing is saved: the answer lists what would be added.
+    Rows already imported from the same export are skipped, so a file can be imported twice.
+    Deposits, dividends and other activity are skipped and counted.
+    """
+    result = import_activities(db, portfolio_id, body.csv_text, body.dry_run)
+    if not body.dry_run:
+        for symbol in {t["symbol"] for t in result["to_import"]}:
+            queue_history_if_missing(db, symbol)
+    return result
 
 
 @router.get("/{portfolio_id}/transactions", response_model=List[TransactionResponse])
