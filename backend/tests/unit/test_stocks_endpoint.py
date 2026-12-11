@@ -23,7 +23,7 @@ def ticker(closes, info=None):
 
 
 def test_quote_has_change_since_previous_close_and_metrics():
-    t = ticker([100.0, 110.0], {"longName": "Acme", "marketCap": 5, "trailingPE": 12.5, "dividendYield": 0.02})
+    t = ticker([100.0, 110.0], {"longName": "Acme", "marketCap": 5, "trailingPE": 12.5, "dividendYield": 2.0, "trailingAnnualDividendYield": 0.02})
     with patch.object(stocks.yf, "Ticker", return_value=t):
         body = client.get("/stocks/quote/acme").json()
     assert body["price"] == 110.0

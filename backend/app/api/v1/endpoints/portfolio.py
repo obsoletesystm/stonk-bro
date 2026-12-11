@@ -9,6 +9,7 @@ from app.schemas.portfolio import (
     PortfolioCreate,
     PortfolioUpdate,
     PortfolioResponse,
+    HoldingBase,
     HoldingCreate,
     HoldingUpdate,
     HoldingResponse,
@@ -206,7 +207,7 @@ def get_holdings(
 @router.post("/{portfolio_id}/holdings", response_model=HoldingResponse, status_code=status.HTTP_201_CREATED)
 def create_holding(
     portfolio_id: int,
-    holding: HoldingCreate,
+    holding: HoldingBase,
     db: Session = Depends(get_db)
 ):
     """
@@ -215,19 +216,20 @@ def create_holding(
     **Note:** It's recommended to use the transaction endpoint instead,
     which will automatically create/update holdings.
 
+    The portfolio comes from the path, so the body is only the holding.
+
     **Example:**
     ```json
     {
-        "portfolio_id": 1,
         "symbol": "AAPL",
         "shares": 10,
         "average_cost": 150.50
     }
     ```
     """
-    # Override portfolio_id from path
-    holding.portfolio_id = portfolio_id
-    return PortfolioService.create_holding(db, holding)
+    return PortfolioService.create_holding(
+        db, HoldingCreate(portfolio_id=portfolio_id, **holding.model_dump())
+    )
 
 
 @router.put("/holdings/{holding_id}", response_model=HoldingResponse)

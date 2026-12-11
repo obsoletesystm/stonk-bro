@@ -40,7 +40,8 @@ def get_stock_quote(symbol: str):
             "volume": int(latest["Volume"]),
             "market_cap": info.get("marketCap"),
             "pe_ratio": info.get("trailingPE"),
-            "dividend_yield": info.get("dividendYield"),
+            # trailing yield is a fraction (0.0031); info["dividendYield"] is already a percent
+            "dividend_yield": info.get("trailingAnnualDividendYield"),
             "timestamp": latest.name.isoformat()
         }
     except HTTPException:
