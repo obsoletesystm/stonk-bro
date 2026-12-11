@@ -86,7 +86,7 @@ export default function Aliases() {
                   <AliasRow
                     key={alias.id}
                     alias={alias}
-                    busy={review.isPending}
+                    busy={review.isPending && review.variables?.id === alias.id}
                     onReview={(approve, symbol) => review.mutate({ id: alias.id, approve, symbol })}
                   />
                 ))}
