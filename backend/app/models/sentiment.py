@@ -174,3 +174,24 @@ class ContentStockMention(Base):
 
     def __repr__(self):
         return f"<ContentStockMention content={self.content_id} stock={self.stock_id}>"
+
+
+class CompanyAlias(Base):
+    """
+    Company name to ticker mapping that a human audits.
+    Ollama proposes rows as 'pending'; only 'approved' rows are used to link content to stocks.
+    Matching is case-sensitive, so reject ambiguous words ("Target", "Block") or fix the alias.
+    """
+    __tablename__ = "company_aliases"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    alias = Column(String(255), nullable=False, unique=True)  # name as written in text
+    symbol = Column(String(12), nullable=False)
+    status = Column(String(10), nullable=False, default='pending', index=True)  # pending, approved, rejected
+    source = Column(String(10), nullable=False, default='llm')  # llm, manual
+    seen_count = Column(Integer, nullable=False, default=1)  # times proposed: audit the big ones first
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+
+    def __repr__(self):
+        return f"<CompanyAlias {self.alias!r} -> {self.symbol} ({self.status})>"

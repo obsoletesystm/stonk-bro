@@ -11,7 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from app.core.db import Base
 from app.models.alert import Alert
 from app.models.portfolio import Portfolio, PortfolioHolding
-from app.models.sentiment import ContentStockMention, RawContent, Stock
+from app.models.sentiment import CompanyAlias, ContentStockMention, RawContent, Stock
 from app.services.content_processor import extract_symbols, process_unprocessed
 
 
@@ -32,7 +32,7 @@ def test_price_and_lowercase_are_not_cashtags():
 @pytest.fixture
 def db():
     engine = create_engine("sqlite://")
-    tables = [m.__table__ for m in (Portfolio, PortfolioHolding, Alert, RawContent, Stock, ContentStockMention)]
+    tables = [m.__table__ for m in (Portfolio, PortfolioHolding, Alert, RawContent, Stock, ContentStockMention, CompanyAlias)]
     Base.metadata.create_all(engine, tables=tables)
     session = sessionmaker(bind=engine)()
     yield session

@@ -1,0 +1,55 @@
+"""Company name to ticker linking. Ollama proposes names; a human approves them (CompanyAlias)."""
+import logging
+import re
+from typing import Dict, Optional, Pattern, Tuple
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.models.sentiment import CompanyAlias
+
+logger = logging.getLogger(__name__)
+
+SYMBOL = re.compile(r'^[A-Z]{1,5}(\.[A-Z]{1,3})?$')  # AAPL, SHOP.TO
+
+Matcher = Tuple[Pattern, Dict[str, str]]
+
+
+def build_matcher(db: Session) -> Optional[Matcher]:
+    """Regex over every approved alias, built once per batch. None if nothing is approved."""
+    by_alias = {a.alias: a.symbol for a in db.query(CompanyAlias).filter(CompanyAlias.status == 'approved')}
+    if not by_alias:
+        return None
+    names = sorted(by_alias, key=len, reverse=True)  # "Apple Hospitality" before "Apple"
+    pattern = re.compile(r'(?<!\w)(?:' + '|'.join(re.escape(n) for n in names) + r')(?!\w)')
+    return pattern, by_alias
+
+
+def match_aliases(text: str, matcher: Matcher) -> Dict[str, str]:
+    """Map symbol to 'company_name' for every approved alias found in text (case-sensitive)."""
+    pattern, by_alias = matcher
+    return {by_alias[m]: 'company_name' for m in pattern.findall(text)}
+
+
+def propose_aliases(db: Session, analyzer, text: str) -> int:
+    """Ask Ollama which companies the text names and store them as pending. Returns new rows.
+
+    Nothing here is used for linking until a human approves it. A name seen again,
+    in any status, only has its seen_count raised.
+    """
+    new = 0
+    for company in analyzer.extract_companies(text):
+        name, ticker = company["name"], company["ticker"]
+        if len(name) < 2 or len(name) > 255 or not SYMBOL.match(ticker):
+            continue
+        existing = db.query(CompanyAlias).filter(CompanyAlias.alias == name).first()
+        if not existing:
+            try:
+                with db.begin_nested():  # savepoint: a lost race must not undo the batch
+                    db.add(CompanyAlias(alias=name, symbol=ticker))
+                new += 1
+                continue
+            except IntegrityError:
+                existing = db.query(CompanyAlias).filter(CompanyAlias.alias == name).one()
+        existing.seen_count += 1
+    return new

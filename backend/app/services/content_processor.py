@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.models.alert import Alert
 from app.models.portfolio import PortfolioHolding
-from app.models.sentiment import ContentStockMention, RawContent, Stock
+from app.models.sentiment import ContentStockMention, RawContent, SourceType, Stock
+from app.services.company_linker import build_matcher, match_aliases, propose_aliases
 
 logger = logging.getLogger(__name__)
 
@@ -60,8 +61,9 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
     """
     Process up to batch_size unprocessed rows, newest first.
 
-    Only rows that mention a stock cost an Ollama call. The rest are marked processed
-    with no sentiment. If Ollama is unreachable the error is raised after saving the
+    A stock is a $CASHTAG, a known ticker, or an approved company alias. Only rows that
+    mention one cost a scoring call. The rest are marked processed with no sentiment;
+    news rows among them also get one call that proposes company names for a human to audit. If Ollama is unreachable the error is raised after saving the
     rows already done, so Celery retries and the failed row stays unprocessed. A bad
     answer from the model marks that one row processed without sentiment, so one
     poison row cannot block the queue.
@@ -74,13 +76,17 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
         .limit(batch_size)
         .all()
     )
-    stats = {"processed": 0, "scored": 0, "no_stock": 0, "bad_answer": 0}
+    stats = {"processed": 0, "scored": 0, "no_stock": 0, "bad_answer": 0, "proposed": 0}
     known = known_symbols(db) if rows else set()
+    matcher = build_matcher(db) if rows else None
 
     try:
         for row in rows:
             text = f"{row.title or ''}\n{row.content or ''}".strip()
             symbols = extract_symbols(text, known)
+            if matcher:
+                for symbol, kind in match_aliases(text, matcher).items():
+                    symbols.setdefault(symbol, kind)
 
             if symbols:
                 try:
@@ -98,6 +104,13 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
                 known.update(symbols)
             else:
                 stats["no_stock"] += 1
+                if row.source == SourceType.NEWS.value:  # news is low volume; Reddit would swamp Ollama
+                    try:
+                        stats["proposed"] += propose_aliases(db, analyzer, text)
+                    except requests.RequestException:
+                        raise
+                    except (ValueError, KeyError, TypeError) as e:
+                        logger.warning(f"Bad company answer for raw_content {row.id}: {e}")
 
             row.processed = True
             row.processed_at = datetime.now(timezone.utc)

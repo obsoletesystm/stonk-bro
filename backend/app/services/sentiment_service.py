@@ -27,6 +27,26 @@ RESPONSE_SCHEMA = {
     "required": ["label", "confidence"],
 }
 
+COMPANY_PROMPT = (
+    "List the publicly traded companies that the text names, with their stock ticker. "
+    "Only companies actually named in the text. Use an empty list if there are none."
+)
+
+COMPANY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "companies": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}, "ticker": {"type": "string"}},
+                "required": ["name", "ticker"],
+            },
+        }
+    },
+    "required": ["companies"],
+}
+
 NEUTRAL = {'label': 'neutral', 'score': 0.0, 'confidence': 0.0, 'normalized_score': 0.0}
 
 
@@ -36,6 +56,37 @@ class SentimentAnalyzer:
     def __init__(self, base_url: Optional[str] = None, model_name: Optional[str] = None):
         self.base_url = (base_url or settings.OLLAMA_URL).rstrip("/")
         self.model_name = model_name or settings.OLLAMA_MODEL
+
+    def _chat(self, system: str, text: str, schema: dict) -> dict:
+        """One Ollama chat call that must answer with JSON matching schema."""
+        response = requests.post(
+            f"{self.base_url}/api/chat",
+            json={
+                "model": self.model_name,
+                "stream": False,
+                "format": schema,
+                "options": {"temperature": 0},
+                "keep_alive": "30m",
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": text[:2000]},
+                ],
+            },
+            timeout=(5, 120),
+        )
+        response.raise_for_status()
+        return json.loads(response.json()["message"]["content"])
+
+    def extract_companies(self, text: str) -> List[Dict[str, str]]:
+        """Companies named in text with the ticker Ollama believes they trade under.
+
+        Only a proposal: a human approves each name (see CompanyAlias). Raises like analyze_text.
+        """
+        answer = self._chat(COMPANY_PROMPT, text, COMPANY_SCHEMA)
+        return [
+            {"name": str(c["name"]).strip(), "ticker": str(c["ticker"]).strip().upper()}
+            for c in answer["companies"]
+        ]
 
     def analyze_text(self, text: str) -> Dict[str, Any]:
         """
@@ -48,23 +99,7 @@ class SentimentAnalyzer:
         if not text or not text.strip():
             return dict(NEUTRAL)
 
-        response = requests.post(
-            f"{self.base_url}/api/chat",
-            json={
-                "model": self.model_name,
-                "stream": False,
-                "format": RESPONSE_SCHEMA,
-                "options": {"temperature": 0},
-                "keep_alive": "30m",
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": text[:2000]},
-                ],
-            },
-            timeout=(5, 120),
-        )
-        response.raise_for_status()
-        answer = json.loads(response.json()["message"]["content"])
+        answer = self._chat(SYSTEM_PROMPT, text, RESPONSE_SCHEMA)
 
         label = str(answer["label"]).lower()
         if label not in LABELS:

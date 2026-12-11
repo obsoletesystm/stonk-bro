@@ -8,6 +8,7 @@ from app.models.sentiment import (
     ScrapedSource,
     Stock,
     ContentStockMention,
+    CompanyAlias,
     SourceType
 )
 
@@ -24,5 +25,6 @@ __all__ = [
     "ScrapedSource",
     "Stock",
     "ContentStockMention",
+    "CompanyAlias",
     "SourceType",
 ]
