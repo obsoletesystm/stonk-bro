@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Modal from './Modal'
-import { createAlert } from '../lib/api'
+import { createAlert, errorDetail } from '../lib/api'
 
 interface CreateAlertModalProps {
   isOpen: boolean
@@ -195,7 +195,7 @@ export default function CreateAlertModal({ isOpen, onClose }: CreateAlertModalPr
 
         {createMutation.error && (
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-            Failed to create alert. Please try again.
+            {errorDetail(createMutation.error, 'Failed to create alert. Please try again.')}
           </div>
         )}
 

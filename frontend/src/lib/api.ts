@@ -23,7 +23,6 @@ export const updatePortfolio = (id: number, data: any) => api.put(`/portfolio/${
 export const deletePortfolio = (id: number) => api.delete(`/portfolio/${id}`)
 
 // Holdings endpoints
-export const getHoldings = (portfolioId: number) => api.get(`/portfolio/${portfolioId}/holdings`)
 export const createHolding = (portfolioId: number, data: any) =>
   api.post(`/portfolio/${portfolioId}/holdings`, data)
 export const updateHolding = (holdingId: number, data: any) =>
@@ -54,5 +53,11 @@ export const getNewsSentiment = (symbol: string) => api.get(`/news/${symbol}/sen
 // TFSA endpoints
 export const getTFSARoom = (birthYear: number) =>
   api.get(`/tfsa/contribution-room/${birthYear}`)
+
+// The server's message for a failed request (e.g. "Holding for AAPL already exists"), else the fallback
+export const errorDetail = (error: unknown, fallback: string): string => {
+  const detail = (error as any)?.response?.data?.detail
+  return typeof detail === 'string' ? detail : fallback
+}
 
 export default api

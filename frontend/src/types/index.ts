@@ -14,6 +14,7 @@ export interface PortfolioPerformance {
   total_gain_loss: number
   total_gain_loss_percent: number
   holdings_count: number
+  holdings: Holding[]
 }
 
 export interface Holding {
