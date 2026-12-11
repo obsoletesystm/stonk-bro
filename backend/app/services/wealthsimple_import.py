@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models.portfolio import CashMovement, Portfolio, Transaction, TransactionType
+from app.models.portfolio import CashMovement, Portfolio, PortfolioHolding, Transaction, TransactionType
 from app.schemas.portfolio import TransactionCreate
 from app.services.portfolio_service import PortfolioService
 
@@ -90,6 +90,14 @@ def import_activities(db: Session, portfolio_id: int, csv_text: str, dry_run: bo
     trades, deposits, skipped = parse(csv_text)
     have = {n for (n,) in db.query(Transaction.notes).filter(
         Transaction.portfolio_id == portfolio_id, Transaction.notes.like(f"{PREFIX}%"))}
+    # A symbol in the file with no holding was removed (or sold out). Its imported transactions are
+    # replayed from the file, so the holding comes back and no transaction is counted twice.
+    held = {h for (h,) in db.query(PortfolioHolding.symbol).filter(PortfolioHolding.portfolio_id == portfolio_id)}
+    gone = {t["symbol"] for t in trades} - held
+    stale = db.query(Transaction).filter(
+        Transaction.portfolio_id == portfolio_id, Transaction.notes.like(f"{PREFIX}%"),
+        Transaction.symbol.in_(gone)).all() if gone else []
+    have -= {t.notes for t in stale}
     have |= {n for (n,) in db.query(CashMovement.notes).filter(
         CashMovement.portfolio_id == portfolio_id, CashMovement.notes.like(f"{PREFIX}%"))}
     new = [t for t in trades if t["key"] not in have]
@@ -99,6 +107,7 @@ def import_activities(db: Session, portfolio_id: int, csv_text: str, dry_run: bo
     result = {"dry_run": dry_run, "to_import": preview,
               "deposits_to_import": [{"date": d["date"].date().isoformat(), "amount": d["amount"]} for d in new_deposits],
               "already_imported": len(trades) - len(new) + len(deposits) - len(new_deposits),
+              "restored_symbols": sorted({t["symbol"] for t in new if t["symbol"] in gone and stale}),
               "skipped": skipped, "imported": 0, "imported_deposits": 0, "failed": []}
     if dry_run:
         return result
@@ -107,6 +116,8 @@ def import_activities(db: Session, portfolio_id: int, csv_text: str, dry_run: bo
         db.add(CashMovement(portfolio_id=portfolio_id, kind="deposit", amount=d["amount"],
                             occurred_on=d["date"].date(), notes=d["key"]))
         result["imported_deposits"] += 1
+    for t in stale:
+        db.delete(t)
     db.commit()
 
     for t in new:  # oldest first, so a sell finds its shares

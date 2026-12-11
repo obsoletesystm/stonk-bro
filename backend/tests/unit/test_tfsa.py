@@ -86,3 +86,18 @@ def test_bad_cash_movements_are_rejected(client):
     assert add(client, 1, "gift", 5).status_code == 422
     assert add(client, 99, "deposit", 5).status_code == 404
     assert client.get("/tfsa/room", params={"birth_year": 1800}).status_code == 422
+
+
+def test_room_uses_the_birth_year_and_prior_contributions_saved_on_the_portfolio(client):
+    assert client.get("/tfsa/room").status_code == 422  # nothing saved yet
+    client.put("/portfolio/1", json={"birth_year": 1990, "prior_contributions": 50000})
+    room = client.get("/tfsa/room").json()
+    assert (room["first_eligible_year"], room["other_contributions"]) == (2009, 50000)
+    assert room["contribution_room"] == room["total_limit"] - 50000
+    # a query value still wins
+    assert client.get("/tfsa/room", params={"birth_year": 2000}).json()["first_eligible_year"] == 2018
+
+
+def test_bad_tfsa_settings_are_rejected(client):
+    assert client.put("/portfolio/1", json={"birth_year": 1800}).status_code == 422
+    assert client.put("/portfolio/1", json={"prior_contributions": -1}).status_code == 422

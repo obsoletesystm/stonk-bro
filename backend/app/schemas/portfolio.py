@@ -38,11 +38,15 @@ class PortfolioUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     description: Optional[str] = Field(None, max_length=500)
     is_tfsa: Optional[bool] = None
+    birth_year: Optional[int] = Field(None, ge=1900, le=2100)
+    prior_contributions: Optional[float] = Field(None, ge=0)
 
 
 class PortfolioResponse(PortfolioBase):
     """Schema for portfolio response"""
     id: int
+    birth_year: Optional[int] = None
+    prior_contributions: float = 0
     created_at: datetime
     updated_at: Optional[datetime] = None
 

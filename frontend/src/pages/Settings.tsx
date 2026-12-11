@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, Calculator, SlidersHorizontal, Trash2 } from 'lucide-react'
 import Card from '../components/Card'
@@ -6,6 +6,7 @@ import Loader from '../components/Loader'
 import StatCard from '../components/StatCard'
 import {
   getTFSARoom,
+  updatePortfolio,
   getPortfolios,
   getCashMovements,
   addCashMovement,
@@ -31,19 +32,48 @@ interface CashMovement {
 
 function TFSASettings() {
   const queryClient = useQueryClient()
-  const [prefs, update] = usePreferences()
   const [form, setForm] = useState({ kind: 'deposit', amount: '', occurred_on: new Date().toISOString().slice(0, 10) })
 
   const { data: portfolios } = useQuery({
     queryKey: ['portfolios'],
     queryFn: async () => (await getPortfolios()).data as Portfolio[],
   })
-  const tfsa = portfolios?.find((p) => p.is_tfsa) // deposits are saved on this portfolio
+  const tfsa = portfolios?.find((p) => p.is_tfsa) // birth year, earlier contributions and deposits are saved on this portfolio
+
+  // Typing is kept here and saved with the button, so each keystroke is not a request
+  const [details, setDetails] = useState<{ birthYear: string; prior: string } | null>(null)
+  useEffect(() => {
+    if (tfsa && details === null) {
+      // Values typed here before they were saved on the server are offered once: press Save to keep them
+      let old: { birthYear?: number; otherContributions?: number } = {}
+      try {
+        old = JSON.parse(localStorage.getItem('stonk-bro-preferences') || '{}')
+      } catch {
+        // an unreadable old value is just ignored
+      }
+      setDetails({
+        birthYear: String(tfsa.birth_year ?? old.birthYear ?? ''),
+        prior: String(tfsa.prior_contributions || old.otherContributions || 0),
+      })
+    }
+  }, [tfsa, details])
+
+  const saveDetails = useMutation({
+    mutationFn: () =>
+      updatePortfolio(tfsa!.id, {
+        birth_year: details!.birthYear ? parseInt(details!.birthYear, 10) : null,
+        prior_contributions: parseFloat(details!.prior) || 0,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['portfolios'] })
+      queryClient.invalidateQueries({ queryKey: ['tfsa-room'] })
+    },
+  })
 
   const room = useQuery({
-    queryKey: ['tfsa-room', prefs.birthYear, prefs.otherContributions],
-    queryFn: async () => (await getTFSARoom(prefs.birthYear!, prefs.otherContributions)).data,
-    enabled: prefs.birthYear != null,
+    queryKey: ['tfsa-room', tfsa?.birth_year, tfsa?.prior_contributions],
+    queryFn: async () => (await getTFSARoom()).data,
+    enabled: !!tfsa?.birth_year,
   })
 
   const movements = useQuery({
@@ -69,39 +99,57 @@ function TFSASettings() {
   return (
     <div className="space-y-6">
       <Card title="Your details">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="birth-year" className="block text-sm font-medium text-gray-700 mb-1">Birth year</label>
-            <input
-              id="birth-year"
-              type="number"
-              min="1900"
-              max={new Date().getFullYear()}
-              value={prefs.birthYear ?? ''}
-              onChange={(e) => update({ birthYear: e.target.value ? parseInt(e.target.value, 10) : null })}
-              className={`${input} w-full`}
-            />
-            <p className="text-xs text-gray-500 mt-1">Room starts the year you turn 18 (2009 at the earliest).</p>
-          </div>
-          <div>
-            <label htmlFor="other-contrib" className="block text-sm font-medium text-gray-700 mb-1">
-              Contributions made before the deposits listed below
-            </label>
-            <input
-              id="other-contrib"
-              type="number"
-              min="0"
-              step="0.01"
-              value={prefs.otherContributions}
-              onChange={(e) => update({ otherContributions: Math.max(0, parseFloat(e.target.value) || 0) })}
-              className={`${input} w-full`}
-            />
-            <p className="text-xs text-gray-500 mt-1">Enter this once. Take it from your CRA My Account.</p>
-          </div>
-        </div>
+        {!tfsa || !details ? (
+          <p className="text-gray-600">Create a TFSA portfolio on the Portfolio page first.</p>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              saveDetails.mutate()
+            }}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="birth-year" className="block text-sm font-medium text-gray-700 mb-1">Birth year</label>
+                <input
+                  id="birth-year"
+                  type="number"
+                  min="1900"
+                  max={new Date().getFullYear()}
+                  value={details.birthYear}
+                  onChange={(e) => setDetails({ ...details, birthYear: e.target.value })}
+                  className={`${input} w-full`}
+                />
+                <p className="text-xs text-gray-500 mt-1">Room starts the year you turn 18 (2009 at the earliest).</p>
+              </div>
+              <div>
+                <label htmlFor="other-contrib" className="block text-sm font-medium text-gray-700 mb-1">
+                  Contributions made before the deposits listed below
+                </label>
+                <input
+                  id="other-contrib"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={details.prior}
+                  onChange={(e) => setDetails({ ...details, prior: e.target.value })}
+                  className={`${input} w-full`}
+                />
+                <p className="text-xs text-gray-500 mt-1">Enter this once. Take it from your CRA My Account.</p>
+              </div>
+            </div>
+            <div className="mt-4 flex items-center space-x-3">
+              <button type="submit" disabled={saveDetails.isPending} className={button}>
+                {saveDetails.isPending ? 'Saving...' : 'Save'}
+              </button>
+              {saveDetails.isSuccess && <span className="text-green-700 text-sm">Saved</span>}
+              {saveDetails.error && <span className="text-red-600 text-sm">{errorDetail(saveDetails.error, 'Could not save.')}</span>}
+            </div>
+          </form>
+        )}
       </Card>
 
-      {prefs.birthYear == null ? (
+      {!tfsa?.birth_year ? (
         <p className="text-gray-600">Enter your birth year to see your contribution room.</p>
       ) : room.isError ? (
         <p className="text-red-600">{errorDetail(room.error, 'Could not work out your room.')}</p>

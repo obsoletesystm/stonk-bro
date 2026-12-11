@@ -62,8 +62,7 @@ export const approveAlias = (id: number, symbol?: string) =>
 export const rejectAlias = (id: number) => api.post(`/company-aliases/${id}/reject`)
 
 // TFSA: room comes from the deposits and withdrawals saved on your TFSA portfolios
-export const getTFSARoom = (birthYear: number, otherContributions: number) =>
-  api.get('/tfsa/room', { params: { birth_year: birthYear, other_contributions: otherContributions } })
+export const getTFSARoom = () => api.get('/tfsa/room')
 export const getCashMovements = (portfolioId: number) => api.get(`/portfolio/${portfolioId}/cash-movements`)
 export const addCashMovement = (portfolioId: number, data: any) =>
   api.post(`/portfolio/${portfolioId}/cash-movements`, data)

@@ -114,3 +114,33 @@ def test_unknown_portfolio_is_404(db):
     with pytest.raises(HTTPException) as e:
         import_activities(db, 99, HEADER + row(), True)
     assert e.value.status_code == 404
+
+
+def test_a_removed_holding_comes_back_on_reimport_without_duplicate_transactions(db):
+    both = row() + row(symbol="T", qty="5", price="12.75")
+    run(db, both)
+    db.query(PortfolioHolding).filter(PortfolioHolding.symbol == "T.TO").delete()
+    db.commit()
+    r = run(db, both)
+    assert (r["imported"], r["restored_symbols"]) == (1, ["T.TO"])
+    assert {h.symbol: h.shares for h in db.query(PortfolioHolding)} == {"XEQT.TO": 2, "T.TO": 5}
+    assert db.query(Transaction).filter(Transaction.symbol == "T.TO").count() == 1
+    assert db.query(Transaction).filter(Transaction.symbol == "XEQT.TO").count() == 1
+
+
+def test_dry_run_shows_the_removed_holding_but_changes_nothing(db):
+    run(db, row())
+    db.query(PortfolioHolding).delete()
+    db.commit()
+    r = run(db, row(), dry_run=True)
+    assert [t["symbol"] for t in r["to_import"]] == ["XEQT.TO"]
+    assert db.query(Transaction).count() == 1 and db.query(PortfolioHolding).count() == 0
+
+
+def test_a_position_sold_to_zero_stays_zero_on_reimport(db):
+    body = row() + row(date="2026-10-20", sub="SELL", qty="2", net="91")
+    run(db, body)
+    assert db.query(PortfolioHolding).count() == 0
+    r = run(db, body)
+    assert (r["imported"], r["failed"]) == (2, [])
+    assert db.query(PortfolioHolding).count() == 0 and db.query(Transaction).count() == 2
