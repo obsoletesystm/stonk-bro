@@ -1,0 +1,32 @@
+# Queues the hourly Reddit and news collection. The worker does the actual work.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: collect
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: collect}
+spec:
+  schedule: "0 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: queue
+              image: stonk-bro/api:0.1.2
+              imagePullPolicy: IfNotPresent
+              command:
+                - python
+                - -c
+                - |
+                  from app.tasks.sentiment_tasks import collect_reddit_content_task, collect_news_content_task
+                  for t in (collect_reddit_content_task, collect_news_content_task):
+                      print(t.name, t.delay().id)
+              envFrom:
+                - secretRef: {name: stonk-bro-secrets}
+                - configMapRef: {name: stonk-bro-config}

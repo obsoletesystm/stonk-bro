@@ -1,0 +1,29 @@
+# shortcut: no persistence. Redis is only the Celery broker and cache; queued tasks are lost on a pod restart.
+# Add a PVC and --appendonly yes if you start queueing work you cannot re-run.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: redis}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: stonk-bro, component: redis}
+  template:
+    metadata:
+      labels: {app: stonk-bro, component: redis}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["redis-server", "--maxmemory", "1gb", "--maxmemory-policy", "allkeys-lru"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 10
+          resources:
+            requests: {memory: 128Mi, cpu: 50m}
+            limits: {memory: 2Gi, cpu: 500m}

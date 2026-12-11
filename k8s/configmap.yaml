@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: stonk-bro-config
+  namespace: stonk-bro
+data:
+  REDIS_URL: "redis://redis:6379"
+  ENVIRONMENT: "production"
+  LOG_LEVEL: "info"
+  TFSA_BIRTH_YEAR: "1990"
+  TFSA_INITIAL_CONTRIBUTION_ROOM: "95000"
+  REDDIT_USER_AGENT: "stonk-bro:v1.0.0 (by /u/your_reddit_username)"
+---
+# Replaces the image's init scripts. Its init-time "CREATE EXTENSION timescaledb" hangs on this node;
+# the api migrate init container creates the extension against the running server instead.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: stonk-bro
+data:
+  00-noop.sql: "SELECT 1;"

@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: frontend}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: stonk-bro, component: frontend}
+  template:
+    metadata:
+      labels: {app: stonk-bro, component: frontend}
+    spec:
+      containers:
+        - name: frontend
+          image: stonk-bro/frontend:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet: {path: /, port: 80}
+          resources:
+            requests: {memory: 32Mi, cpu: 10m}
+            limits: {memory: 256Mi, cpu: 250m}

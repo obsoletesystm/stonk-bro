@@ -71,4 +71,5 @@ htmlcov/
 
 # Alembic
 alembic/versions/*.pyc
-values.local.yaml
+k8s/secret.yaml
+k8s/basic-auth.users
