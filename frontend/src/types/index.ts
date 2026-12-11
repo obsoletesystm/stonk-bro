@@ -2,11 +2,18 @@ export interface Portfolio {
   id: number
   name: string
   description?: string
+  is_tfsa: boolean
   created_at: string
-  total_value?: number
-  total_cost?: number
-  total_return?: number
-  total_return_percent?: number
+}
+
+export interface PortfolioPerformance {
+  portfolio_id: number
+  portfolio_name: string
+  total_value: number
+  total_cost: number
+  total_gain_loss: number
+  total_gain_loss_percent: number
+  holdings_count: number
 }
 
 export interface Holding {
@@ -16,10 +23,10 @@ export interface Holding {
   shares: number
   average_cost: number
   current_price?: number
-  market_value?: number
+  current_value?: number
   total_cost?: number
-  unrealized_gain?: number
-  unrealized_gain_percent?: number
+  gain_loss?: number
+  gain_loss_percent?: number
 }
 
 export interface StockQuote {
@@ -29,9 +36,9 @@ export interface StockQuote {
   change: number
   change_percent: number
   volume: number
-  market_cap?: number
-  pe_ratio?: number
-  dividend_yield?: number
+  market_cap?: number | null
+  pe_ratio?: number | null
+  dividend_yield?: number | null
 }
 
 export interface Alert {
@@ -81,16 +88,18 @@ export interface SentimentSummary {
 export interface Prediction {
   symbol: string
   model_type: string
-  prediction_date: string
-  predicted_price: number
-  confidence_lower: number
-  confidence_upper: number
-  accuracy_score?: number
+  horizon: number
+  current_price: number
+  predicted_price?: number
+  predicted_return?: number
+  direction?: string
+  confidence?: number
+  timestamp: string
 }
 
 export interface StockSearchResult {
   symbol: string
   name: string
   exchange: string
-  type?: string
+  type?: string | null
 }

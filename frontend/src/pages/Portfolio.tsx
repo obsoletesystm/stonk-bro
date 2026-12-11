@@ -1,11 +1,53 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, TrendingUp, TrendingDown, DollarSign, Percent, BarChart3 } from 'lucide-react'
 import Card from '../components/Card'
 import Loader from '../components/Loader'
 import AddHoldingModal from '../components/AddHoldingModal'
-import { getPortfolios, getHoldings } from '../lib/api'
+import { getPortfolios, getHoldings, createPortfolio } from '../lib/api'
 import type { Portfolio, Holding } from '../types'
+
+function CreatePortfolioForm() {
+  const queryClient = useQueryClient()
+  const [name, setName] = useState('TFSA')
+  const create = useMutation({
+    mutationFn: () => createPortfolio({ name: name.trim() }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['portfolios'] }),
+  })
+  const detail = (create.error as any)?.response?.data?.detail
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        create.mutate()
+      }}
+      className="flex items-center justify-center space-x-3"
+    >
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        required
+        maxLength={100}
+        aria-label="Portfolio name"
+        className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+      />
+      <button
+        type="submit"
+        disabled={create.isPending || !name.trim()}
+        className="px-6 py-3 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors inline-flex items-center space-x-2 disabled:opacity-50"
+      >
+        <Plus className="w-5 h-5" />
+        <span>{create.isPending ? 'Creating...' : 'Create Portfolio'}</span>
+      </button>
+      {create.isError && (
+        <span className="text-sm text-red-600">
+          {typeof detail === 'string' ? detail : 'Could not create the portfolio'}
+        </span>
+      )}
+    </form>
+  )
+}
 
 export default function Portfolio() {
   const [selectedPortfolio, setSelectedPortfolio] = useState<number | null>(null)
@@ -45,22 +87,19 @@ export default function Portfolio() {
           <BarChart3 className="w-16 h-16 text-gray-400 mx-auto mb-4" />
           <h3 className="text-lg font-semibold text-gray-900 mb-2">No portfolios yet</h3>
           <p className="text-gray-600 mb-6">Create your first portfolio to start tracking your investments</p>
-          <button className="px-6 py-3 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors inline-flex items-center space-x-2">
-            <Plus className="w-5 h-5" />
-            <span>Create Portfolio</span>
-          </button>
+          <CreatePortfolioForm />
         </div>
       </div>
     )
   }
 
-  const totalValue = holdings.reduce((sum, h) => sum + (h.market_value || 0), 0)
+  const totalValue = holdings.reduce((sum, h) => sum + (h.current_value || 0), 0)
   const totalCost = holdings.reduce((sum, h) => sum + (h.total_cost || 0), 0)
   const totalGain = totalValue - totalCost
   const totalGainPercent = totalCost > 0 ? (totalGain / totalCost) * 100 : 0
 
-  const gainers = holdings.filter((h) => (h.unrealized_gain || 0) > 0).length
-  const losers = holdings.filter((h) => (h.unrealized_gain || 0) < 0).length
+  const gainers = holdings.filter((h) => (h.gain_loss || 0) > 0).length
+  const losers = holdings.filter((h) => (h.gain_loss || 0) < 0).length
 
   return (
     <div className="p-8">
@@ -204,26 +243,26 @@ export default function Portfolio() {
                       ${holding.current_price?.toFixed(2) || '-'}
                     </td>
                     <td className="py-4 px-4 text-right font-medium text-gray-900">
-                      ${holding.market_value?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '-'}
+                      ${holding.current_value?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '-'}
                     </td>
                     <td className="py-4 px-4 text-right text-gray-600">
                       ${holding.total_cost?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '-'}
                     </td>
                     <td
                       className={`py-4 px-4 text-right font-medium ${
-                        (holding.unrealized_gain || 0) >= 0 ? 'text-green-600' : 'text-red-600'
+                        (holding.gain_loss || 0) >= 0 ? 'text-green-600' : 'text-red-600'
                       }`}
                     >
-                      {(holding.unrealized_gain || 0) >= 0 ? '+' : ''}$
-                      {holding.unrealized_gain?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '-'}
+                      {(holding.gain_loss || 0) >= 0 ? '+' : ''}$
+                      {holding.gain_loss?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '-'}
                     </td>
                     <td
                       className={`py-4 px-4 text-right font-semibold ${
-                        (holding.unrealized_gain_percent || 0) >= 0 ? 'text-green-600' : 'text-red-600'
+                        (holding.gain_loss_percent || 0) >= 0 ? 'text-green-600' : 'text-red-600'
                       }`}
                     >
-                      {(holding.unrealized_gain_percent || 0) >= 0 ? '+' : ''}
-                      {holding.unrealized_gain_percent?.toFixed(2) || '-'}%
+                      {(holding.gain_loss_percent || 0) >= 0 ? '+' : ''}
+                      {holding.gain_loss_percent?.toFixed(2) || '-'}%
                     </td>
                   </tr>
                 ))}

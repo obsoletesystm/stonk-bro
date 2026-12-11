@@ -26,7 +26,7 @@ export default function StockSearch() {
     queryFn: async () => {
       if (!debouncedQuery || debouncedQuery.length < 1) return []
       const res = await searchStocks(debouncedQuery)
-      return res.data
+      return res.data.results
     },
     enabled: debouncedQuery.length >= 1,
   })

@@ -20,8 +20,8 @@ import Card from '../components/Card'
 import Loader from '../components/Loader'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AddHoldingModal from '../components/AddHoldingModal'
-import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment } from '../lib/api'
-import type { StockQuote, Prediction, SentimentSummary } from '../types'
+import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getPortfolios } from '../lib/api'
+import type { StockQuote, Prediction, SentimentSummary, Portfolio } from '../types'
 import { format } from 'date-fns'
 
 export default function StockDetails() {
@@ -46,7 +46,7 @@ export default function StockDetails() {
     queryFn: async () => {
       if (!symbol) return []
       const res = await getStockHistory(symbol, period)
-      return res.data
+      return res.data.data
     },
     enabled: !!symbol,
   })
@@ -70,6 +70,12 @@ export default function StockDetails() {
     },
     enabled: !!symbol,
   })
+
+  const { data: portfoliosData } = useQuery({
+    queryKey: ['portfolios'],
+    queryFn: async () => (await getPortfolios()).data,
+  })
+  const portfolioId: number | undefined = ((portfoliosData as Portfolio[] | undefined) || [])[0]?.id
 
   const quote: StockQuote | null = quoteData || null
   const history: any[] = historyData || []
@@ -104,7 +110,7 @@ export default function StockDetails() {
   }
 
   const chartData = history.map((item) => ({
-    date: format(new Date(item.date), 'MMM d'),
+    date: format(new Date(item.timestamp), period === '1d' ? 'h:mm a' : 'MMM d'),
     price: item.close,
   }))
 
@@ -134,7 +140,8 @@ export default function StockDetails() {
           </div>
           <div className="flex items-center space-x-3">
             <button
-              onClick={() => setIsAddHoldingModalOpen(true)}
+              onClick={() => (portfolioId ? setIsAddHoldingModalOpen(true) : navigate('/portfolio'))}
+              title={portfolioId ? undefined : 'Create a portfolio first'}
               className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition-colors inline-flex items-center space-x-2"
             >
               <Plus className="w-4 h-4" />
@@ -307,71 +314,49 @@ export default function StockDetails() {
                       {prediction.model_type}
                     </span>
                   </div>
-                  <p className="text-3xl font-bold text-primary-900">
-                    ${prediction.predicted_price.toFixed(2)}
-                  </p>
+                  {prediction.predicted_price !== undefined && (
+                    <p className="text-3xl font-bold text-primary-900">
+                      ${prediction.predicted_price.toFixed(2)}
+                    </p>
+                  )}
                   <p className="text-sm text-primary-700 mt-1">
-                    {format(new Date(prediction.prediction_date), 'MMM d, yyyy')}
+                    in {prediction.horizon} day{prediction.horizon === 1 ? '' : 's'}
                   </p>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600">Confidence Range</span>
-                  </div>
+                {prediction.direction && (
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-900">
-                      ${prediction.confidence_lower.toFixed(2)}
-                    </span>
-                    <span className="text-xs text-gray-500">to</span>
-                    <span className="text-sm font-medium text-gray-900">
-                      ${prediction.confidence_upper.toFixed(2)}
+                    <span className="text-sm text-gray-600">Direction</span>
+                    <span className="text-sm font-semibold text-gray-900 capitalize">
+                      {prediction.direction}
                     </span>
                   </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div
-                      className="bg-primary-600 h-2 rounded-full"
-                      style={{
-                        width: `${
-                          ((prediction.predicted_price - prediction.confidence_lower) /
-                            (prediction.confidence_upper - prediction.confidence_lower)) *
-                          100
-                        }%`,
-                      }}
-                    />
-                  </div>
-                </div>
+                )}
 
-                {prediction.accuracy_score && (
+                {prediction.confidence !== undefined && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-gray-600">Confidence</span>
+                    <span className="text-sm font-semibold text-gray-900">
+                      {(prediction.confidence * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                )}
+
+                {prediction.predicted_price !== undefined && (
                   <div className="pt-4 border-t border-gray-200">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-600">Model Accuracy</span>
-                      <span className="text-sm font-semibold text-gray-900">
-                        {(prediction.accuracy_score * 100).toFixed(1)}%
+                      <span className="text-sm text-gray-600">Potential Change</span>
+                      <span
+                        className={`text-sm font-semibold ${
+                          prediction.predicted_price >= quote.price ? 'text-green-600' : 'text-red-600'
+                        }`}
+                      >
+                        {prediction.predicted_price >= quote.price ? '+' : ''}
+                        {(((prediction.predicted_price - quote.price) / quote.price) * 100).toFixed(2)}%
                       </span>
                     </div>
                   </div>
                 )}
-
-                <div className="pt-4 border-t border-gray-200">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Potential Change</span>
-                    <span
-                      className={`text-sm font-semibold ${
-                        prediction.predicted_price >= quote.price
-                          ? 'text-green-600'
-                          : 'text-red-600'
-                      }`}
-                    >
-                      {prediction.predicted_price >= quote.price ? '+' : ''}
-                      {(
-                        ((prediction.predicted_price - quote.price) / quote.price) *
-                        100
-                      ).toFixed(2)}
-                      %
-                    </span>
-                  </div>
-                </div>
               </div>
             ) : (
               <div className="text-center py-12">
@@ -454,11 +439,13 @@ export default function StockDetails() {
       {/* Modals */}
       <CreateAlertModal isOpen={isAlertModalOpen} onClose={() => setIsAlertModalOpen(false)} />
 
-      <AddHoldingModal
-        isOpen={isAddHoldingModalOpen}
-        onClose={() => setIsAddHoldingModalOpen(false)}
-        portfolioId={1}
-      />
+      {portfolioId && (
+        <AddHoldingModal
+          isOpen={isAddHoldingModalOpen}
+          onClose={() => setIsAddHoldingModalOpen(false)}
+          portfolioId={portfolioId}
+        />
+      )}
     </div>
   )
 }

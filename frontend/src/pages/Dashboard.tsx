@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueries } from '@tanstack/react-query'
 import { TrendingUp, TrendingDown, DollarSign, Bell, Newspaper } from 'lucide-react'
 import Card from '../components/Card'
 import Loader from '../components/Loader'
-import { getHealth, getPortfolios, getAlerts, getNews } from '../lib/api'
+import { getHealth, getPortfolios, getPortfolioPerformance, getAlerts, getNews } from '../lib/api'
+import type { Portfolio, PortfolioPerformance } from '../types'
 import { Link } from 'react-router-dom'
 
 export default function Dashboard() {
@@ -22,6 +23,13 @@ export default function Dashboard() {
     },
   })
 
+  const performances = useQueries({
+    queries: ((portfoliosData as Portfolio[] | undefined) || []).map((p) => ({
+      queryKey: ['portfolio-performance', p.id],
+      queryFn: async (): Promise<PortfolioPerformance> => (await getPortfolioPerformance(p.id)).data,
+    })),
+  })
+
   const { data: alertsData } = useQuery({
     queryKey: ['alerts'],
     queryFn: async () => {
@@ -33,20 +41,21 @@ export default function Dashboard() {
   const { data: newsData } = useQuery({
     queryKey: ['news'],
     queryFn: async () => {
-      const res = await getNews({ limit: 5 })
+      const res = await getNews({ page_size: 5 })
       return res.data
     },
   })
 
   if (healthLoading) return <Loader />
 
-  const portfolios = portfoliosData || []
   const alerts = alertsData || []
-  const news = newsData?.articles || []
+  const newsTotal: number = newsData?.total || 0
 
-  const totalValue = portfolios.reduce((sum: number, p: any) => sum + (p.total_value || 0), 0)
-  const totalGain = portfolios.reduce((sum: number, p: any) => sum + (p.total_return || 0), 0)
-  const totalGainPercent = portfolios.reduce((sum: number, p: any) => sum + (p.total_return_percent || 0), 0) / (portfolios.length || 1)
+  const perf = performances.flatMap((q) => (q.data ? [q.data] : []))
+  const totalValue = perf.reduce((sum, p) => sum + p.total_value, 0)
+  const totalCost = perf.reduce((sum, p) => sum + p.total_cost, 0)
+  const totalGain = perf.reduce((sum, p) => sum + p.total_gain_loss, 0)
+  const totalGainPercent = totalCost > 0 ? (totalGain / totalCost) * 100 : 0
 
   const activeAlerts = alerts.filter((a: any) => a.status === 'active').length
   const triggeredAlerts = alerts.filter((a: any) => a.status === 'triggered').length
@@ -108,7 +117,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Recent News</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{news.length}</p>
+              <p className="text-2xl font-bold text-gray-900 mt-1">{newsTotal}</p>
               <p className="text-sm text-gray-500 mt-1">articles</p>
             </div>
             <Newspaper className="w-8 h-8 text-primary-600" />
