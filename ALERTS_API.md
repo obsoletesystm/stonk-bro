@@ -407,7 +407,7 @@ kubectl -n stonk-bro exec deploy/api -- python scripts/check_alerts.py --dry-run
 
 ### Schedule
 
-In k8s the `check-alerts` CronJob (`k8s/scheduled-jobs.yaml`) queues the `check_alerts` Celery task every 15 minutes during market hours (14:00-21:59 UTC, weekdays).
+In k8s the `check-alerts` CronJob (`k8s/scheduled-jobs.yaml`) queues the `check_alerts` Celery task every 15 minutes from 9:00 to 16:45 ET on weekdays (America/New_York, so it follows daylight saving).
 
 ### Celery Task (Alternative)
 

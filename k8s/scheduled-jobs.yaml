@@ -1,7 +1,8 @@
 # Timed jobs. Each queues one Celery task and exits; the worker does the work.
-# docker-compose runs the same schedule through celery beat (backend/app/celery_app.py): keep both in sync.
+# Market-tied jobs use America/New_York so they follow daylight saving: the US market is open
+# 9:30-16:00 ET all year, but that is 14:30-21:00 UTC in winter and 13:30-20:00 UTC in summer.
 ---
-# Daily prices, after US market close
+# Daily prices, 30 minutes after the US market closes
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -9,8 +10,8 @@ metadata:
   namespace: stonk-bro
   labels: {app: stonk-bro, component: fetch-daily-data}
 spec:
-  schedule: "0 20 * * *"
-  timeZone: UTC
+  schedule: "30 16 * * 1-5"
+  timeZone: America/New_York
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3
@@ -37,8 +38,8 @@ metadata:
   namespace: stonk-bro
   labels: {app: stonk-bro, component: check-alerts}
 spec:
-  schedule: "*/15 14-21 * * 1-5"
-  timeZone: UTC
+  schedule: "*/15 9-16 * * 1-5"
+  timeZone: America/New_York
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3
@@ -93,8 +94,8 @@ metadata:
   namespace: stonk-bro
   labels: {app: stonk-bro, component: fetch-news}
 spec:
-  schedule: "0 14-22 * * 1-5"
-  timeZone: UTC
+  schedule: "0 9-17 * * 1-5"
+  timeZone: America/New_York
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3

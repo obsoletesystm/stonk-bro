@@ -11,7 +11,6 @@ import {
   Percent,
   Plus,
   Bell,
-  Calendar,
   Target,
   Newspaper,
 } from 'lucide-react'

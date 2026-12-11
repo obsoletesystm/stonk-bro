@@ -5,10 +5,12 @@ from datetime import datetime, timezone
 from typing import Dict, Set
 
 import requests
+from sqlalchemy import String, cast, literal
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.alert import Alert
+from app.models.news import NewsArticle
 from app.models.portfolio import PortfolioHolding
 from app.models.sentiment import ContentStockMention, RawContent, SourceType, Stock
 from app.services.company_linker import build_matcher, match_aliases, propose_aliases
@@ -61,6 +63,50 @@ def _link(db: Session, row: RawContent, symbols: Dict[str, str]) -> None:
             db.add(ContentStockMention(content_id=row.id, stock_id=stock.id, mention_type=kind))
 
 
+def publish_news(db: Session, limit: int = 500) -> int:
+    """Copy collected news that mentions a stock into news_articles.
+
+    The News page, sentiment summary and news alerts all read news_articles, and the
+    RSS collector only writes raw_content. Runs after every batch, so it also catches
+    rows processed before this existed. A row with no URL is skipped: an article needs one.
+    """
+    rows = (
+        db.query(RawContent)
+        .filter(
+            RawContent.source == SourceType.NEWS.value,
+            RawContent.processed == True,  # noqa: E712
+            RawContent.url.isnot(None),
+            RawContent.id.in_(db.query(ContentStockMention.content_id)),
+            ~db.query(NewsArticle.id).filter(NewsArticle.article_id == literal('raw-') + cast(RawContent.id, String)).exists(),
+        )
+        .order_by(RawContent.collected_at.desc())
+        .limit(limit)
+        .all()
+    )
+    for row in rows:
+        symbols = [
+            s for (s,) in db.query(Stock.symbol)
+            .join(ContentStockMention, ContentStockMention.stock_id == Stock.id)
+            .filter(ContentStockMention.content_id == row.id)
+        ]
+        published = row.created_at or row.collected_at
+        db.add(NewsArticle(
+            article_id=f"raw-{row.id}",
+            source="rss",
+            title=(row.title or row.content)[:500],
+            description=row.content[:1000] if row.title else None,
+            url=row.url[:1000],
+            author=row.author,
+            published_at=published.replace(tzinfo=None),
+            symbols=symbols,
+            sentiment_label=row.sentiment_label,
+            sentiment_score=row.sentiment_score,
+            sentiment_confidence=row.sentiment_confidence,
+            analyzed_at=row.processed_at.replace(tzinfo=None) if row.sentiment_label and row.processed_at else None,
+        ))
+    return len(rows)
+
+
 def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[str, int]:
     """
     Process up to batch_size unprocessed rows, newest first.
@@ -80,7 +126,7 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
         .limit(batch_size)
         .all()
     )
-    stats = {"processed": 0, "scored": 0, "no_stock": 0, "bad_answer": 0, "proposed": 0}
+    stats = {"processed": 0, "scored": 0, "no_stock": 0, "bad_answer": 0, "proposed": 0, "published": 0}
     known = known_symbols(db) if rows else set()
     matcher = build_matcher(db) if rows else None
 
@@ -122,4 +168,6 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
     finally:
         db.commit()
 
+    stats["published"] = publish_news(db)
+    db.commit()
     return stats

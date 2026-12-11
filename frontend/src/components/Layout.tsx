@@ -6,6 +6,7 @@ import {
   Search,
   Bell,
   Newspaper,
+  Link2,
   Settings as SettingsIcon,
   TrendingUp,
   Menu,
@@ -18,6 +19,7 @@ const navigation = [
   { name: 'Search', to: '/search', icon: Search },
   { name: 'Alerts', to: '/alerts', icon: Bell },
   { name: 'News', to: '/news', icon: Newspaper },
+  { name: 'Aliases', to: '/aliases', icon: Link2 },
   { name: 'Settings', to: '/settings', icon: SettingsIcon },
 ]
 

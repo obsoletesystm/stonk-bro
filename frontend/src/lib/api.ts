@@ -50,6 +50,14 @@ export const getAlertHistory = (id: number) => api.get(`/alerts/${id}/history`)
 export const getNews = (params?: any) => api.get('/news/articles', { params })
 export const getNewsSentiment = (symbol: string) => api.get(`/news/${symbol}/sentiment`)
 
+// Company name to ticker links proposed by Ollama, waiting for a human to approve them
+export type AliasStatus = 'pending' | 'approved' | 'rejected'
+export const getAliases = (status: AliasStatus) =>
+  api.get('/company-aliases/', { params: { status, limit: 500 } })
+export const approveAlias = (id: number, symbol?: string) =>
+  api.post(`/company-aliases/${id}/approve`, symbol ? { symbol } : {})
+export const rejectAlias = (id: number) => api.post(`/company-aliases/${id}/reject`)
+
 // TFSA endpoints
 export const getTFSARoom = (birthYear: number) =>
   api.get(`/tfsa/contribution-room/${birthYear}`)

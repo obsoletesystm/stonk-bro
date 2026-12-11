@@ -13,6 +13,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.v1.endpoints import company_aliases
 from app.core.db import Base, get_db
 from app.models.alert import Alert
+from app.models.news import NewsArticle
 from app.models.portfolio import Portfolio, PortfolioHolding
 from app.models.sentiment import CompanyAlias, ContentStockMention, RawContent, Stock
 from app.services.company_linker import build_matcher, match_aliases, propose_aliases
@@ -27,7 +28,7 @@ def _bigint_as_integer(type_, compiler, **kw):
 @pytest.fixture
 def db():
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-    tables = [m.__table__ for m in (Portfolio, PortfolioHolding, Alert, RawContent, Stock, ContentStockMention, CompanyAlias)]
+    tables = [m.__table__ for m in (Portfolio, PortfolioHolding, Alert, RawContent, Stock, ContentStockMention, CompanyAlias, NewsArticle)]
     Base.metadata.create_all(engine, tables=tables)
     session = sessionmaker(bind=engine)()
     yield session
