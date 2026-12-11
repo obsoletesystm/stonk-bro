@@ -20,9 +20,13 @@ BARE_TICKER = re.compile(r'\b([A-Z]{2,5})\b')
 
 
 def known_symbols(db: Session) -> Set[str]:
-    """Symbols we already care about: seen stocks, holdings and alerts."""
+    """Symbols you chose to follow: holdings and alerts.
+
+    Not the stocks table: it fills from any $CASHTAG, so one stray $AI would turn
+    every plain "AI" in a headline into a stock.
+    """
     symbols: Set[str] = set()
-    for model in (Stock, PortfolioHolding, Alert):
+    for model in (PortfolioHolding, Alert):
         symbols.update(s for (s,) in db.query(model.symbol).distinct())
     return symbols
 
