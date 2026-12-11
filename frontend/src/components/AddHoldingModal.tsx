@@ -23,6 +23,7 @@ export default function AddHoldingModal({ isOpen, onClose, portfolioId }: AddHol
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['holdings', portfolioId] })
       queryClient.invalidateQueries({ queryKey: ['portfolios'] })
+      queryClient.invalidateQueries({ queryKey: ['portfolio-performance'] })
       onClose()
       setFormData({
         symbol: '',

@@ -4,8 +4,8 @@ import { Plus, TrendingUp, TrendingDown, DollarSign, Percent, BarChart3 } from '
 import Card from '../components/Card'
 import Loader from '../components/Loader'
 import AddHoldingModal from '../components/AddHoldingModal'
-import { getPortfolios, getHoldings, createPortfolio } from '../lib/api'
-import type { Portfolio, Holding } from '../types'
+import { getPortfolios, getHoldings, getPortfolioPerformance, createPortfolio } from '../lib/api'
+import type { Portfolio, Holding, PortfolioPerformance } from '../types'
 
 function CreatePortfolioForm() {
   const queryClient = useQueryClient()
@@ -78,6 +78,14 @@ export default function Portfolio() {
 
   const holdings: Holding[] = holdingsData || []
 
+  // Totals come from the server: it values a holding with no price at cost, so a Yahoo
+  // gap does not show up as a loss. The Dashboard reads the same query.
+  const { data: perf } = useQuery({
+    queryKey: ['portfolio-performance', portfolio?.id],
+    queryFn: async (): Promise<PortfolioPerformance> => (await getPortfolioPerformance(portfolio!.id)).data,
+    enabled: !!portfolio?.id,
+  })
+
   if (isLoading) return <Loader />
 
   if (portfolios.length === 0) {
@@ -93,10 +101,10 @@ export default function Portfolio() {
     )
   }
 
-  const totalValue = holdings.reduce((sum, h) => sum + (h.current_value || 0), 0)
-  const totalCost = holdings.reduce((sum, h) => sum + (h.total_cost || 0), 0)
-  const totalGain = totalValue - totalCost
-  const totalGainPercent = totalCost > 0 ? (totalGain / totalCost) * 100 : 0
+  const totalValue = perf?.total_value ?? 0
+  const totalCost = perf?.total_cost ?? 0
+  const totalGain = perf?.total_gain_loss ?? 0
+  const totalGainPercent = perf?.total_gain_loss_percent ?? 0
 
   const gainers = holdings.filter((h) => (h.gain_loss || 0) > 0).length
   const losers = holdings.filter((h) => (h.gain_loss || 0) < 0).length

@@ -110,7 +110,10 @@ export default function StockDetails() {
   }
 
   const chartData = history.map((item) => ({
-    date: format(new Date(item.timestamp), period === '1d' ? 'h:mm a' : 'MMM d'),
+    date: format(
+      new Date(item.timestamp),
+      period === '1d' ? 'h:mm a' : period === '5d' ? 'MMM d ha' : 'MMM d'
+    ),
     price: item.close,
   }))
 

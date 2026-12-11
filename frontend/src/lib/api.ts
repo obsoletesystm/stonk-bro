@@ -33,8 +33,12 @@ export const deleteHolding = (holdingId: number) => api.delete(`/portfolio/holdi
 // Stock endpoints
 export const searchStocks = (query: string) => api.get(`/stocks/search/${query}`)
 export const getStockQuote = (symbol: string) => api.get(`/stocks/quote/${symbol}`)
+// A day or a week at the default 1-day interval is one point or five, too few for a line
+const HISTORY_INTERVAL: Record<string, string> = { '1d': '5m', '5d': '30m' }
 export const getStockHistory = (symbol: string, period = '1mo') =>
-  api.get(`/stocks/history/${symbol}`, { params: { period } })
+  api.get(`/stocks/history/${symbol}`, {
+    params: { period, interval: HISTORY_INTERVAL[period] ?? '1d' },
+  })
 export const getStockPrediction = (symbol: string) => api.get(`/ml/${symbol}/predict`)
 
 // Alert endpoints
