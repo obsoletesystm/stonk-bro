@@ -21,7 +21,6 @@ export default function AddHoldingModal({ isOpen, onClose, portfolioId }: AddHol
   const createMutation = useMutation({
     mutationFn: (data: any) => createHolding(portfolioId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['portfolios'] })
       queryClient.invalidateQueries({ queryKey: ['portfolio-performance'] })
       onClose()
       setFormData({

@@ -245,29 +245,41 @@ export default function Portfolio() {
                         ${holding.average_cost.toFixed(2)}
                       </td>
                       <td className="py-4 px-4 text-right text-gray-900">
-                        ${holding.current_price?.toFixed(2) || '-'}
+                        {holding.current_price != null ? `$${holding.current_price.toFixed(2)}` : '-'}
                       </td>
                       <td className="py-4 px-4 text-right font-medium text-gray-900">
-                        ${holding.current_value?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '-'}
+                        {holding.current_value != null
+                          ? `$${holding.current_value.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+                          : '-'}
                       </td>
                       <td className="py-4 px-4 text-right text-gray-600">
                         ${holding.total_cost?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '-'}
                       </td>
                       <td
                         className={`py-4 px-4 text-right font-medium ${
-                          (holding.gain_loss || 0) >= 0 ? 'text-green-600' : 'text-red-600'
+                          holding.gain_loss == null
+                            ? 'text-gray-500'
+                            : holding.gain_loss >= 0
+                            ? 'text-green-600'
+                            : 'text-red-600'
                         }`}
                       >
-                        {(holding.gain_loss || 0) >= 0 ? '+' : ''}$
-                        {holding.gain_loss?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '-'}
+                        {holding.gain_loss == null
+                          ? '-'
+                          : `${holding.gain_loss >= 0 ? '+' : ''}$${holding.gain_loss.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
                       </td>
                       <td
                         className={`py-4 px-4 text-right font-semibold ${
-                          (holding.gain_loss_percent || 0) >= 0 ? 'text-green-600' : 'text-red-600'
+                          holding.gain_loss_percent == null
+                            ? 'text-gray-500'
+                            : holding.gain_loss_percent >= 0
+                            ? 'text-green-600'
+                            : 'text-red-600'
                         }`}
                       >
-                        {(holding.gain_loss_percent || 0) >= 0 ? '+' : ''}
-                        {holding.gain_loss_percent?.toFixed(2) || '-'}%
+                        {holding.gain_loss_percent == null
+                          ? '-'
+                          : `${holding.gain_loss_percent >= 0 ? '+' : ''}${holding.gain_loss_percent.toFixed(2)}%`}
                       </td>
                     </tr>
                   ))}

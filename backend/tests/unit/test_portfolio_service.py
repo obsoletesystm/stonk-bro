@@ -69,3 +69,34 @@ def test_dividend_leaves_holding_alone(db):
     PortfolioService.create_transaction(db, tx(TransactionType.BUY, 1, 10))
     PortfolioService.create_transaction(db, tx(TransactionType.DIVIDEND, 1, 1))
     assert holding(db).shares == 1
+
+
+def test_unpriced_holding_counts_at_cost_but_shows_no_price(db):
+    from unittest.mock import MagicMock, patch
+
+    import pandas as pd
+
+    db.add_all([
+        PortfolioHolding(portfolio_id=1, symbol="UP", shares=10, average_cost=100),    # priced at 120
+        PortfolioHolding(portfolio_id=1, symbol="DOWN", shares=5, average_cost=40),    # lookup fails
+    ])
+    db.commit()
+
+    def ticker(symbol):
+        if symbol == "DOWN":
+            raise RuntimeError("yahoo is down")
+        t = MagicMock()
+        t.history.return_value = pd.DataFrame({"Close": [120.0]})
+        return t
+
+    with patch("app.services.portfolio_service.yf.Ticker", side_effect=ticker):
+        perf = PortfolioService.get_portfolio_performance(db, 1)
+
+    rows = {h.symbol: h for h in perf.holdings}
+    assert (rows["UP"].current_price, rows["UP"].gain_loss) == (120.0, 200.0)
+    down = rows["DOWN"]
+    assert (down.current_price, down.current_value, down.gain_loss, down.gain_loss_percent) == (None, None, None, None)
+    # DOWN is in the totals at its cost (5 * 40), so it is neither a gain nor a loss
+    assert perf.total_value == 1200.0 + 200.0
+    assert perf.total_cost == 1000.0 + 200.0
+    assert perf.total_gain_loss == 200.0

@@ -253,24 +253,27 @@ class PortfolioService:
         holdings_response = []
 
         for holding in holdings:
-            # Get current price
+            current_price = None
             try:
-                ticker = yf.Ticker(holding.symbol)
-                hist = ticker.history(period="1d")
+                hist = yf.Ticker(holding.symbol).history(period="1d")
                 if not hist.empty:
                     current_price = float(hist['Close'].iloc[-1])
-                else:
-                    current_price = holding.average_cost  # Fallback
-            except:
-                current_price = holding.average_cost  # Fallback on error
+            except Exception:
+                pass  # no price: the holding is counted at cost below and shown without a price
 
-            current_value = holding.shares * current_price
             cost = holding.shares * holding.average_cost
-            gain_loss = current_value - cost
-            gain_loss_percent = (gain_loss / cost * 100) if cost > 0 else 0.0
-
-            total_value += current_value
             total_cost += cost
+
+            if current_price is None:
+                # Count at cost so a missing price is not a loss, but leave price, value and
+                # gain empty so the row is not mistaken for a priced one that did not move
+                total_value += cost
+                current_value = gain_loss = gain_loss_percent = None
+            else:
+                current_value = holding.shares * current_price
+                total_value += current_value
+                gain_loss = current_value - cost
+                gain_loss_percent = (gain_loss / cost * 100) if cost > 0 else 0.0
 
             holdings_response.append(HoldingResponse(
                 id=holding.id,
