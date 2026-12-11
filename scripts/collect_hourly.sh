@@ -44,11 +44,11 @@ fi
 # Check if containers are running
 cd "$PROJECT_ROOT"
 
-if ! docker compose ps | grep -q "stonk-bro-api"; then
+if ! docker compose ps --services --status running | grep -qx api; then
     error_exit "API container is not running. Start with: docker compose up -d"
 fi
 
-if ! docker compose ps | grep -q "stonk-bro-celery-worker"; then
+if ! docker compose ps --services --status running | grep -qx celery-worker; then
     error_exit "Celery worker container is not running. Start with: docker compose up -d"
 fi
 

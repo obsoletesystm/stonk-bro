@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     LOG_LEVEL: str = "info"
 
+    # Browser origins allowed to call the API (comma separated)
+    CORS_ORIGINS: str = "http://localhost:3000,http://stonks.local"
+
     # Database
     DATABASE_URL: str
 

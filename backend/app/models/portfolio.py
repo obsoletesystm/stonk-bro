@@ -1,5 +1,5 @@
 """Portfolio models"""
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, ForeignKey, Enum as SQLEnum
+from sqlalchemy import Column, Integer, String, Numeric, DateTime, Boolean, ForeignKey, Enum as SQLEnum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.db import Base
@@ -42,8 +42,8 @@ class PortfolioHolding(Base):
     id = Column(Integer, primary_key=True, index=True)
     portfolio_id = Column(Integer, ForeignKey("portfolios.id"), nullable=False)
     symbol = Column(String(10), nullable=False, index=True)
-    shares = Column(Float, nullable=False)
-    average_cost = Column(Float, nullable=False)  # Average cost per share
+    shares = Column(Numeric(20, 8, asdecimal=False), nullable=False)
+    average_cost = Column(Numeric(18, 6, asdecimal=False), nullable=False)  # Average cost per share
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
@@ -62,10 +62,10 @@ class Transaction(Base):
     portfolio_id = Column(Integer, ForeignKey("portfolios.id"), nullable=False)
     symbol = Column(String(10), nullable=False, index=True)
     transaction_type = Column(SQLEnum(TransactionType), nullable=False)
-    shares = Column(Float, nullable=False)
-    price_per_share = Column(Float, nullable=False)
-    total_amount = Column(Float, nullable=False)
-    fees = Column(Float, default=0.0)
+    shares = Column(Numeric(20, 8, asdecimal=False), nullable=False)
+    price_per_share = Column(Numeric(18, 6, asdecimal=False), nullable=False)
+    total_amount = Column(Numeric(18, 6, asdecimal=False), nullable=False)
+    fees = Column(Numeric(18, 6, asdecimal=False), default=0)
     transaction_date = Column(DateTime(timezone=True), nullable=False)
     notes = Column(String(500), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

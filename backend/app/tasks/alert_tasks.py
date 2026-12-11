@@ -116,7 +116,15 @@ def check_news_alerts_task(self):
         }
 
 
-@celery_app.task(bind=True, base=DatabaseTask, name="send_alert_notification")
+@celery_app.task(
+    bind=True,
+    base=DatabaseTask,
+    name="send_alert_notification",
+    autoretry_for=(Exception,),
+    max_retries=5,
+    retry_backoff=True,
+    retry_backoff_max=600,
+)
 def send_alert_notification_task(
     self,
     alert_id: int,
@@ -169,21 +177,19 @@ def send_alert_notification_task(
                 message=message
             )
 
-        # Mark notification as sent in database
-        if success and history_id:
+        # Raise so Celery retries; the alert is already TRIGGERED and is never checked again
+        if not success:
+            raise RuntimeError(f"{alert_type} notification failed for alert {alert_id}")
+
+        if history_id:
             AlertService.mark_notification_sent(self.db, history_id)
 
         return {
-            "status": "success" if success else "failed",
+            "status": "success",
             "alert_id": alert_id,
             "symbol": symbol,
             "alert_type": alert_type
         }
-
     except Exception as e:
         print(f"Error sending notification for alert {alert_id}: {e}")
-        return {
-            "status": "error",
-            "alert_id": alert_id,
-            "error": str(e)
-        }
+        raise
