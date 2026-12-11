@@ -24,6 +24,8 @@ class Portfolio(Base):
     name = Column(String(100), nullable=False, default="My Portfolio")
     description = Column(String(500), nullable=True)
     is_tfsa = Column(Boolean, default=True)  # True for TFSA, False for non-registered
+    birth_year = Column(Integer, nullable=True)  # TFSA room starts the year the owner turns 18
+    prior_contributions = Column(Numeric(18, 2, asdecimal=False), nullable=False, default=0, server_default="0")  # TFSA contributions made before cash_movements records begin
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

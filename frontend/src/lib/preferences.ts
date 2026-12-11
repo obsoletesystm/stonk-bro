@@ -4,12 +4,10 @@ import { useState } from 'react'
 const KEY = 'stonk-bro-preferences'
 
 export interface Preferences {
-  birthYear: number | null // for TFSA room
-  otherContributions: number // TFSA contributions made before the deposits saved here
   defaultPortfolioId: number | null
 }
 
-const DEFAULTS: Preferences = { birthYear: null, otherContributions: 0, defaultPortfolioId: null }
+const DEFAULTS: Preferences = { defaultPortfolioId: null }
 
 function load(): Preferences {
   try {

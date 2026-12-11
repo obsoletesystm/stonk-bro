@@ -3,6 +3,8 @@ export interface Portfolio {
   name: string
   description?: string
   is_tfsa: boolean
+  birth_year?: number | null
+  prior_contributions?: number
   created_at: string
 }
 
