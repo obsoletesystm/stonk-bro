@@ -16,6 +16,7 @@ hiredis==2.3.2
 
 # Task Queue
 celery==5.3.6
+kombu==5.3.7  # newer kombu needs redis-py>=6.1
 
 # Data Processing
 pandas==2.2.0
