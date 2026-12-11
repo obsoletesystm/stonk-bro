@@ -1,6 +1,7 @@
 """News fetching service from multiple sources"""
 import logging
 import hashlib
+import re
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timedelta
 import requests
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import cast, Text
 
 from app.models.news import NewsArticle, SentimentHistory
+from app.models.sentiment import CompanyAlias
 from app.services.sentiment_service import get_sentiment_analyzer
 from app.core.config import settings
 
@@ -32,6 +34,26 @@ class NewsFetcher:
         if self.sentiment_analyzer is None:
             self.sentiment_analyzer = get_sentiment_analyzer()
         return self.sentiment_analyzer
+
+    def company_names(self, symbols: List[str]) -> Dict[str, List[str]]:
+        """Names news would call each stock: approved aliases, else the name Yahoo gives.
+
+        Articles say "Telus", not "T.TO", so a ticker search finds almost nothing. A symbol
+        with no known name maps to [] and is searched by ticker as before.
+        """
+        names: Dict[str, List[str]] = {}
+        for symbol in symbols:
+            found = [a for (a,) in self.db.query(CompanyAlias.alias).filter(
+                CompanyAlias.symbol == symbol.upper(), CompanyAlias.status == 'approved')]
+            if not found:
+                try:
+                    import yfinance as yf
+                    name = (yf.Ticker(symbol).info or {}).get('longName')
+                    found = [name] if name else []
+                except Exception as e:
+                    logger.warning(f"No company name for {symbol}: {e}")
+            names[symbol.upper()] = found
+        return names
 
     def _generate_article_id(self, url: str, published_at: datetime) -> str:
         """Generate unique article ID from URL and timestamp"""
@@ -64,14 +86,17 @@ class NewsFetcher:
             return []
 
         articles = []
+        names = self.company_names(symbols) if symbols and not query else {}
 
         try:
             # Build query
             if query:
                 search_query = query
             elif symbols:
-                # Search for stock symbols and company names
-                search_query = ' OR '.join(symbols)
+                terms = []
+                for symbol, found in names.items():
+                    terms += [f'"{n}"' for n in found] or [symbol]
+                search_query = ' OR '.join(terms)
             else:
                 search_query = 'stock market'
 
@@ -117,7 +142,9 @@ class NewsFetcher:
                     if symbols:
                         title_and_desc = f"{article.get('title', '')} {article.get('description', '')}".upper()
                         for symbol in symbols:
-                            if symbol.upper() in title_and_desc:
+                            wanted = [symbol.upper()] + [n.upper() for n in names.get(symbol.upper(), [])]
+                            # whole words only: "T.TO" must not match inside "XEQT.TO"
+                            if any(re.search(rf'(?<![A-Z0-9.]){re.escape(w)}(?![A-Z0-9])', title_and_desc) for w in wanted):
                                 related_symbols.append(symbol.upper())
 
                     articles.append({

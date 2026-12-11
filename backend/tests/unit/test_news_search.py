@@ -1,0 +1,83 @@
+"""NewsAPI is searched by company name, since articles say "Telus", not "T.TO"."""
+from unittest.mock import MagicMock, patch
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.core.db import Base
+from app.models.sentiment import CompanyAlias
+from app.services import news_fetcher
+from app.services.news_fetcher import NewsFetcher
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine, tables=[CompanyAlias.__table__])
+    session = sessionmaker(bind=engine)()
+    yield session
+    session.close()
+
+
+def alias(db, name, symbol, status):
+    db.add(CompanyAlias(alias=name, symbol=symbol, status=status))
+    db.commit()
+
+
+def yahoo(name):
+    ticker = MagicMock()
+    ticker.info = {"longName": name} if name else {}
+    return patch("yfinance.Ticker", return_value=ticker)
+
+
+def test_approved_aliases_are_used_and_pending_or_rejected_are_not(db):
+    alias(db, "Telus", "T.TO", "approved")
+    alias(db, "Tel", "T.TO", "pending")
+    alias(db, "Telco", "T.TO", "rejected")
+    with yahoo("never asked") as y:
+        assert NewsFetcher(db).company_names(["T.TO"]) == {"T.TO": ["Telus"]}
+    y.assert_not_called()
+
+
+def test_falls_back_to_the_yahoo_name_and_then_to_nothing(db):
+    f = NewsFetcher(db)
+    with yahoo("iShares Core Equity ETF Portfolio"):
+        assert f.company_names(["XEQT.TO"]) == {"XEQT.TO": ["iShares Core Equity ETF Portfolio"]}
+    with yahoo(None):
+        assert f.company_names(["ZZZ"]) == {"ZZZ": []}
+    with patch("yfinance.Ticker", side_effect=RuntimeError("offline")):
+        assert f.company_names(["ZZZ"]) == {"ZZZ": []}
+
+
+def search(db, symbols, articles, names):
+    response = MagicMock()
+    response.json.return_value = {"status": "ok", "articles": articles}
+    with patch.object(news_fetcher.settings, "NEWS_API_KEY", "key", create=True), \
+         patch.object(news_fetcher.requests, "get", return_value=response) as get, \
+         patch.object(NewsFetcher, "company_names", return_value=names):
+        return NewsFetcher(db).fetch_from_newsapi(symbols=symbols), get.call_args.kwargs["params"]["q"]
+
+
+def article(title):
+    return {"title": title, "description": "", "url": "https://x/" + title, "publishedAt": "2026-12-01T12:00:00Z", "source": {"name": "s"}}
+
+
+def test_query_uses_quoted_names_and_the_ticker_when_no_name_is_known(db):
+    _, q = search(db, ["T.TO", "ZZZ"], [], {"T.TO": ["Telus"], "ZZZ": []})
+    assert q == '"Telus" OR ZZZ'
+
+
+def test_articles_are_linked_by_name_or_ticker(db):
+    found, _ = search(db, ["T.TO", "XEQT.TO"], [article("Telus raises its dividend"), article("XEQT.TO hits a high"), article("Unrelated")],
+                      {"T.TO": ["Telus"], "XEQT.TO": []})
+    assert [a["symbols"] for a in found] == [["T.TO"], ["XEQT.TO"], []]
+
+
+def test_an_explicit_query_skips_the_name_lookup(db):
+    with patch.object(news_fetcher.settings, "NEWS_API_KEY", "key", create=True), \
+         patch.object(news_fetcher.requests, "get", return_value=MagicMock(json=lambda: {"status": "ok", "articles": []})), \
+         patch.object(NewsFetcher, "company_names") as names:
+        NewsFetcher(db).fetch_from_newsapi(symbols=["T.TO"], query="TSX stocks")
+    names.assert_not_called()
