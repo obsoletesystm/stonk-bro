@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: stonk-bro/frontend:0.1.0
+          image: localhost:30500/stonk-bro/frontend
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
