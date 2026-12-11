@@ -51,3 +51,16 @@ def test_article_is_weighted_average_of_parts():
     with patch("app.services.sentiment_service.requests.post", side_effect=[_ollama("positive", 1.0), _ollama("negative", 1.0)]):
         r = analyzer().analyze_article(title="t", description="d")
     assert r["normalized_score"] == pytest.approx((0.4 - 0.35) / 0.75)
+
+
+def test_company_extraction_uses_its_own_model():
+    with patch("app.services.sentiment_service.requests.post", return_value=_company_answer()) as post:
+        companies = analyzer().extract_companies("Apple beats estimates")
+    assert companies == [{"name": "Apple", "ticker": "AAPL"}]
+    assert post.call_args.kwargs["json"]["model"] == "llama3.2:3b"
+
+
+def _company_answer():
+    resp = MagicMock()
+    resp.json.return_value = {"message": {"content": json.dumps({"companies": [{"name": "Apple", "ticker": "aapl"}]})}}
+    return resp

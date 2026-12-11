@@ -57,12 +57,12 @@ class SentimentAnalyzer:
         self.base_url = (base_url or settings.OLLAMA_URL).rstrip("/")
         self.model_name = model_name or settings.OLLAMA_MODEL
 
-    def _chat(self, system: str, text: str, schema: dict) -> dict:
+    def _chat(self, system: str, text: str, schema: dict, model: Optional[str] = None) -> dict:
         """One Ollama chat call that must answer with JSON matching schema."""
         response = requests.post(
             f"{self.base_url}/api/chat",
             json={
-                "model": self.model_name,
+                "model": model or self.model_name,
                 "stream": False,
                 "format": schema,
                 "options": {"temperature": 0},
@@ -82,7 +82,7 @@ class SentimentAnalyzer:
 
         Only a proposal: a human approves each name (see CompanyAlias). Raises like analyze_text.
         """
-        answer = self._chat(COMPANY_PROMPT, text, COMPANY_SCHEMA)
+        answer = self._chat(COMPANY_PROMPT, text, COMPANY_SCHEMA, settings.OLLAMA_EXTRACT_MODEL)
         return [
             {"name": str(c["name"]).strip(), "ticker": str(c["ticker"]).strip().upper()}
             for c in answer["companies"]

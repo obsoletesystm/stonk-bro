@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     # Ollama (sentiment analysis)
     OLLAMA_URL: str = "http://ollama.ollama.svc.cluster.local:11434"
     OLLAMA_MODEL: str = "qwen2.5:3b"
+    # qwen2.5:3b answers an empty list for company extraction; llama3.2:3b does not
+    OLLAMA_EXTRACT_MODEL: str = "llama3.2:3b"
 
     # TFSA Settings
     TFSA_BIRTH_YEAR: int = 1990
