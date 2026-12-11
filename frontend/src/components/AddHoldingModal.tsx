@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Modal from './Modal'
-import { createHolding } from '../lib/api'
+import { createHolding, errorDetail } from '../lib/api'
 
 interface AddHoldingModalProps {
   isOpen: boolean
@@ -21,8 +21,7 @@ export default function AddHoldingModal({ isOpen, onClose, portfolioId }: AddHol
   const createMutation = useMutation({
     mutationFn: (data: any) => createHolding(portfolioId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['holdings', portfolioId] })
-      queryClient.invalidateQueries({ queryKey: ['portfolios'] })
+      queryClient.invalidateQueries({ queryKey: ['portfolio-performance'] })
       onClose()
       setFormData({
         symbol: '',
@@ -121,7 +120,7 @@ export default function AddHoldingModal({ isOpen, onClose, portfolioId }: AddHol
 
         {createMutation.error && (
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-            Failed to add holding. Please try again.
+            {errorDetail(createMutation.error, 'Failed to add holding. Please try again.')}
           </div>
         )}
 

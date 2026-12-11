@@ -18,23 +18,34 @@ def get_stock_quote(symbol: str):
         ticker = yf.Ticker(symbol.upper())
         info = ticker.info
 
-        # Get latest price data
-        hist = ticker.history(period="1d")
+        # Two days, so the change since the previous close can be worked out
+        hist = ticker.history(period="2d")
         if hist.empty:
             raise HTTPException(status_code=404, detail=f"No data found for symbol {symbol}")
 
         latest = hist.iloc[-1]
+        price = float(latest["Close"])
+        prev_close = float(hist["Close"].iloc[-2]) if len(hist) > 1 else info.get("previousClose") or price
+        change = price - prev_close
 
         return {
             "symbol": symbol.upper(),
             "name": info.get("longName", symbol),
-            "price": float(latest["Close"]),
+            "price": price,
+            "change": change,
+            "change_percent": (change / prev_close * 100) if prev_close else 0.0,
             "open": float(latest["Open"]),
             "high": float(latest["High"]),
             "low": float(latest["Low"]),
             "volume": int(latest["Volume"]),
+            "market_cap": info.get("marketCap"),
+            "pe_ratio": info.get("trailingPE"),
+            # trailing yield is a fraction (0.0031); info["dividendYield"] is already a percent
+            "dividend_yield": info.get("trailingAnnualDividendYield"),
             "timestamp": latest.name.isoformat()
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error fetching quote: {str(e)}")
 
@@ -79,6 +90,8 @@ def get_stock_history(
             "interval": interval,
             "data": data
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error fetching history: {str(e)}")
 
@@ -86,28 +99,23 @@ def get_stock_history(
 @router.get("/search/{query}")
 def search_stocks(query: str):
     """
-    Search for stocks by name or symbol
-
-    Note: This is a basic implementation using yfinance.
-    For production, consider using a dedicated search API.
+    Search for stocks by company name or symbol (Yahoo Finance search)
 
     Example: /api/v1/stocks/search/apple
     """
     try:
-        # Simple implementation: try as ticker symbol first
-        ticker = yf.Ticker(query.upper())
-        info = ticker.info
-
-        if "symbol" in info:
-            return {
-                "results": [{
-                    "symbol": info.get("symbol", query.upper()),
-                    "name": info.get("longName", "Unknown"),
-                    "exchange": info.get("exchange", "Unknown"),
-                    "type": info.get("quoteType", "Unknown")
-                }]
-            }
-
-        return {"results": []}
+        quotes = yf.Search(query, max_results=10, news_count=0).quotes
+        return {
+            "results": [
+                {
+                    "symbol": q["symbol"],
+                    "name": q.get("longname") or q.get("shortname") or q["symbol"],
+                    "exchange": q.get("exchDisp") or q.get("exchange") or "Unknown",
+                    "type": q.get("typeDisp") or q.get("quoteType"),
+                }
+                for q in quotes
+                if q.get("symbol")
+            ]
+        }
     except Exception as e:
-        return {"results": [], "error": str(e)}
+        raise HTTPException(status_code=502, detail=f"Error searching stocks: {str(e)}")
