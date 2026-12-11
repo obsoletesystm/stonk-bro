@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import BigInteger, create_engine
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy import event
 from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints import company_aliases
@@ -118,3 +119,20 @@ def test_manual_add_is_approved_and_validates_symbol(client):
     ok = client.post("/company-aliases/", json={"alias": "Royal Bank", "symbol": "ry.to"})
     assert (ok.status_code, ok.json()["status"], ok.json()["symbol"]) == (201, "approved", "RY.TO")
     assert client.post("/company-aliases/", json={"alias": "X Corp", "symbol": "not valid"}).status_code == 422
+
+
+def test_alias_rows_are_written_only_after_the_last_ollama_call(db):
+    # A batch holds its row locks until it commits. Writing aliases while Ollama is still
+    # working (minutes) would make a reviewer's Approve on the same row wait that long.
+    order = []
+    event.listen(db.get_bind(), "before_cursor_execute",
+                 lambda conn, cur, stmt, *a: order.append("write") if stmt.lstrip().upper().startswith(("INSERT INTO COMPANY_ALIASES", "UPDATE COMPANY_ALIASES")) else None)
+    analyzer = fake_analyzer([{"name": "Apple", "ticker": "AAPL"}])
+    analyzer.extract_companies.side_effect = lambda text: order.append("ollama") or [{"name": "Apple", "ticker": "AAPL"}]
+    add_news(db, "Apple one")
+    add_news(db, "Apple two")
+    stats = process_unprocessed(db, analyzer)
+    assert order.count("ollama") == 2 and "write" in order
+    assert order.index("write") > max(i for i, x in enumerate(order) if x == "ollama")
+    assert stats["proposed"] == 1
+    assert db.query(CompanyAlias).one().seen_count == 2

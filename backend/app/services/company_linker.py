@@ -1,7 +1,7 @@
 """Company name to ticker linking. Ollama proposes names; a human approves them (CompanyAlias)."""
 import logging
 import re
-from typing import Dict, Optional, Pattern, Tuple
+from typing import Dict, List, Optional, Pattern, Tuple
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -31,17 +31,25 @@ def match_aliases(text: str, matcher: Matcher) -> Dict[str, str]:
     return {by_alias[m]: 'company_name' for m in pattern.findall(text)}
 
 
-def propose_aliases(db: Session, analyzer, text: str) -> int:
-    """Ask Ollama which companies the text names and store them as pending. Returns new rows.
-
-    Nothing here is used for linking until a human approves it. A name seen again,
-    in any status, only has its seen_count raised.
-    """
-    new = 0
+def find_companies(analyzer, text: str) -> List[Tuple[str, str]]:
+    """Ask Ollama which companies the text names. Slow: never call it with a transaction open."""
+    found = []
     for company in analyzer.extract_companies(text):
         name, ticker = company["name"], company["ticker"]
-        if len(name) < 2 or len(name) > 255 or not SYMBOL.match(ticker):
-            continue
+        if 2 <= len(name) <= 255 and SYMBOL.match(ticker):
+            found.append((name, ticker))
+    return found
+
+
+def store_proposals(db: Session, proposals: List[Tuple[str, str]]) -> int:
+    """Store names as pending. Returns new rows.
+
+    Nothing here is used for linking until a human approves it. A name seen again,
+    in any status, only has its seen_count raised. Row locks last until the caller
+    commits, and a reviewer approving the same row waits on them, so commit right after.
+    """
+    new = 0
+    for name, ticker in proposals:
         existing = db.query(CompanyAlias).filter(CompanyAlias.alias == name).first()
         if not existing:
             try:
@@ -53,3 +61,7 @@ def propose_aliases(db: Session, analyzer, text: str) -> int:
                 existing = db.query(CompanyAlias).filter(CompanyAlias.alias == name).one()
         existing.seen_count += 1
     return new
+
+
+def propose_aliases(db: Session, analyzer, text: str) -> int:
+    return store_proposals(db, find_companies(analyzer, text))
