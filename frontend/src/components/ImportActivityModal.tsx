@@ -15,6 +15,9 @@ interface ImportResult {
   already_imported: number
   skipped: Record<string, number>
   imported: number
+  deposits_to_import: { date: string; amount: number }[]
+  imported_deposits: number
+  restored_symbols: string[]
   failed: string[]
 }
 
@@ -107,6 +110,19 @@ export default function ImportActivityModal({ isOpen, onClose, portfolioId }: Pr
               </div>
             )}
 
+            {result.deposits_to_import.length > 0 && (
+              <p className="text-gray-700">
+                {result.dry_run ? 'Deposits to add' : 'Deposits added'}:{' '}
+                {result.deposits_to_import.length} totalling $
+                {result.deposits_to_import.reduce((sum, d) => sum + d.amount, 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                . They count toward your TFSA contributions.
+              </p>
+            )}
+            {result.restored_symbols.length > 0 && (
+              <p className="text-gray-700">
+                {result.dry_run ? 'Holdings to bring back' : 'Holdings brought back'}: {result.restored_symbols.join(', ')}.
+              </p>
+            )}
             {result.already_imported > 0 && (
               <p className="text-gray-600">{result.already_imported} already imported, skipped.</p>
             )}

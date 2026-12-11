@@ -20,6 +20,10 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copy application code
 COPY . .
 
+# The image tag, so /health reports what is running. Pass --build-arg APP_VERSION=<tag>
+ARG APP_VERSION=dev
+ENV VERSION=$APP_VERSION
+
 # Create non-root user
 RUN useradd -m -u 1000 stonkuser && \
     chown -R stonkuser:stonkuser /app && \
