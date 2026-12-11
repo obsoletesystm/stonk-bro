@@ -185,7 +185,7 @@ Raw Content → Ticker Extraction → Stock Creation/Lookup → Association
 
 Run the validation script:
 ```bash
-python test_stocks_schema.py
+python scripts/check_stocks_schema.py
 ```
 
 This tests:

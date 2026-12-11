@@ -20,3 +20,15 @@ spec:
   resources:
     requests:
       storage: 5Gi
+---
+# Nightly pg_dump files (see backup-cronjob.yaml). Same disk as the database: copy them off the box too.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+  namespace: stonk-bro
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi

@@ -1,0 +1,42 @@
+# Nightly database dump, 14 days kept. Uses the server's own image so pg_dump matches the server version.
+# Restore: gunzip -c stonk-YYYY-MM-DD.sql.gz | psql "$DATABASE_URL"
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: backup}
+spec:
+  schedule: "0 3 * * *"
+  timeZone: UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: dump
+              image: timescale/timescaledb-ha:pg16
+              imagePullPolicy: IfNotPresent
+              command:
+                - bash
+                - -c
+                - |
+                  set -eo pipefail
+                  f=/backups/stonk-$(date +%F).sql.gz
+                  pg_dump "$DATABASE_URL" | gzip > "$f.tmp"
+                  mv "$f.tmp" "$f"
+                  find /backups -name 'stonk-*.sql.gz' -mtime +14 -delete
+              envFrom:
+                - secretRef: {name: stonk-bro-secrets}
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: backups

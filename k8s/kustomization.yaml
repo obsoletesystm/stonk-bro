@@ -22,6 +22,7 @@ resources:
   - frontend-deployment.yaml
   - collector-cronjob.yaml
   - scheduled-jobs.yaml
+  - backup-cronjob.yaml
   - service.yaml
   - basic-auth.yaml
   - ingress.yaml

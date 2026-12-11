@@ -123,10 +123,9 @@ class RedditScraperService:
                 created_at=datetime.fromtimestamp(submission.created_utc),
                 processed=False,
             )
-            if not save_raw_content(db, **post):
-                logger.debug(f"Post {submission.id} already exists, skipping")
-                return contents
-            contents.append(post)
+            # A known post still gets its comments read: new ones arrive after the first visit
+            if save_raw_content(db, **post):
+                contents.append(post)
 
             logger.debug(
                 f"Scraped post: r/{submission.subreddit.display_name} - "
@@ -369,6 +368,7 @@ _reddit_scraper = None
 def get_reddit_scraper() -> RedditScraperService:
     """Get singleton Reddit scraper instance"""
     global _reddit_scraper
-    if _reddit_scraper is None:
+    # Rebuild after a failed login, or one Reddit outage disables collection until restart
+    if _reddit_scraper is None or not _reddit_scraper.is_authenticated():
         _reddit_scraper = RedditScraperService()
     return _reddit_scraper
