@@ -2,6 +2,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
+from app.api.v1.endpoints.health import readiness_check
 from app.api.v1.api import api_router
 
 # Create FastAPI app
@@ -36,11 +37,8 @@ async def health_check():
     }
 
 
-@app.get("/ready")
-async def readiness_check():
-    """Readiness check endpoint"""
-    # TODO: Add actual readiness checks (DB connection, Redis, etc.)
-    return {"status": "ready"}
+# The api pod's readiness probe. It lives in health.py with the other checks
+app.add_api_route("/ready", readiness_check, methods=["GET"])
 
 
 @app.get("/")

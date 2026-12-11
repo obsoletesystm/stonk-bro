@@ -1,5 +1,5 @@
 """Health check endpoints"""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.core.db import get_db
@@ -14,6 +14,16 @@ router = APIRouter()
 def health_check():
     """Simple health check"""
     return {"status": "ok"}
+
+
+def readiness_check(db: Session = Depends(get_db)):
+    """Ready only if the database answers: nothing works without it. Redis is not checked,
+    because losing it degrades the API but does not stop it; /health/detailed reports it."""
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        raise HTTPException(status_code=503, detail="database unavailable")
+    return {"status": "ready"}
 
 
 @router.get("/detailed")

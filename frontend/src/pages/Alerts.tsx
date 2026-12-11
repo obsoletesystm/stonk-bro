@@ -13,7 +13,7 @@ export default function Alerts() {
   const queryClient = useQueryClient()
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [historyAlertId, setHistoryAlertId] = useState<number | null>(null)
-  const [filter, setFilter] = useState<'all' | 'active' | 'triggered' | 'paused'>('all')
+  const [filter, setFilter] = useState<'all' | 'active' | 'triggered' | 'disabled'>('all')
 
   const { data: alertsData, isLoading } = useQuery({
     queryKey: ['alerts'],
@@ -136,7 +136,7 @@ export default function Alerts() {
       {/* Filters */}
       <div className="mb-6 flex items-center space-x-2">
         <span className="text-sm font-medium text-gray-700">Filter:</span>
-        {(['all', 'active', 'triggered', 'paused'] as const).map((status) => (
+        {(['all', 'active', 'triggered', 'disabled'] as const).map((status) => (
           <button
             key={status}
             onClick={() => setFilter(status)}

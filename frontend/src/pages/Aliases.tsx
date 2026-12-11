@@ -12,6 +12,7 @@ const STATUSES: AliasStatus[] = ['pending', 'approved', 'rejected']
 export default function Aliases() {
   const queryClient = useQueryClient()
   const [status, setStatus] = useState<AliasStatus>('pending')
+  const [showOnce, setShowOnce] = useState(false)
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['aliases', status],
@@ -24,7 +25,12 @@ export default function Aliases() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['aliases'] }),
   })
 
-  const aliases = data ?? []
+  // The model guesses a lot of one-off names. Most-seen come first, so hiding the singles
+  // never hides a name that has come up twice. Past 500 rows the hidden count is a floor.
+  const all = data ?? []
+  const hideOnce = status === 'pending' && !showOnce
+  const aliases = hideOnce ? all.filter((a) => a.seen_count > 1) : all
+  const hidden = all.length - aliases.length
 
   return (
     <div className="p-8">
@@ -50,6 +56,24 @@ export default function Aliases() {
           </button>
         ))}
       </div>
+
+      {hideOnce && hidden > 0 && (
+        <p className="mb-4 text-sm text-gray-600">
+          {hidden}
+          {all.length >= 500 ? '+' : ''} names seen only once are hidden.{' '}
+          <button onClick={() => setShowOnce(true)} className="text-primary-600 hover:text-primary-700 font-medium">
+            Show them
+          </button>
+        </p>
+      )}
+      {status === 'pending' && showOnce && (
+        <p className="mb-4 text-sm text-gray-600">
+          Showing names seen only once.{' '}
+          <button onClick={() => setShowOnce(false)} className="text-primary-600 hover:text-primary-700 font-medium">
+            Hide them
+          </button>
+        </p>
+      )}
 
       {review.isError && (
         <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
