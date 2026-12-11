@@ -45,10 +45,6 @@ torch==2.0.1
 statsmodels==0.14.1
 prophet==1.1.5
 
-# NLP / Sentiment
-transformers==4.36.2
-sentencepiece==0.1.99
-
 # Utilities
 python-dotenv==1.0.0
 python-multipart==0.0.6

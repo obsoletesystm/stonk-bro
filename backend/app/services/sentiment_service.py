@@ -1,100 +1,83 @@
-"""Sentiment analysis service using transformers"""
+"""Sentiment analysis service using a local Ollama model"""
+import json
 import logging
 from typing import Dict, Any, Optional, List
-from transformers import pipeline, AutoTokenizer, AutoModelForSequenceClassification
-import torch
+
 import numpy as np
+import requests
+
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+LABELS = ("positive", "neutral", "negative")
+
+SYSTEM_PROMPT = (
+    "You classify the sentiment of financial text for an investor. "
+    "Answer positive, negative or neutral for the likely effect on the mentioned company's stock, "
+    "and give your confidence from 0 to 1."
+)
+
+RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "label": {"type": "string", "enum": list(LABELS)},
+        "confidence": {"type": "number"},
+    },
+    "required": ["label", "confidence"],
+}
+
+NEUTRAL = {'label': 'neutral', 'score': 0.0, 'confidence': 0.0, 'normalized_score': 0.0}
+
 
 class SentimentAnalyzer:
-    """Sentiment analysis for financial news using pre-trained models"""
+    """Sentiment analysis for financial text through Ollama's chat API"""
 
-    def __init__(self, model_name: str = "ProsusAI/finbert"):
-        """
-        Initialize sentiment analyzer
-
-        Args:
-            model_name: HuggingFace model name (default: finbert for financial text)
-        """
-        self.model_name = model_name
-        self.device = 0 if torch.cuda.is_available() else -1
-
-        logger.info(f"Loading sentiment model: {model_name}")
-        logger.info(f"Using device: {'GPU' if self.device == 0 else 'CPU'}")
-
-        try:
-            # Load model and tokenizer
-            self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-            self.model = AutoModelForSequenceClassification.from_pretrained(model_name)
-
-            # Create pipeline
-            self.sentiment_pipeline = pipeline(
-                "sentiment-analysis",
-                model=self.model,
-                tokenizer=self.tokenizer,
-                device=self.device,
-                max_length=512,
-                truncation=True
-            )
-
-            logger.info("Sentiment analyzer loaded successfully")
-
-        except Exception as e:
-            logger.error(f"Error loading sentiment model: {e}")
-            raise
+    def __init__(self, base_url: Optional[str] = None, model_name: Optional[str] = None):
+        self.base_url = (base_url or settings.OLLAMA_URL).rstrip("/")
+        self.model_name = model_name or settings.OLLAMA_MODEL
 
     def analyze_text(self, text: str) -> Dict[str, Any]:
         """
         Analyze sentiment of text
 
-        Args:
-            text: Text to analyze
-
-        Returns:
-            Dictionary with sentiment analysis results
+        Returns a dict with label, score, confidence and normalized_score (-1 to 1).
+        Raises if Ollama cannot be reached or answers badly, so callers do not store a
+        fake neutral score for an article that was never analyzed.
         """
-        if not text or len(text.strip()) == 0:
-            return {
-                'label': 'neutral',
-                'score': 0.0,
-                'confidence': 0.0,
-                'normalized_score': 0.0
-            }
+        if not text or not text.strip():
+            return dict(NEUTRAL)
 
-        try:
-            # Run sentiment analysis
-            result = self.sentiment_pipeline(text[:512])[0]  # Limit to 512 tokens
+        response = requests.post(
+            f"{self.base_url}/api/chat",
+            json={
+                "model": self.model_name,
+                "stream": False,
+                "format": RESPONSE_SCHEMA,
+                "options": {"temperature": 0},
+                "keep_alive": "30m",
+                "messages": [
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": text[:2000]},
+                ],
+            },
+            timeout=(5, 120),
+        )
+        response.raise_for_status()
+        answer = json.loads(response.json()["message"]["content"])
 
-            # Extract label and score
-            label = result['label'].lower()
-            confidence = float(result['score'])
+        label = str(answer["label"]).lower()
+        if label not in LABELS:
+            raise ValueError(f"Ollama returned unknown label: {label!r}")
+        confidence = min(max(float(answer["confidence"]), 0.0), 1.0)
 
-            # Normalize score to -1 to 1 range
-            if label == 'positive':
-                normalized_score = confidence
-            elif label == 'negative':
-                normalized_score = -confidence
-            else:  # neutral
-                normalized_score = 0.0
-
-            return {
-                'label': label,
-                'score': confidence,
-                'confidence': confidence,
-                'normalized_score': normalized_score
-            }
-
-        except Exception as e:
-            logger.error(f"Error analyzing sentiment: {e}")
-            return {
-                'label': 'neutral',
-                'score': 0.0,
-                'confidence': 0.0,
-                'normalized_score': 0.0,
-                'error': str(e)
-            }
+        normalized_score = {"positive": confidence, "negative": -confidence}.get(label, 0.0)
+        return {
+            'label': label,
+            'score': confidence,
+            'confidence': confidence,
+            'normalized_score': normalized_score
+        }
 
     def analyze_article(
         self,
@@ -176,59 +159,6 @@ class SentimentAnalyzer:
             }
         }
 
-    def analyze_batch(self, texts: List[str], batch_size: int = 8) -> List[Dict[str, Any]]:
-        """
-        Analyze sentiment for multiple texts in batches
-
-        Args:
-            texts: List of texts to analyze
-            batch_size: Batch size for processing
-
-        Returns:
-            List of sentiment analysis results
-        """
-        results = []
-
-        try:
-            # Process in batches
-            for i in range(0, len(texts), batch_size):
-                batch = texts[i:i + batch_size]
-                batch_results = self.sentiment_pipeline(batch)
-
-                for result in batch_results:
-                    label = result['label'].lower()
-                    confidence = float(result['score'])
-
-                    if label == 'positive':
-                        normalized_score = confidence
-                    elif label == 'negative':
-                        normalized_score = -confidence
-                    else:
-                        normalized_score = 0.0
-
-                    results.append({
-                        'label': label,
-                        'score': confidence,
-                        'confidence': confidence,
-                        'normalized_score': normalized_score
-                    })
-
-        except Exception as e:
-            logger.error(f"Error in batch sentiment analysis: {e}")
-            # Return neutral results for all texts on error
-            results = [
-                {
-                    'label': 'neutral',
-                    'score': 0.0,
-                    'confidence': 0.0,
-                    'normalized_score': 0.0,
-                    'error': str(e)
-                }
-                for _ in texts
-            ]
-
-        return results
-
     def get_sentiment_summary(self, sentiments: List[Dict[str, Any]]) -> Dict[str, Any]:
         """
         Get summary statistics for a list of sentiments
@@ -273,7 +203,7 @@ class SentimentAnalyzer:
         }
 
 
-# Global instance (lazy loaded)
+# Global instance (lazy created)
 _sentiment_analyzer: Optional[SentimentAnalyzer] = None
 
 

@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     REDDIT_CLIENT_SECRET: Optional[str] = None
     REDDIT_USER_AGENT: str = "stonk-bro:v1.0.0 (by /u/your_username)"
 
+    # Ollama (sentiment analysis)
+    OLLAMA_URL: str = "http://ollama.ollama.svc.cluster.local:11434"
+    OLLAMA_MODEL: str = "qwen2.5:3b"
+
     # TFSA Settings
     TFSA_BIRTH_YEAR: int = 1990
     TFSA_INITIAL_CONTRIBUTION_ROOM: int = 95000

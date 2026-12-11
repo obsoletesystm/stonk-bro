@@ -9,6 +9,8 @@ data:
   LOG_LEVEL: "info"
   TFSA_BIRTH_YEAR: "1990"
   TFSA_INITIAL_CONTRIBUTION_ROOM: "95000"
+  OLLAMA_URL: "http://ollama.ollama.svc.cluster.local:11434"
+  OLLAMA_MODEL: "qwen2.5:3b"
   REDDIT_USER_AGENT: "stonk-bro:v1.0.0 (by /u/your_reddit_username)"
 ---
 # Replaces the image's init scripts. Its init-time "CREATE EXTENSION timescaledb" hangs on this node;
