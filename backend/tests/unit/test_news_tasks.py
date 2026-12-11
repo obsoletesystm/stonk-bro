@@ -37,3 +37,19 @@ def test_fetch_endpoint_is_503_without_an_api_key():
         r = TestClient(app).post("/news/fetch", json={"symbols": ["AAPL"]})
     assert r.status_code == 503
     assert "NEWS_API_KEY" in r.json()["detail"]
+
+
+def test_fetch_endpoint_saves_without_scoring_and_queues_the_worker():
+    app = FastAPI()
+    app.include_router(news.router, prefix="/news")
+    app.dependency_overrides[news.get_db] = lambda: MagicMock()
+    fetcher = MagicMock()
+    fetcher.fetch_from_newsapi.return_value = [{"title": "a"}]
+    fetcher.save_articles_with_sentiment.return_value = 1
+    with patch.object(news.settings, "NEWS_API_KEY", "key"), \
+         patch.object(news, "NewsFetcher", return_value=fetcher), \
+         patch.object(news, "score_news_task") as task:
+        r = TestClient(app).post("/news/fetch", json={"symbols": ["T.TO"]})
+    assert r.status_code == 200 and r.json()["articles_saved"] == 1
+    fetcher.save_articles_with_sentiment.assert_called_once_with([{"title": "a"}], analyze_sentiment=False)
+    task.delay.assert_called_once_with(["T.TO"])

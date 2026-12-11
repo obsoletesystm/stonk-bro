@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.db import get_db
 from app.services.news_service import NewsService
 from app.services.news_fetcher import NewsFetcher
+from app.tasks.news_tasks import score_news_task
 from app.services.sentiment_service import get_sentiment_analyzer
 from app.schemas import news as news_schemas
 import logging
@@ -208,25 +209,16 @@ def fetch_news(
             symbols=request.symbols, query=request.query, days=request.days
         )
 
-        # Save articles with sentiment analysis
-        saved = fetcher.save_articles_with_sentiment(
-            articles,
-            analyze_sentiment=request.analyze_sentiment
-        )
-
-        # Update sentiment history in background
-        if request.symbols:
-            for symbol in request.symbols:
-                background_tasks.add_task(
-                    fetcher.update_sentiment_history,
-                    symbol.upper()
-                )
+        # Save now, score later: scoring is one slow Ollama call per article, so the worker does it
+        saved = fetcher.save_articles_with_sentiment(articles, analyze_sentiment=False)
+        if request.analyze_sentiment:
+            score_news_task.delay(request.symbols)
 
         return {
             'articles_fetched': len(articles),
             'articles_saved': saved,
             'sources_used': ['newsapi'],
-            'message': f'Successfully fetched and saved {saved} articles'
+            'message': f'Saved {saved} articles' + (', scoring sentiment in the background' if request.analyze_sentiment and saved else '')
         }
 
     except Exception as e:
