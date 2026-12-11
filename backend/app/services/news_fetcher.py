@@ -239,6 +239,33 @@ class NewsFetcher:
 
         return saved_count
 
+    def score_unscored(self, limit: int = 200) -> int:
+        """Score saved articles that have no sentiment yet, newest first.
+
+        Each article is one slow Ollama call, so this runs in the worker, never in a request.
+        Each article is committed on its own, so a crash keeps the work done so far.
+        """
+        rows = (self.db.query(NewsArticle)
+                .filter(NewsArticle.analyzed_at.is_(None))
+                .order_by(NewsArticle.published_at.desc())
+                .limit(limit).all())
+        scored = 0
+        for article in rows:
+            try:
+                s = self._get_sentiment_analyzer().analyze_article(
+                    title=article.title, description=article.description, content=article.content)
+                article.sentiment_score = s['normalized_score']
+                article.sentiment_label = s['label']
+                article.sentiment_confidence = s['confidence']
+                article.sentiment_details = s.get('components')
+                article.analyzed_at = datetime.now()
+                self.db.commit()
+                scored += 1
+            except Exception as e:
+                logger.error(f"Error scoring article {article.id}: {e}")
+                self.db.rollback()
+        return scored
+
     def update_sentiment_history(
         self,
         symbol: str,

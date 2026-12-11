@@ -83,3 +83,22 @@ def test_an_explicit_query_skips_the_name_lookup(db):
          patch.object(NewsFetcher, "company_names") as names:
         NewsFetcher(db).fetch_from_newsapi(symbols=["T.TO"], query="TSX stocks")
     names.assert_not_called()
+
+
+def test_score_unscored_scores_only_unscored_articles_and_survives_a_failure(db):
+    from datetime import datetime
+    from app.models.news import NewsArticle
+    Base.metadata.create_all(db.get_bind(), tables=[NewsArticle.__table__])
+
+    def row(n, analyzed=None):
+        return NewsArticle(article_id=n, source="newsapi", title=n, url="u", published_at=datetime(2026, 12, 1), analyzed_at=analyzed)
+    db.add_all([row("new1"), row("new2"), row("done", datetime(2026, 12, 2))])
+    db.commit()
+    result = {"normalized_score": 0.5, "label": "positive", "confidence": 0.9, "components": {}}
+    analyzer = MagicMock()
+    analyzer.analyze_article.side_effect = [RuntimeError("ollama down"), result]
+    fetcher = NewsFetcher(db)
+    fetcher.sentiment_analyzer = analyzer
+    assert fetcher.score_unscored() == 1
+    scored = {a.article_id: a.sentiment_score for a in db.query(NewsArticle)}
+    assert sum(v == 0.5 for v in scored.values()) == 1 and analyzer.analyze_article.call_count == 2

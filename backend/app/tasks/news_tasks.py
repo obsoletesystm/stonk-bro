@@ -11,6 +11,23 @@ logger = logging.getLogger(__name__)
 
 
 @celery_app.task(bind=True)
+def score_news_task(self, symbols: Optional[List[str]] = None):
+    """Score saved articles that have no sentiment yet, then refresh sentiment history."""
+    db = SessionLocal()
+    try:
+        fetcher = NewsFetcher(db)
+        scored = fetcher.score_unscored()
+        for symbol in symbols or []:
+            try:
+                fetcher.update_sentiment_history(symbol.upper())
+            except Exception as e:
+                logger.error(f"Error updating sentiment history for {symbol}: {e}")
+        return {'status': 'success', 'articles_scored': scored}
+    finally:
+        db.close()
+
+
+@celery_app.task(bind=True)
 def fetch_news_task(self, symbols: Optional[List[str]] = None, days: int = 1):
     """
     Fetch news articles and analyze sentiment
