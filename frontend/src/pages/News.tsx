@@ -6,12 +6,15 @@ import Loader from '../components/Loader'
 import { getNews } from '../lib/api'
 import type { NewsArticle } from '../types'
 import { format } from 'date-fns'
+import { sentimentKind } from '../lib/sentiment'
 
 function getSentimentLabel(score?: number) {
-  if (!score && score !== 0) return { label: 'Unknown', color: 'text-gray-600', bg: 'bg-gray-100', icon: undefined }
-  if (score >= 0.6) return { label: 'Positive', color: 'text-green-600', bg: 'bg-green-100', icon: TrendingUp }
-  if (score >= 0.4) return { label: 'Neutral', color: 'text-gray-600', bg: 'bg-gray-100', icon: Activity }
-  return { label: 'Negative', color: 'text-red-600', bg: 'bg-red-100', icon: TrendingDown }
+  switch (sentimentKind(score)) {
+    case 'positive': return { label: 'Positive', color: 'text-green-600', bg: 'bg-green-100', icon: TrendingUp }
+    case 'neutral': return { label: 'Neutral', color: 'text-gray-600', bg: 'bg-gray-100', icon: Activity }
+    case 'negative': return { label: 'Negative', color: 'text-red-600', bg: 'bg-red-100', icon: TrendingDown }
+    default: return { label: 'Unknown', color: 'text-gray-600', bg: 'bg-gray-100', icon: undefined }
+  }
 }
 
 export default function News() {
