@@ -1,5 +1,5 @@
 """Portfolio management endpoints"""
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -116,13 +116,24 @@ def update_portfolio(
 @router.delete("/{portfolio_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_portfolio(
     portfolio_id: int,
+    delete_cash_history: bool = Query(False, description="Also delete the deposits and withdrawals, which are the TFSA contribution record"),
     db: Session = Depends(get_db)
 ):
     """
     Delete a portfolio
 
     **Warning:** This will delete all holdings and transactions associated with this portfolio.
+    A portfolio with deposits or withdrawals is refused (409) unless `delete_cash_history=true`,
+    because for a TFSA they are the contribution record and cannot be rebuilt.
     """
+    if not delete_cash_history:
+        saved = db.query(CashMovement).filter(CashMovement.portfolio_id == portfolio_id).count()
+        if saved:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Portfolio {portfolio_id} has {saved} deposits or withdrawals, which are its contribution "
+                       "record. Pass delete_cash_history=true to delete them too."
+            )
     deleted = PortfolioService.delete_portfolio(db, portfolio_id)
     if not deleted:
         raise HTTPException(

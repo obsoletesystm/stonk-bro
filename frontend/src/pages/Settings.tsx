@@ -205,7 +205,7 @@ function TFSASettings() {
             </form>
             {add.error && <p className="text-red-600 text-sm mb-3">{errorDetail(add.error, 'Could not save.')}</p>}
             <p className="text-xs text-gray-500 mb-3">
-              Importing a Wealthsimple export on the Portfolio page adds its e-transfers here as deposits.
+              Importing a Wealthsimple export on the Portfolio page adds its e-transfers here as deposits. One you entered by hand with the same date and amount is not added again.
             </p>
             {movements.isLoading ? (
               <Loader />

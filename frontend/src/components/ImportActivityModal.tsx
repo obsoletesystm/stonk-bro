@@ -18,6 +18,7 @@ interface ImportResult {
   deposits_to_import: { date: string; amount: number }[]
   imported_deposits: number
   restored_symbols: string[]
+  deposits_already_entered_by_hand: number
   failed: string[]
 }
 
@@ -121,6 +122,11 @@ export default function ImportActivityModal({ isOpen, onClose, portfolioId }: Pr
             {result.restored_symbols.length > 0 && (
               <p className="text-gray-700">
                 {result.dry_run ? 'Holdings to bring back' : 'Holdings brought back'}: {result.restored_symbols.join(', ')}.
+              </p>
+            )}
+            {result.deposits_already_entered_by_hand > 0 && (
+              <p className="text-gray-600">
+                {result.deposits_already_entered_by_hand} deposits match ones you entered by hand (same date and amount), so they were not added again.
               </p>
             )}
             {result.already_imported > 0 && (
