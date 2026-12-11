@@ -147,63 +147,6 @@ class NewsFetcher:
 
         return articles
 
-    def fetch_mock_news(
-        self,
-        symbols: List[str],
-        count: int = 10
-    ) -> List[Dict[str, Any]]:
-        """
-        Generate mock news articles for testing
-
-        Args:
-            symbols: List of stock symbols
-            count: Number of articles to generate
-
-        Returns:
-            List of mock news articles
-        """
-        articles = []
-
-        news_templates = [
-            ("beats earnings expectations", "positive"),
-            ("stock surges on strong quarterly results", "positive"),
-            ("announces new product launch", "positive"),
-            ("reports disappointing quarterly results", "negative"),
-            ("faces regulatory challenges", "negative"),
-            ("stock drops on weak guidance", "negative"),
-            ("maintains steady performance", "neutral"),
-            ("announces dividend increase", "positive"),
-            ("experiences technical difficulties", "negative"),
-            ("expands into new markets", "positive")
-        ]
-
-        for i in range(count):
-            symbol = symbols[i % len(symbols)]
-            template, sentiment_hint = news_templates[i % len(news_templates)]
-
-            title = f"{symbol} {template}"
-            description = f"Latest update on {symbol} stock performance and market analysis."
-
-            published_at = datetime.now() - timedelta(hours=i * 2)
-            article_id = self._generate_article_id(f"mock_{symbol}_{i}", published_at)
-
-            articles.append({
-                'article_id': article_id,
-                'source': 'mock',
-                'title': title,
-                'description': description,
-                'content': f"Full article content about {symbol}. {description}",
-                'url': f"https://example.com/news/{symbol.lower()}/{i}",
-                'image_url': None,
-                'author': 'Mock Author',
-                'published_at': published_at,
-                'symbols': [symbol],
-                'category': 'Business'
-            })
-
-        logger.info(f"Generated {len(articles)} mock articles")
-        return articles
-
     def save_articles_with_sentiment(
         self,
         articles: List[Dict[str, Any]],

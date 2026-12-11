@@ -2,6 +2,7 @@
 import logging
 from typing import List, Optional
 from app.celery_app import celery_app
+from app.core.config import settings
 from app.core.db import SessionLocal
 from app.services.news_fetcher import NewsFetcher
 from app.services.data_fetcher import DataFetcher
@@ -23,6 +24,10 @@ def fetch_news_task(self, symbols: Optional[List[str]] = None, days: int = 1):
     """
     db = SessionLocal()
     try:
+        if not settings.NEWS_API_KEY:
+            logger.warning("NEWS_API_KEY not set; skipping NewsAPI fetch")
+            return {'status': 'skipped', 'reason': 'no_api_key', 'articles_fetched': 0}
+
         logger.info(f"Starting news fetch task for {days} days")
 
         fetcher = NewsFetcher(db)
@@ -42,8 +47,7 @@ def fetch_news_task(self, symbols: Optional[List[str]] = None, days: int = 1):
 
         logger.info(f"Fetching news for {len(symbols)} symbols: {symbols}")
 
-        # Use mock news for now (replace with NewsAPI when configured)
-        articles = fetcher.fetch_mock_news(symbols, count=min(len(symbols) * 10, 100))
+        articles = fetcher.fetch_from_newsapi(symbols=symbols, days=days)
 
         # Save articles with sentiment analysis
         saved = fetcher.save_articles_with_sentiment(
@@ -91,12 +95,15 @@ def fetch_news_for_symbol_task(self, symbol: str, days: int = 7):
     """
     db = SessionLocal()
     try:
+        if not settings.NEWS_API_KEY:
+            logger.warning("NEWS_API_KEY not set; skipping NewsAPI fetch")
+            return {'status': 'skipped', 'reason': 'no_api_key', 'symbol': symbol}
+
         logger.info(f"Fetching {days} days of news for {symbol}")
 
         fetcher = NewsFetcher(db)
 
-        # Use mock news for now
-        articles = fetcher.fetch_mock_news([symbol], count=20)
+        articles = fetcher.fetch_from_newsapi(symbols=[symbol], days=days)
 
         # Save articles with sentiment analysis
         saved = fetcher.save_articles_with_sentiment(

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from typing import Optional, List
 from datetime import datetime
 
+from app.core.config import settings
 from app.core.db import get_db
 from app.services.news_service import NewsService
 from app.services.news_fetcher import NewsFetcher
@@ -197,15 +198,15 @@ def fetch_news(
     Returns:
         Fetch result
     """
+    if not settings.NEWS_API_KEY:
+        raise HTTPException(status_code=503, detail="NEWS_API_KEY is not set, so there is no news source to fetch from")
+
     try:
         fetcher = NewsFetcher(db)
 
-        # For now, use mock news for testing
-        # In production, would use NewsAPI or other sources
-        if request.symbols:
-            articles = fetcher.fetch_mock_news(request.symbols, count=20)
-        else:
-            articles = fetcher.fetch_mock_news(['AAPL', 'MSFT', 'GOOGL'], count=20)
+        articles = fetcher.fetch_from_newsapi(
+            symbols=request.symbols, query=request.query, days=request.days
+        )
 
         # Save articles with sentiment analysis
         saved = fetcher.save_articles_with_sentiment(
@@ -224,7 +225,7 @@ def fetch_news(
         return {
             'articles_fetched': len(articles),
             'articles_saved': saved,
-            'sources_used': ['mock'],  # Would include actual sources
+            'sources_used': ['newsapi'],
             'message': f'Successfully fetched and saved {saved} articles'
         }
 

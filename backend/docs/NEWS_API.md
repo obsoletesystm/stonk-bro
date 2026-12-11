@@ -4,7 +4,7 @@ The News & Sentiment Analysis API provides comprehensive financial news aggregat
 
 ## Features
 
-- **News Aggregation**: Fetch news from multiple sources (NewsAPI, mock data for testing)
+- **News Aggregation**: Fetch news from NewsAPI (needs `NEWS_API_KEY`; with no key nothing is fetched)
 - **Sentiment Analysis**: AI-powered sentiment analysis using a local Ollama model (default `qwen2.5:3b`)
 - **Historical Tracking**: Daily sentiment aggregation and trend analysis
 - **Flexible Querying**: Filter by symbol, sentiment, date range, source
@@ -15,7 +15,7 @@ The News & Sentiment Analysis API provides comprehensive financial news aggregat
 
 - **Sentiment Model**: Ollama chat model, set with `OLLAMA_MODEL`
 - **LLM server**: Ollama, set with `OLLAMA_URL`
-- **News Sources**: NewsAPI (configurable), mock data for testing
+- **News Sources**: NewsAPI (needs `NEWS_API_KEY`)
 - **Database**: PostgreSQL with JSON support for flexible article storage
 
 ---
@@ -326,8 +326,7 @@ curl "http://localhost:8000/api/v1/news/stats?symbol=AAPL"
   "total_articles": 10,
   "with_sentiment": 10,
   "by_source": {
-    "newsapi": 7,
-    "mock": 3
+    "newsapi": 10
   },
   "by_sentiment": {
     "positive": 5,
@@ -397,7 +396,7 @@ python scripts/fetch_news.py --symbols AAPL --days 14
 python scripts/fetch_news.py --symbols AAPL --no-sentiment
 
 # Use NewsAPI (requires API key in .env)
-python scripts/fetch_news.py --symbols AAPL --use-newsapi
+python scripts/fetch_news.py --symbols AAPL
 ```
 
 **Docker Usage:**
@@ -575,7 +574,7 @@ Main news article model with sentiment analysis.
 **Fields:**
 - `id`: Auto-incrementing primary key
 - `article_id`: Unique article identifier (MD5 hash)
-- `source`: News source (newsapi, mock, etc.)
+- `source`: News source (`newsapi`)
 - `title`: Article title
 - `description`: Article description/summary
 - `content`: Full article content
@@ -637,9 +636,9 @@ SENTIMENT_DEVICE=cpu  # or 'cuda' for GPU
    ```bash
    NEWS_API_KEY=your_key_here
    ```
-4. Use `--use-newsapi` flag when fetching:
+4. Fetch (the script always uses NewsAPI; `POST /news/fetch` answers 503 until the key is set):
    ```bash
-   python scripts/fetch_news.py --symbols AAPL --use-newsapi
+   python scripts/fetch_news.py --symbols AAPL
    ```
 
 ### Model Performance
@@ -735,7 +734,6 @@ articles = get_articles(
 
 *Solutions:*
 - Upgrade to paid plan
-- Use mock data for testing
 - Cache articles aggressively
 - Reduce fetch frequency
 

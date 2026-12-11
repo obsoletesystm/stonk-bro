@@ -5,6 +5,7 @@ from typing import List
 
 from app.core.db import get_db
 from app.services.portfolio_service import PortfolioService
+from app.tasks.data_tasks import queue_history_if_missing
 from app.schemas.portfolio import (
     PortfolioCreate,
     PortfolioUpdate,
@@ -227,9 +228,11 @@ def create_holding(
     }
     ```
     """
-    return PortfolioService.create_holding(
+    created = PortfolioService.create_holding(
         db, HoldingCreate(portfolio_id=portfolio_id, **holding.model_dump())
     )
+    queue_history_if_missing(db, created.symbol)
+    return created
 
 
 @router.put("/holdings/{holding_id}", response_model=HoldingResponse)
@@ -318,7 +321,9 @@ def create_transaction(
     """
     # Override portfolio_id from path
     transaction.portfolio_id = portfolio_id
-    return PortfolioService.create_transaction(db, transaction)
+    created = PortfolioService.create_transaction(db, transaction)
+    queue_history_if_missing(db, created.symbol)
+    return created
 
 
 @router.get("/{portfolio_id}/transactions", response_model=List[TransactionResponse])
