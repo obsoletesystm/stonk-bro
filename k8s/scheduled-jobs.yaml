@@ -1,0 +1,142 @@
+# Timed jobs. Each queues one Celery task and exits; the worker does the work.
+# docker-compose runs the same schedule through celery beat (backend/app/celery_app.py): keep both in sync.
+---
+# Daily prices, after US market close
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fetch-daily-data
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: fetch-daily-data}
+spec:
+  schedule: "0 20 * * *"
+  timeZone: UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: queue
+              image: stonk-bro/api:0.1.2
+              imagePullPolicy: IfNotPresent
+              command: ["celery", "-A", "app.celery_app.celery_app", "call", "app.tasks.data_tasks.fetch_daily_data_task"]
+              envFrom:
+                - secretRef: {name: stonk-bro-secrets}
+                - configMapRef: {name: stonk-bro-config}
+---
+# Price and news alerts, market hours
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: check-alerts
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: check-alerts}
+spec:
+  schedule: "*/15 14-21 * * 1-5"
+  timeZone: UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: queue
+              image: stonk-bro/api:0.1.2
+              imagePullPolicy: IfNotPresent
+              command: ["celery", "-A", "app.celery_app.celery_app", "call", "check_alerts"]
+              envFrom:
+                - secretRef: {name: stonk-bro-secrets}
+                - configMapRef: {name: stonk-bro-config}
+---
+# News alerts only
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: check-news-alerts
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: check-news-alerts}
+spec:
+  schedule: "*/30 * * * *"
+  timeZone: UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: queue
+              image: stonk-bro/api:0.1.2
+              imagePullPolicy: IfNotPresent
+              command: ["celery", "-A", "app.celery_app.celery_app", "call", "check_news_alerts"]
+              envFrom:
+                - secretRef: {name: stonk-bro-secrets}
+                - configMapRef: {name: stonk-bro-config}
+---
+# News fetch, market hours
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fetch-news
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: fetch-news}
+spec:
+  schedule: "0 14-22 * * 1-5"
+  timeZone: UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: queue
+              image: stonk-bro/api:0.1.2
+              imagePullPolicy: IfNotPresent
+              command: ["celery", "-A", "app.celery_app.celery_app", "call", "app.tasks.news_tasks.fetch_news_task"]
+              envFrom:
+                - secretRef: {name: stonk-bro-secrets}
+                - configMapRef: {name: stonk-bro-config}
+---
+# Daily sentiment roll-up
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: update-sentiment-history
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: update-sentiment-history}
+spec:
+  schedule: "0 23 * * *"
+  timeZone: UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: queue
+              image: stonk-bro/api:0.1.2
+              imagePullPolicy: IfNotPresent
+              command: ["celery", "-A", "app.celery_app.celery_app", "call", "app.tasks.news_tasks.update_sentiment_history_task"]
+              envFrom:
+                - secretRef: {name: stonk-bro-secrets}
+                - configMapRef: {name: stonk-bro-config}
