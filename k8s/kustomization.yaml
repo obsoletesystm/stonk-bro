@@ -10,10 +10,12 @@ secretGenerator:
     files: [users=basic-auth.users]
     options: {disableNameSuffixHash: true}
 
-# The api image tag lives here only. Bump newTag after pushing a new image to the registry.
+# Image tags live here only. Bump newTag after pushing a new image to the registry.
 images:
   - name: localhost:30500/stonk-bro/api
-    newTag: 0.1.4
+    newTag: 0.1.5
+  - name: localhost:30500/stonk-bro/frontend
+    newTag: 0.1.1
 
 resources:
   - namespace.yaml
