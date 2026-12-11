@@ -68,7 +68,7 @@ def main():
 
         try:
             # Fetch last 5 days to ensure we have the latest
-            count = fetcher.fetch_and_save(symbol, period="5d", source=args.source)
+            count = fetcher.fetch_and_save(symbol, period="5d", source=args.source, use_cache=False)  # the cache lasts 24h, as long as the gap between runs
             total_saved += count
             print(f"✓ ({count} records)")
 
