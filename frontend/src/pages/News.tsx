@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Newspaper, Search, TrendingUp, TrendingDown, Activity, ExternalLink, Calendar } from 'lucide-react'
 import Card from '../components/Card'
+import StatCard from '../components/StatCard'
 import Loader from '../components/Loader'
 import { getNews } from '../lib/api'
 import type { NewsArticle } from '../types'
@@ -73,45 +74,13 @@ export default function News() {
 
       {/* Stats Overview */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Total Articles</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{total}</p>
-            </div>
-            <Newspaper className="w-8 h-8 text-primary-600" />
-          </div>
-        </Card>
+        <StatCard label="Total Articles" value={total} icon={Newspaper} />
 
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Positive</p>
-              <p className="text-2xl font-bold text-green-600 mt-1">{positiveCount}</p>
-            </div>
-            <TrendingUp className="w-8 h-8 text-green-600" />
-          </div>
-        </Card>
+        <StatCard label="Positive" value={positiveCount} icon={TrendingUp} valueClassName="text-2xl font-bold text-green-600 mt-1" iconClassName="w-8 h-8 text-green-600" />
 
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Neutral</p>
-              <p className="text-2xl font-bold text-gray-600 mt-1">{neutralCount}</p>
-            </div>
-            <Activity className="w-8 h-8 text-gray-600" />
-          </div>
-        </Card>
+        <StatCard label="Neutral" value={neutralCount} icon={Activity} valueClassName="text-2xl font-bold text-gray-600 mt-1" iconClassName="w-8 h-8 text-gray-600" />
 
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Negative</p>
-              <p className="text-2xl font-bold text-red-600 mt-1">{negativeCount}</p>
-            </div>
-            <TrendingDown className="w-8 h-8 text-red-600" />
-          </div>
-        </Card>
+        <StatCard label="Negative" value={negativeCount} icon={TrendingDown} valueClassName="text-2xl font-bold text-red-600 mt-1" iconClassName="w-8 h-8 text-red-600" />
       </div>
 
       {/* Filters */}

@@ -1,5 +1,5 @@
 """Portfolio models"""
-from sqlalchemy import Column, Integer, String, Numeric, DateTime, Boolean, ForeignKey, Enum as SQLEnum
+from sqlalchemy import Column, Integer, String, Numeric, Date, DateTime, Boolean, ForeignKey, Enum as SQLEnum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.db import Base
@@ -30,6 +30,7 @@ class Portfolio(Base):
     # Relationships
     holdings = relationship("PortfolioHolding", back_populates="portfolio", cascade="all, delete-orphan")
     transactions = relationship("Transaction", back_populates="portfolio", cascade="all, delete-orphan")
+    cash_movements = relationship("CashMovement", back_populates="portfolio", cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"<Portfolio {self.id}: {self.name}>"
@@ -75,3 +76,21 @@ class Transaction(Base):
 
     def __repr__(self):
         return f"<Transaction {self.transaction_type}: {self.symbol} x {self.shares}>"
+
+
+class CashMovement(Base):
+    """Money paid into or taken out of an account. For a TFSA, deposits are contributions."""
+    __tablename__ = "cash_movements"
+
+    id = Column(Integer, primary_key=True, index=True)
+    portfolio_id = Column(Integer, ForeignKey("portfolios.id"), nullable=False, index=True)
+    kind = Column(String(10), nullable=False)  # deposit or withdrawal
+    amount = Column(Numeric(18, 2, asdecimal=False), nullable=False)  # always positive
+    occurred_on = Column(Date, nullable=False)
+    notes = Column(String(500), nullable=True)  # imports tag their rows here so a re-import skips them
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    portfolio = relationship("Portfolio", back_populates="cash_movements")
+
+    def __repr__(self):
+        return f"<CashMovement {self.kind} {self.amount} on {self.occurred_on}>"

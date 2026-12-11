@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import Card from '../components/Card'
+import StatCard from '../components/StatCard'
 import Loader from '../components/Loader'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AddHoldingModal from '../components/AddHoldingModal'
@@ -59,6 +60,7 @@ export default function StockDetails() {
       return res.data
     },
     enabled: !!symbol,
+    retry: false, // a 404 means no model is trained for this stock, not a glitch
   })
 
   const { data: sentimentData, isLoading: isLoadingSentiment } = useQuery({
@@ -188,62 +190,24 @@ export default function StockDetails() {
 
       {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Volume</p>
-              <p className="text-xl font-bold text-gray-900 mt-1">
-                {quote.volume.toLocaleString()}
-              </p>
-            </div>
-            <Activity className="w-8 h-8 text-primary-600" />
-          </div>
-        </Card>
+        <StatCard label="Volume" value={quote.volume.toLocaleString()} icon={Activity} valueClassName="text-xl font-bold text-gray-900 mt-1" />
 
         {quote.market_cap ? (
-          <Card>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Market Cap</p>
-                <p className="text-xl font-bold text-gray-900 mt-1">
-                  ${(quote.market_cap / 1e9).toFixed(2)}B
-                </p>
-              </div>
-              <Building2 className="w-8 h-8 text-primary-600" />
-            </div>
-          </Card>
+          <StatCard label="Market Cap" value={<>${(quote.market_cap / 1e9).toFixed(2)}B</>} icon={Building2} valueClassName="text-xl font-bold text-gray-900 mt-1" />
         ) : null}
 
         {quote.pe_ratio ? (
-          <Card>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">P/E Ratio</p>
-                <p className="text-xl font-bold text-gray-900 mt-1">{quote.pe_ratio.toFixed(2)}</p>
-              </div>
-              <DollarSign className="w-8 h-8 text-primary-600" />
-            </div>
-          </Card>
+          <StatCard label="P/E Ratio" value={quote.pe_ratio.toFixed(2)} icon={DollarSign} valueClassName="text-xl font-bold text-gray-900 mt-1" />
         ) : null}
 
         {quote.dividend_yield ? (
-          <Card>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Dividend Yield</p>
-                <p className="text-xl font-bold text-gray-900 mt-1">
-                  {(quote.dividend_yield * 100).toFixed(2)}%
-                </p>
-              </div>
-              <Percent className="w-8 h-8 text-primary-600" />
-            </div>
-          </Card>
+          <StatCard label="Dividend Yield" value={<>{(quote.dividend_yield * 100).toFixed(2)}%</>} icon={Percent} valueClassName="text-xl font-bold text-gray-900 mt-1" />
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+      <div className={`grid grid-cols-1 gap-8 mb-8 ${isLoadingPrediction || prediction ? 'lg:grid-cols-3' : ''}`}>
         {/* Price Chart */}
-        <div className="lg:col-span-2">
+        <div className={isLoadingPrediction || prediction ? 'lg:col-span-2' : ''}>
           <Card title="Price History">
             {/* Period Selector */}
             <div className="mb-6 flex items-center space-x-2">
@@ -305,7 +269,8 @@ export default function StockDetails() {
           </Card>
         </div>
 
-        {/* AI Predictions */}
+        {/* AI Predictions: shown only when a model has produced one */}
+        {(isLoadingPrediction || prediction) && (
         <div>
           <Card title="AI Prediction">
             {isLoadingPrediction ? (
@@ -365,14 +330,10 @@ export default function StockDetails() {
                   </div>
                 )}
               </div>
-            ) : (
-              <div className="text-center py-12">
-                <Target className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                <p className="text-gray-500 text-sm">No prediction available</p>
-              </div>
-            )}
+            ) : null}
           </Card>
         </div>
+        )}
       </div>
 
       {/* News & Sentiment */}

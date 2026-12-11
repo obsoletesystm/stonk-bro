@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Upload, TrendingUp, TrendingDown, DollarSign, Percent, BarChart3 } from 'lucide-react'
+import { Plus, Upload, Pencil, Trash2, TrendingUp, TrendingDown, DollarSign, Percent, BarChart3 } from 'lucide-react'
 import Card from '../components/Card'
+import StatCard from '../components/StatCard'
 import Loader from '../components/Loader'
 import AddHoldingModal from '../components/AddHoldingModal'
 import ImportActivityModal from '../components/ImportActivityModal'
-import { getPortfolios, getPortfolioPerformance, createPortfolio, errorDetail } from '../lib/api'
+import EditHoldingModal from '../components/EditHoldingModal'
+import { getPortfolios, getPortfolioPerformance, createPortfolio, deleteHolding, errorDetail } from '../lib/api'
+import { usePreferences } from '../lib/preferences'
 import type { Portfolio, Holding, PortfolioPerformance } from '../types'
 
 function CreatePortfolioForm() {
@@ -53,6 +56,13 @@ export default function Portfolio() {
   const [selectedPortfolio, setSelectedPortfolio] = useState<number | null>(null)
   const [isAddHoldingModalOpen, setIsAddHoldingModalOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
+  const [editing, setEditing] = useState<Holding | null>(null)
+  const [{ defaultPortfolioId: defaultId }] = usePreferences()
+  const queryClient = useQueryClient()
+  const remove = useMutation({
+    mutationFn: (id: number) => deleteHolding(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['portfolio-performance'] }),
+  })
 
   const { data: portfoliosData, isLoading } = useQuery({
     queryKey: ['portfolios'],
@@ -65,7 +75,7 @@ export default function Portfolio() {
   const portfolios: Portfolio[] = portfoliosData || []
   const portfolio = selectedPortfolio
     ? portfolios.find((p) => p.id === selectedPortfolio)
-    : portfolios[0]
+    : portfolios.find((p) => p.id === defaultId) ?? portfolios[0]
 
   // One server call gives the holdings and the totals: it values a holding with no price at
   // cost, so a Yahoo gap does not show up as a loss. The Dashboard reads the same query.
@@ -155,17 +165,7 @@ export default function Portfolio() {
         <>
         {/* Overview Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <Card>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Total Value</p>
-                <p className="text-2xl font-bold text-gray-900 mt-1">
-                  ${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                </p>
-              </div>
-              <DollarSign className="w-8 h-8 text-primary-600" />
-            </div>
-          </Card>
+          <StatCard label="Total Value" value={<>${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}</>} icon={DollarSign} />
 
           <Card>
             <div className="flex items-center justify-between">
@@ -186,31 +186,14 @@ export default function Portfolio() {
             </div>
           </Card>
 
-          <Card>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Total Cost</p>
-                <p className="text-2xl font-bold text-gray-900 mt-1">
-                  ${totalCost.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                </p>
-              </div>
-              <DollarSign className="w-8 h-8 text-gray-600" />
-            </div>
-          </Card>
+          <StatCard label="Total Cost" value={<>${totalCost.toLocaleString('en-US', { minimumFractionDigits: 2 })}</>} icon={DollarSign} iconClassName="w-8 h-8 text-gray-600" />
 
-          <Card>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Holdings</p>
-                <p className="text-2xl font-bold text-gray-900 mt-1">{holdings.length}</p>
-                <p className="text-sm text-gray-500 mt-1">
+          <StatCard label="Holdings" value={holdings.length} icon={Percent}>
+            <p className="text-sm text-gray-500 mt-1">
                   <span className="text-green-600">{gainers}↑</span> /{' '}
                   <span className="text-red-600">{losers}↓</span>
                 </p>
-              </div>
-              <Percent className="w-8 h-8 text-primary-600" />
-            </div>
-          </Card>
+          </StatCard>
         </div>
 
         {/* Holdings Table */}
@@ -238,6 +221,7 @@ export default function Portfolio() {
                     <th className="text-right py-3 px-4 font-semibold text-gray-700">Total Cost</th>
                     <th className="text-right py-3 px-4 font-semibold text-gray-700">Gain/Loss</th>
                     <th className="text-right py-3 px-4 font-semibold text-gray-700">Return %</th>
+                    <th className="py-3 px-4"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -294,6 +278,29 @@ export default function Portfolio() {
                           ? '-'
                           : `${holding.gain_loss_percent >= 0 ? '+' : ''}${holding.gain_loss_percent.toFixed(2)}%`}
                       </td>
+                      <td className="py-4 px-4">
+                        <div className="flex items-center justify-end space-x-1">
+                          <button
+                            onClick={() => setEditing(holding)}
+                            className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
+                            title={`Edit ${holding.symbol}`}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (window.confirm(`Remove ${holding.symbol} from this portfolio? Its transactions are kept.`)) {
+                                remove.mutate(holding.id)
+                              }
+                            }}
+                            disabled={remove.isPending}
+                            className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                            title={`Remove ${holding.symbol}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -323,6 +330,7 @@ export default function Portfolio() {
                     >
                       {totalGainPercent >= 0 ? '+' : ''}{totalGainPercent.toFixed(2)}%
                     </td>
+                    <td></td>
                   </tr>
                 </tfoot>
               </table>
@@ -334,6 +342,8 @@ export default function Portfolio() {
       )}
 
       {/* Add Holding Modal */}
+      <EditHoldingModal holding={editing} onClose={() => setEditing(null)} />
+
       {portfolio && (
         <ImportActivityModal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} portfolioId={portfolio.id} />
       )}

@@ -1,4 +1,6 @@
 """Alert endpoints"""
+import os
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -14,8 +16,23 @@ from app.schemas.alert import (
     AlertWithHistory
 )
 from app.models.alert import AlertStatus
+from app.utils.discord import send_discord_webhook
 
 router = APIRouter()
+
+
+@router.post("/test-notification")
+def test_notification():
+    """Send one test message to the Discord webhook that alerts use, to check it works.
+
+    The webhook comes from the DISCORD_WEBHOOK_URL environment variable (k8s secret).
+    """
+    url = os.getenv("DISCORD_WEBHOOK_URL")
+    if not url:
+        raise HTTPException(status_code=409, detail="DISCORD_WEBHOOK_URL is not set, so alerts have nowhere to go")
+    if not send_discord_webhook(url, content="Stonk Bro test message: alert notifications are working."):
+        raise HTTPException(status_code=502, detail="Discord did not accept the message. Check the webhook URL.")
+    return {"status": "sent"}
 
 
 @router.post("/", response_model=AlertResponse, status_code=201)

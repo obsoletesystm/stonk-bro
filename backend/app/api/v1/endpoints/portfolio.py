@@ -6,6 +6,7 @@ from typing import List
 from pydantic import BaseModel, Field
 
 from app.core.db import get_db
+from app.models.portfolio import CashMovement, Portfolio
 from app.services.portfolio_service import PortfolioService
 from app.services.wealthsimple_import import import_activities
 from app.tasks.data_tasks import queue_history_if_missing
@@ -19,6 +20,8 @@ from app.schemas.portfolio import (
     HoldingResponse,
     TransactionCreate,
     TransactionResponse,
+    CashMovementCreate,
+    CashMovementResponse,
     PortfolioPerformance
 )
 
@@ -278,6 +281,37 @@ def delete_holding(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Holding {holding_id} not found"
         )
+
+
+# Cash movements: deposits and withdrawals. For a TFSA, deposits are contributions
+@router.get("/{portfolio_id}/cash-movements", response_model=List[CashMovementResponse])
+def list_cash_movements(portfolio_id: int, db: Session = Depends(get_db)):
+    return (
+        db.query(CashMovement)
+        .filter(CashMovement.portfolio_id == portfolio_id)
+        .order_by(CashMovement.occurred_on.desc(), CashMovement.id.desc())
+        .all()
+    )
+
+
+@router.post("/{portfolio_id}/cash-movements", response_model=CashMovementResponse, status_code=status.HTTP_201_CREATED)
+def add_cash_movement(portfolio_id: int, body: CashMovementCreate, db: Session = Depends(get_db)):
+    if not db.get(Portfolio, portfolio_id):
+        raise HTTPException(status_code=404, detail=f"Portfolio {portfolio_id} not found")
+    movement = CashMovement(portfolio_id=portfolio_id, **body.model_dump())
+    db.add(movement)
+    db.commit()
+    db.refresh(movement)
+    return movement
+
+
+@router.delete("/cash-movements/{movement_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_cash_movement(movement_id: int, db: Session = Depends(get_db)):
+    movement = db.get(CashMovement, movement_id)
+    if not movement:
+        raise HTTPException(status_code=404, detail=f"Cash movement {movement_id} not found")
+    db.delete(movement)
+    db.commit()
 
 
 # Transaction endpoints

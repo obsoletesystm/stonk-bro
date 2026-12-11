@@ -1,0 +1,88 @@
+"""TFSA contribution room and the cash movements behind it."""
+from datetime import date
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.api.v1.endpoints import portfolio, tfsa
+from app.core.db import Base, get_db
+from app.models.portfolio import CashMovement, Portfolio, PortfolioHolding, Transaction
+from app.services.tfsa import contribution_room
+
+TODAY = date(2026, 12, 11)
+
+
+def test_someone_eligible_since_2009_has_the_cumulative_cra_limit():
+    r = contribution_room(1990, TODAY, [])
+    assert (r["first_eligible_year"], r["total_limit"], r["contribution_room"]) == (2009, 109000, 109000)
+
+
+def test_the_year_you_turn_18_starts_your_room():
+    r = contribution_room(2000, TODAY, [])  # 18 in 2018: 5500 + 6000*4 + 6500 + 7000*3
+    assert (r["first_eligible_year"], r["total_limit"]) == (2018, 5500 + 24000 + 6500 + 21000)
+    assert contribution_room(2010, TODAY, [])["contribution_room"] == 0  # not 18 yet
+
+
+def test_deposits_use_room_and_last_years_withdrawals_give_it_back_but_this_years_do_not():
+    moves = [("deposit", 1000.0, date(2026, 3, 1)), ("withdrawal", 500.0, date(2025, 6, 1)), ("withdrawal", 300.0, date(2026, 6, 1))]
+    r = contribution_room(1990, TODAY, moves)
+    assert (r["contributions"], r["withdrawals_restored"], r["withdrawals_pending"]) == (1000, 500, 300)
+    assert r["contribution_room"] == 109000 - 1000 + 500
+
+
+def test_contributions_from_before_the_app_reduce_room():
+    assert contribution_room(1990, TODAY, [], other_used=50000)["contribution_room"] == 59000
+
+
+def test_over_contributing_is_reported():
+    r = contribution_room(2000, TODAY, [("deposit", 60000.0, date(2026, 1, 1))])  # limit so far is 57000
+    assert r["contribution_room"] == -3000 and r["over_contributed_by"] == 3000
+
+
+def test_a_year_missing_from_the_limits_table_is_flagged_not_guessed():
+    r = contribution_room(1990, date(2027, 1, 2), [])
+    assert r["limits_out_of_date"] and r["limits_through"] == 2026 and r["total_limit"] == 109000
+
+
+@pytest.fixture
+def client():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine, tables=[m.__table__ for m in (Portfolio, PortfolioHolding, Transaction, CashMovement)])
+    session = sessionmaker(bind=engine)()
+    session.add_all([Portfolio(name="TFSA", is_tfsa=True), Portfolio(name="Cash", is_tfsa=False)])
+    session.commit()
+    app = FastAPI()
+    app.include_router(portfolio.router, prefix="/portfolio")
+    app.include_router(tfsa.router, prefix="/tfsa")
+    app.dependency_overrides[get_db] = lambda: session
+    yield TestClient(app)
+    session.close()
+
+
+def add(client, pid, kind, amount, on=None):
+    return client.post(f"/portfolio/{pid}/cash-movements", json={"kind": kind, "amount": amount, "occurred_on": (on or date.today()).isoformat()})
+
+
+def test_room_counts_only_tfsa_portfolios(client):
+    add(client, 1, "deposit", 1000)
+    add(client, 2, "deposit", 99999)  # a non-registered account is not a contribution
+    room = client.get("/tfsa/room", params={"birth_year": 1990, "other_contributions": 0}).json()
+    assert room["contributions"] == 1000
+
+
+def test_cash_movements_can_be_added_listed_and_deleted(client):
+    created = add(client, 1, "deposit", 250.5).json()
+    assert client.get("/portfolio/1/cash-movements").json()[0]["amount"] == 250.5
+    assert client.delete(f"/portfolio/cash-movements/{created['id']}").status_code == 204
+    assert client.get("/portfolio/1/cash-movements").json() == []
+
+
+def test_bad_cash_movements_are_rejected(client):
+    assert add(client, 1, "deposit", 0).status_code == 422
+    assert add(client, 1, "gift", 5).status_code == 422
+    assert add(client, 99, "deposit", 5).status_code == 404
+    assert client.get("/tfsa/room", params={"birth_year": 1800}).status_code == 422

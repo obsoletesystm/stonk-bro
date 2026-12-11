@@ -44,6 +44,7 @@ export const getStockPrediction = (symbol: string) => api.get(`/ml/${symbol}/pre
 
 // Alert endpoints
 export const getAlerts = () => api.get('/alerts/')
+export const updateAlert = (id: number, data: any) => api.put(`/alerts/${id}`, data)
 export const createAlert = (data: any) => api.post('/alerts/', data)
 export const deleteAlert = (id: number) => api.delete(`/alerts/${id}`)
 export const getAlertHistory = (id: number) => api.get(`/alerts/${id}/history`)
@@ -60,9 +61,15 @@ export const approveAlias = (id: number, symbol?: string) =>
   api.post(`/company-aliases/${id}/approve`, symbol ? { symbol } : {})
 export const rejectAlias = (id: number) => api.post(`/company-aliases/${id}/reject`)
 
-// TFSA endpoints
-export const getTFSARoom = (birthYear: number) =>
-  api.get(`/tfsa/contribution-room/${birthYear}`)
+// TFSA: room comes from the deposits and withdrawals saved on your TFSA portfolios
+export const getTFSARoom = (birthYear: number, otherContributions: number) =>
+  api.get('/tfsa/room', { params: { birth_year: birthYear, other_contributions: otherContributions } })
+export const getCashMovements = (portfolioId: number) => api.get(`/portfolio/${portfolioId}/cash-movements`)
+export const addCashMovement = (portfolioId: number, data: any) =>
+  api.post(`/portfolio/${portfolioId}/cash-movements`, data)
+export const deleteCashMovement = (id: number) => api.delete(`/portfolio/cash-movements/${id}`)
+
+export const sendTestNotification = () => api.post('/alerts/test-notification')
 
 // The server's message for a failed request (e.g. "Holding for AAPL already exists"), else the fallback
 export const errorDetail = (error: unknown, fallback: string): string => {

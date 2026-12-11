@@ -1,4 +1,4 @@
-"""Import a Wealthsimple activity export (CSV) as buy and sell transactions."""
+"""Import a Wealthsimple activity export (CSV): buys and sells, and e-transfer deposits."""
 import csv
 import io
 from collections import Counter
@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models.portfolio import Portfolio, Transaction, TransactionType
+from app.models.portfolio import CashMovement, Portfolio, Transaction, TransactionType
 from app.schemas.portfolio import TransactionCreate
 from app.services.portfolio_service import PortfolioService
 
@@ -30,15 +30,33 @@ def _symbol(symbol: str, currency: str):
 
 
 def parse(csv_text: str):
-    """Return (trades oldest first, skipped reason counts). Each trade carries a key that
-    identifies its export row, so importing the same file twice adds nothing."""
+    """Return (trades oldest first, deposits oldest first, skipped reason counts). Each row
+    carries a key that identifies it in the export, so importing the same file twice adds nothing.
+
+    A deposit is an incoming Interac e-Transfer (E_TRFIN). Other money movements, such as
+    withdrawals or transfers between your own accounts, are skipped and counted: their
+    formats are not known, so they are not guessed."""
     reader = csv.DictReader(io.StringIO(csv_text.lstrip("﻿")))
     missing = REQUIRED - set(reader.fieldnames or [])
     if missing:
         raise HTTPException(status_code=400, detail=f"Not a Wealthsimple activity export. Missing columns: {', '.join(sorted(missing))}")
 
-    trades, skipped, seen = [], Counter(), Counter()
+    trades, deposits, skipped, seen = [], [], Counter(), Counter()
     for row in reader:
+        if row["activity_type"] == "MoneyMovement" and row["activity_sub_type"] == "E_TRFIN":
+            try:
+                amount = float(row["net_cash_amount"])
+                when = datetime.strptime(f"{row['effective_date']} {row['effective_time']}", "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+            except ValueError:
+                skipped["unreadable row"] += 1
+                continue
+            if amount <= 0:
+                skipped["MoneyMovement E_TRFIN (not a deposit)"] += 1
+                continue
+            key = f"{PREFIX}{row['account_id']}|{when.isoformat()}|E_TRFIN|{amount:.2f}"
+            seen[key] += 1
+            deposits.append({"key": f"{key}#{seen[key]}", "account": row["account_id"], "amount": amount, "date": when})
+            continue
         kind = TRADES.get(row["activity_sub_type"]) if row["activity_type"] == "Trade" else None
         if not kind:
             skipped[f"{row['activity_type']} {row['activity_sub_type']}".strip()] += 1
@@ -59,26 +77,37 @@ def parse(csv_text: str):
         trades.append({"key": f"{key}#{seen[key]}", "account": row["account_id"], "symbol": symbol,
                        "type": kind, "shares": shares, "price": price, "fees": fees, "date": when})
 
-    accounts = {t["account"] for t in trades}
+    accounts = {t["account"] for t in trades + deposits}
     if len(accounts) > 1:
         raise HTTPException(status_code=400, detail=f"The file has {len(accounts)} accounts. Export one account at a time.")
-    return sorted(trades, key=lambda t: t["date"]), dict(skipped)
+    return sorted(trades, key=lambda t: t["date"]), sorted(deposits, key=lambda d: d["date"]), dict(skipped)
 
 
 def import_activities(db: Session, portfolio_id: int, csv_text: str, dry_run: bool) -> Dict:
     if not db.get(Portfolio, portfolio_id):
         raise HTTPException(status_code=404, detail=f"Portfolio {portfolio_id} not found")
 
-    trades, skipped = parse(csv_text)
+    trades, deposits, skipped = parse(csv_text)
     have = {n for (n,) in db.query(Transaction.notes).filter(
         Transaction.portfolio_id == portfolio_id, Transaction.notes.like(f"{PREFIX}%"))}
+    have |= {n for (n,) in db.query(CashMovement.notes).filter(
+        CashMovement.portfolio_id == portfolio_id, CashMovement.notes.like(f"{PREFIX}%"))}
     new = [t for t in trades if t["key"] not in have]
+    new_deposits = [d for d in deposits if d["key"] not in have]
     preview = [{"date": t["date"].date().isoformat(), "symbol": t["symbol"], "type": t["type"].value,
                 "shares": t["shares"], "price": t["price"]} for t in new]
-    result = {"dry_run": dry_run, "to_import": preview, "already_imported": len(trades) - len(new),
-              "skipped": skipped, "imported": 0, "failed": []}
+    result = {"dry_run": dry_run, "to_import": preview,
+              "deposits_to_import": [{"date": d["date"].date().isoformat(), "amount": d["amount"]} for d in new_deposits],
+              "already_imported": len(trades) - len(new) + len(deposits) - len(new_deposits),
+              "skipped": skipped, "imported": 0, "imported_deposits": 0, "failed": []}
     if dry_run:
         return result
+
+    for d in new_deposits:
+        db.add(CashMovement(portfolio_id=portfolio_id, kind="deposit", amount=d["amount"],
+                            occurred_on=d["date"].date(), notes=d["key"]))
+        result["imported_deposits"] += 1
+    db.commit()
 
     for t in new:  # oldest first, so a sell finds its shares
         try:

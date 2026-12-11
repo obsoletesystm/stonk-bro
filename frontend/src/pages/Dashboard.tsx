@@ -1,6 +1,7 @@
 import { useQuery, useQueries } from '@tanstack/react-query'
 import { TrendingUp, TrendingDown, DollarSign, Bell, Newspaper } from 'lucide-react'
 import Card from '../components/Card'
+import StatCard from '../components/StatCard'
 import Loader from '../components/Loader'
 import { getHealth, getPortfolios, getPortfolioPerformance, getAlerts, getNews } from '../lib/api'
 import type { Portfolio, PortfolioPerformance } from '../types'
@@ -69,17 +70,7 @@ export default function Dashboard() {
 
       {/* Overview Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Total Value</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">
-                ${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-              </p>
-            </div>
-            <DollarSign className="w-8 h-8 text-primary-600" />
-          </div>
-        </Card>
+        <StatCard label="Total Value" value={<>${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}</>} icon={DollarSign} />
 
         <Card>
           <div className="flex items-center justify-between">
@@ -100,29 +91,15 @@ export default function Dashboard() {
           </div>
         </Card>
 
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Active Alerts</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{activeAlerts}</p>
-              {triggeredAlerts > 0 && (
+        <StatCard label="Active Alerts" value={activeAlerts} icon={Bell}>
+            {triggeredAlerts > 0 && (
                 <p className="text-sm text-orange-600 mt-1">{triggeredAlerts} triggered</p>
               )}
-            </div>
-            <Bell className="w-8 h-8 text-primary-600" />
-          </div>
-        </Card>
+          </StatCard>
 
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Recent News</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{newsTotal}</p>
-              <p className="text-sm text-gray-500 mt-1">articles</p>
-            </div>
-            <Newspaper className="w-8 h-8 text-primary-600" />
-          </div>
-        </Card>
+        <StatCard label="Recent News" value={newsTotal} icon={Newspaper}>
+            <p className="text-sm text-gray-500 mt-1">articles</p>
+          </StatCard>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
