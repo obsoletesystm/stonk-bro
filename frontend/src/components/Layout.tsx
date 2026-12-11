@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Outlet, NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -7,6 +8,8 @@ import {
   Newspaper,
   Settings as SettingsIcon,
   TrendingUp,
+  Menu,
+  X,
 } from 'lucide-react'
 
 const navigation = [
@@ -19,10 +22,21 @@ const navigation = [
 ]
 
 export default function Layout() {
+  // Below md the sidebar slides over the page and opens from the top bar
+  const [menuOpen, setMenuOpen] = useState(false)
+
   return (
     <div className="flex h-screen bg-gray-100">
+      {menuOpen && (
+        <div className="fixed inset-0 z-30 bg-black bg-opacity-40 md:hidden" onClick={() => setMenuOpen(false)} />
+      )}
+
       {/* Sidebar */}
-      <div className="w-64 bg-white border-r border-gray-200 flex flex-col">
+      <div
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-gray-200 flex flex-col transform transition-transform md:transition-none md:static md:translate-x-0 ${
+          menuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
         {/* Logo */}
         <div className="p-6 border-b border-gray-200">
           <div className="flex items-center space-x-3">
@@ -41,6 +55,7 @@ export default function Layout() {
               key={item.name}
               to={item.to}
               end={item.to === '/'}
+              onClick={() => setMenuOpen(false)}
               className={({ isActive }) =>
                 `flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
                   isActive
@@ -58,14 +73,26 @@ export default function Layout() {
         {/* Footer */}
         <div className="p-4 border-t border-gray-200">
           <p className="text-xs text-gray-500 text-center">
-            v0.1.0 • Self-hosted
+            v{__APP_VERSION__} • Self-hosted
           </p>
         </div>
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-auto">
-        <Outlet />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <div className="md:hidden flex items-center space-x-3 px-4 py-3 bg-white border-b border-gray-200">
+          <button
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            className="p-2 -ml-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+          >
+            {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+          <span className="font-bold text-gray-900">Stonk Bro</span>
+        </div>
+        <div className="flex-1 overflow-auto">
+          <Outlet />
+        </div>
       </div>
     </div>
   )
