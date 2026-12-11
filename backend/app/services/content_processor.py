@@ -13,7 +13,7 @@ from app.models.alert import Alert
 from app.models.news import NewsArticle
 from app.models.portfolio import PortfolioHolding
 from app.models.sentiment import ContentStockMention, RawContent, SourceType, Stock
-from app.services.company_linker import build_matcher, match_aliases, propose_aliases
+from app.services.company_linker import build_matcher, find_companies, match_aliases, store_proposals
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +127,7 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
         .all()
     )
     stats = {"processed": 0, "scored": 0, "no_stock": 0, "bad_answer": 0, "proposed": 0, "published": 0}
+    proposals = []  # written once at the end: a reviewer approving a name waits on its row lock
     known = known_symbols(db) if rows else set()
     matcher = build_matcher(db) if rows else None
 
@@ -156,7 +157,7 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
                 stats["no_stock"] += 1
                 if row.source == SourceType.NEWS.value:  # news is low volume; Reddit would swamp Ollama
                     try:
-                        stats["proposed"] += propose_aliases(db, analyzer, text)
+                        proposals.extend(find_companies(analyzer, text))
                     except requests.RequestException:
                         raise
                     except (ValueError, KeyError, TypeError) as e:
@@ -166,6 +167,7 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
             row.processed_at = datetime.now(timezone.utc)
             stats["processed"] += 1
     finally:
+        stats["proposed"] = store_proposals(db, proposals)
         db.commit()
 
     stats["published"] = publish_news(db)
