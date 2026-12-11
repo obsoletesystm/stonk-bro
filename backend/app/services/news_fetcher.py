@@ -49,6 +49,8 @@ class NewsFetcher:
                 try:
                     import yfinance as yf
                     name = (yf.Ticker(symbol).info or {}).get('longName')
+                    # "TELUS Corporation" as an exact phrase matches almost nothing; news says "Telus"
+                    name = re.sub(r'[,\s]+(corporation|corp|incorporated|inc|limited|ltd|plc|co)\.?$', '', name or '', flags=re.I)
                     found = [name] if name else []
                 except Exception as e:
                     logger.warning(f"No company name for {symbol}: {e}")

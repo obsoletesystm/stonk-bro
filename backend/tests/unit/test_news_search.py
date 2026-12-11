@@ -45,6 +45,8 @@ def test_falls_back_to_the_yahoo_name_and_then_to_nothing(db):
     f = NewsFetcher(db)
     with yahoo("iShares Core Equity ETF Portfolio"):
         assert f.company_names(["XEQT.TO"]) == {"XEQT.TO": ["iShares Core Equity ETF Portfolio"]}
+    with yahoo("TELUS Corporation"):
+        assert f.company_names(["T.TO"]) == {"T.TO": ["TELUS"]}  # legal suffix dropped
     with yahoo(None):
         assert f.company_names(["ZZZ"]) == {"ZZZ": []}
     with patch("yfinance.Ticker", side_effect=RuntimeError("offline")):
