@@ -1,644 +1,275 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import {
-  User,
-  Bell,
-  Palette,
-  Save,
-  CheckCircle,
-  AlertCircle,
-  Shield,
-  Calculator,
-} from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Bell, Calculator, SlidersHorizontal, Trash2 } from 'lucide-react'
 import Card from '../components/Card'
 import Loader from '../components/Loader'
-import { getTFSARoom, getPortfolios } from '../lib/api'
+import StatCard from '../components/StatCard'
+import {
+  getTFSARoom,
+  getPortfolios,
+  getCashMovements,
+  addCashMovement,
+  deleteCashMovement,
+  sendTestNotification,
+  errorDetail,
+} from '../lib/api'
+import { usePreferences } from '../lib/preferences'
 import type { Portfolio } from '../types'
 
-export default function Settings() {
-  const [activeTab, setActiveTab] = useState<'profile' | 'notifications' | 'display' | 'tfsa'>('profile')
+const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const input = 'px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
+const button =
+  'px-5 py-2 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors disabled:opacity-50'
 
-  const tabs = [
-    { id: 'profile' as const, label: 'Profile', icon: User },
-    { id: 'notifications' as const, label: 'Notifications', icon: Bell },
-    { id: 'display' as const, label: 'Display', icon: Palette },
-    { id: 'tfsa' as const, label: 'TFSA Calculator', icon: Calculator },
-  ]
-
-  return (
-    <div className="p-8">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Settings</h1>
-        <p className="text-gray-600 mt-2">Manage your account and application preferences</p>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-        {/* Sidebar Tabs */}
-        <div className="lg:col-span-1">
-          <div className="space-y-2">
-            {tabs.map((tab) => {
-              const Icon = tab.icon
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors text-left ${
-                    activeTab === tab.id
-                      ? 'bg-primary-600 text-white'
-                      : 'bg-white text-gray-700 hover:bg-gray-50 border border-gray-200'
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                  <span className="font-medium">{tab.label}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="lg:col-span-3">
-          {activeTab === 'profile' && <ProfileSettings />}
-          {activeTab === 'notifications' && <NotificationSettings />}
-          {activeTab === 'display' && <DisplaySettings />}
-          {activeTab === 'tfsa' && <TFSASettings />}
-        </div>
-      </div>
-    </div>
-  )
+interface CashMovement {
+  id: number
+  kind: 'deposit' | 'withdrawal'
+  amount: number
+  occurred_on: string
+  notes?: string | null
 }
 
-function ProfileSettings() {
-  const [formData, setFormData] = useState({
-    name: 'John Doe',
-    email: 'john.doe@example.com',
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
+function TFSASettings() {
+  const queryClient = useQueryClient()
+  const [prefs, update] = usePreferences()
+  const [form, setForm] = useState({ kind: 'deposit', amount: '', occurred_on: new Date().toISOString().slice(0, 10) })
+
+  const { data: portfolios } = useQuery({
+    queryKey: ['portfolios'],
+    queryFn: async () => (await getPortfolios()).data as Portfolio[],
   })
-  const [saveSuccess, setSaveSuccess] = useState(false)
+  const tfsa = portfolios?.find((p) => p.is_tfsa) // deposits are saved on this portfolio
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData((prev) => ({
-      ...prev,
-      [e.target.name]: e.target.value,
-    }))
+  const room = useQuery({
+    queryKey: ['tfsa-room', prefs.birthYear, prefs.otherContributions],
+    queryFn: async () => (await getTFSARoom(prefs.birthYear!, prefs.otherContributions)).data,
+    enabled: prefs.birthYear != null,
+  })
+
+  const movements = useQuery({
+    queryKey: ['cash-movements', tfsa?.id],
+    queryFn: async () => (await getCashMovements(tfsa!.id)).data as CashMovement[],
+    enabled: !!tfsa,
+  })
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['cash-movements'] })
+    queryClient.invalidateQueries({ queryKey: ['tfsa-room'] })
   }
+  const add = useMutation({
+    mutationFn: () => addCashMovement(tfsa!.id, { ...form, amount: parseFloat(form.amount) }),
+    onSuccess: () => {
+      setForm({ ...form, amount: '' })
+      refresh()
+    },
+  })
+  const remove = useMutation({ mutationFn: (id: number) => deleteCashMovement(id), onSuccess: refresh })
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    // Simulate save
-    setSaveSuccess(true)
-    setTimeout(() => setSaveSuccess(false), 3000)
-  }
-
+  const r = room.data
   return (
     <div className="space-y-6">
-      <Card title="Profile Information">
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <Card title="Your details">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
-              Full Name
+            <label htmlFor="birth-year" className="block text-sm font-medium text-gray-700 mb-1">Birth year</label>
+            <input
+              id="birth-year"
+              type="number"
+              min="1900"
+              max={new Date().getFullYear()}
+              value={prefs.birthYear ?? ''}
+              onChange={(e) => update({ birthYear: e.target.value ? parseInt(e.target.value, 10) : null })}
+              className={`${input} w-full`}
+            />
+            <p className="text-xs text-gray-500 mt-1">Room starts the year you turn 18 (2009 at the earliest).</p>
+          </div>
+          <div>
+            <label htmlFor="other-contrib" className="block text-sm font-medium text-gray-700 mb-1">
+              Contributions made before the deposits listed below
             </label>
             <input
-              type="text"
-              id="name"
-              name="name"
-              value={formData.name}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              id="other-contrib"
+              type="number"
+              min="0"
+              step="0.01"
+              value={prefs.otherContributions}
+              onChange={(e) => update({ otherContributions: Math.max(0, parseFloat(e.target.value) || 0) })}
+              className={`${input} w-full`}
             />
+            <p className="text-xs text-gray-500 mt-1">Enter this once. Take it from your CRA My Account.</p>
           </div>
-
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-              Email Address
-            </label>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            />
-          </div>
-
-          <div className="pt-4 border-t border-gray-200">
-            <button
-              type="submit"
-              className="px-6 py-2 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors inline-flex items-center space-x-2"
-            >
-              <Save className="w-4 h-4" />
-              <span>Save Changes</span>
-            </button>
-
-            {saveSuccess && (
-              <span className="ml-4 text-green-600 inline-flex items-center space-x-1">
-                <CheckCircle className="w-4 h-4" />
-                <span>Saved successfully!</span>
-              </span>
-            )}
-          </div>
-        </form>
+        </div>
       </Card>
 
-      <Card title="Change Password">
-        <form className="space-y-4">
-          <div>
-            <label htmlFor="currentPassword" className="block text-sm font-medium text-gray-700 mb-1">
-              Current Password
-            </label>
-            <input
-              type="password"
-              id="currentPassword"
-              name="currentPassword"
-              value={formData.currentPassword}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            />
+      {prefs.birthYear == null ? (
+        <p className="text-gray-600">Enter your birth year to see your contribution room.</p>
+      ) : room.isError ? (
+        <p className="text-red-600">{errorDetail(room.error, 'Could not work out your room.')}</p>
+      ) : !r ? (
+        <Loader />
+      ) : (
+        <>
+          {r.limits_out_of_date && (
+            <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg text-sm">
+              The CRA limit table stops at {r.limits_through}. This year's limit is not counted, so your real room is higher.
+            </div>
+          )}
+          {r.over_contributed_by > 0 && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+              Contributions are {money(r.over_contributed_by)} over the limit. The CRA charges 1% a month on the excess.
+            </div>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <StatCard label="Contribution room" value={money(r.contribution_room)} icon={Calculator} />
+            <StatCard label="Total limit" value={money(r.total_limit)} icon={Calculator}>
+              <p className="text-sm text-gray-500 mt-1">{r.years_eligible} years from {r.first_eligible_year}</p>
+            </StatCard>
+            <StatCard label="Deposits saved here" value={money(r.contributions)} icon={Calculator}>
+              {r.withdrawals_pending > 0 && (
+                <p className="text-sm text-gray-500 mt-1">
+                  {money(r.withdrawals_pending)} withdrawn this year comes back on January 1
+                </p>
+              )}
+            </StatCard>
           </div>
+        </>
+      )}
 
-          <div>
-            <label htmlFor="newPassword" className="block text-sm font-medium text-gray-700 mb-1">
-              New Password
-            </label>
-            <input
-              type="password"
-              id="newPassword"
-              name="newPassword"
-              value={formData.newPassword}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
-              Confirm New Password
-            </label>
-            <input
-              type="password"
-              id="confirmPassword"
-              name="confirmPassword"
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            />
-          </div>
-
-          <div className="pt-4 border-t border-gray-200">
-            <button
-              type="submit"
-              className="px-6 py-2 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors inline-flex items-center space-x-2"
+      <Card title="Deposits and withdrawals">
+        {!tfsa ? (
+          <p className="text-gray-600">Create a TFSA portfolio on the Portfolio page first.</p>
+        ) : (
+          <>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                add.mutate()
+              }}
+              className="flex flex-wrap items-end gap-3 mb-4"
             >
-              <Shield className="w-4 h-4" />
-              <span>Update Password</span>
-            </button>
-          </div>
-        </form>
+              <select aria-label="Type" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} className={input}>
+                <option value="deposit">Deposit</option>
+                <option value="withdrawal">Withdrawal</option>
+              </select>
+              <input aria-label="Amount" type="number" min="0.01" step="0.01" required placeholder="Amount" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className={input} />
+              <input aria-label="Date" type="date" required value={form.occurred_on} onChange={(e) => setForm({ ...form, occurred_on: e.target.value })} className={input} />
+              <button type="submit" disabled={add.isPending} className={button}>Add</button>
+            </form>
+            {add.error && <p className="text-red-600 text-sm mb-3">{errorDetail(add.error, 'Could not save.')}</p>}
+            <p className="text-xs text-gray-500 mb-3">
+              Importing a Wealthsimple export on the Portfolio page adds its e-transfers here as deposits.
+            </p>
+            {movements.isLoading ? (
+              <Loader />
+            ) : !movements.data?.length ? (
+              <p className="text-gray-500">Nothing saved yet.</p>
+            ) : (
+              <table className="w-full">
+                <tbody>
+                  {movements.data.map((m) => (
+                    <tr key={m.id} className="border-b border-gray-100">
+                      <td className="py-2 px-2 text-gray-700">{m.occurred_on}</td>
+                      <td className="py-2 px-2 capitalize text-gray-700">{m.kind}</td>
+                      <td className={`py-2 px-2 text-right font-medium ${m.kind === 'deposit' ? 'text-gray-900' : 'text-orange-600'}`}>{money(m.amount)}</td>
+                      <td className="py-2 px-2 text-right">
+                        <button
+                          onClick={() => window.confirm(`Delete this ${m.kind} of ${money(m.amount)}?`) && remove.mutate(m.id)}
+                          className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </>
+        )}
       </Card>
     </div>
   )
 }
 
 function NotificationSettings() {
-  const [settings, setSettings] = useState({
-    emailAlerts: true,
-    pushAlerts: false,
-    priceAlerts: true,
-    sentimentAlerts: true,
-    newsDigest: true,
-    weeklyReport: false,
-  })
-  const [saveSuccess, setSaveSuccess] = useState(false)
-
-  const handleToggle = (key: keyof typeof settings) => {
-    setSettings((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }))
-  }
-
-  const handleSave = () => {
-    setSaveSuccess(true)
-    setTimeout(() => setSaveSuccess(false), 3000)
-  }
-
+  const test = useMutation({ mutationFn: sendTestNotification })
   return (
-    <div className="space-y-6">
-      <Card title="Alert Notifications">
-        <div className="space-y-4">
-          <ToggleSetting
-            label="Email Alerts"
-            description="Receive email notifications when alerts are triggered"
-            checked={settings.emailAlerts}
-            onChange={() => handleToggle('emailAlerts')}
-          />
-
-          <ToggleSetting
-            label="Push Notifications"
-            description="Receive push notifications in your browser"
-            checked={settings.pushAlerts}
-            onChange={() => handleToggle('pushAlerts')}
-          />
-
-          <ToggleSetting
-            label="Price Alerts"
-            description="Get notified when price alerts trigger"
-            checked={settings.priceAlerts}
-            onChange={() => handleToggle('priceAlerts')}
-          />
-
-          <ToggleSetting
-            label="Sentiment Alerts"
-            description="Get notified when sentiment alerts trigger"
-            checked={settings.sentimentAlerts}
-            onChange={() => handleToggle('sentimentAlerts')}
-          />
-        </div>
-      </Card>
-
-      <Card title="Digest & Reports">
-        <div className="space-y-4">
-          <ToggleSetting
-            label="Daily News Digest"
-            description="Receive a daily summary of relevant news"
-            checked={settings.newsDigest}
-            onChange={() => handleToggle('newsDigest')}
-          />
-
-          <ToggleSetting
-            label="Weekly Performance Report"
-            description="Get a weekly report of your portfolio performance"
-            checked={settings.weeklyReport}
-            onChange={() => handleToggle('weeklyReport')}
-          />
-        </div>
-      </Card>
-
-      <div>
-        <button
-          onClick={handleSave}
-          className="px-6 py-2 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors inline-flex items-center space-x-2"
-        >
-          <Save className="w-4 h-4" />
-          <span>Save Preferences</span>
-        </button>
-
-        {saveSuccess && (
-          <span className="ml-4 text-green-600 inline-flex items-center space-x-1">
-            <CheckCircle className="w-4 h-4" />
-            <span>Saved successfully!</span>
-          </span>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function DisplaySettings() {
-  const { data: portfoliosData } = useQuery({
-    queryKey: ['portfolios'],
-    queryFn: async () => {
-      const res = await getPortfolios()
-      return res.data
-    },
-  })
-
-  const portfolios: Portfolio[] = portfoliosData || []
-
-  const [settings, setSettings] = useState({
-    defaultPortfolio: '1',
-    currency: 'USD',
-    dateFormat: 'MMM d, yyyy',
-    chartType: 'line',
-    theme: 'light',
-  })
-  const [saveSuccess, setSaveSuccess] = useState(false)
-
-  const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setSettings((prev) => ({
-      ...prev,
-      [e.target.name]: e.target.value,
-    }))
-  }
-
-  const handleSave = () => {
-    setSaveSuccess(true)
-    setTimeout(() => setSaveSuccess(false), 3000)
-  }
-
-  return (
-    <div className="space-y-6">
-      <Card title="General Preferences">
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="defaultPortfolio" className="block text-sm font-medium text-gray-700 mb-1">
-              Default Portfolio
-            </label>
-            <select
-              id="defaultPortfolio"
-              name="defaultPortfolio"
-              value={settings.defaultPortfolio}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            >
-              {portfolios.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-              {portfolios.length === 0 && <option value="1">My Portfolio</option>}
-            </select>
-            <p className="text-xs text-gray-500 mt-1">
-              This portfolio will be used by default when adding holdings
-            </p>
-          </div>
-
-          <div>
-            <label htmlFor="currency" className="block text-sm font-medium text-gray-700 mb-1">
-              Currency
-            </label>
-            <select
-              id="currency"
-              name="currency"
-              value={settings.currency}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            >
-              <option value="USD">USD ($)</option>
-              <option value="CAD">CAD ($)</option>
-              <option value="EUR">EUR (€)</option>
-              <option value="GBP">GBP (£)</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="dateFormat" className="block text-sm font-medium text-gray-700 mb-1">
-              Date Format
-            </label>
-            <select
-              id="dateFormat"
-              name="dateFormat"
-              value={settings.dateFormat}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            >
-              <option value="MMM d, yyyy">Jan 1, 2024</option>
-              <option value="dd/MM/yyyy">01/01/2024</option>
-              <option value="MM/dd/yyyy">01/01/2024</option>
-              <option value="yyyy-MM-dd">2024-01-01</option>
-            </select>
-          </div>
-        </div>
-      </Card>
-
-      <Card title="Chart Preferences">
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="chartType" className="block text-sm font-medium text-gray-700 mb-1">
-              Default Chart Type
-            </label>
-            <select
-              id="chartType"
-              name="chartType"
-              value={settings.chartType}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            >
-              <option value="line">Line Chart</option>
-              <option value="candlestick">Candlestick Chart</option>
-              <option value="area">Area Chart</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="theme" className="block text-sm font-medium text-gray-700 mb-1">
-              Theme
-            </label>
-            <select
-              id="theme"
-              name="theme"
-              value={settings.theme}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            >
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="auto">Auto (System)</option>
-            </select>
-          </div>
-        </div>
-      </Card>
-
-      <div>
-        <button
-          onClick={handleSave}
-          className="px-6 py-2 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors inline-flex items-center space-x-2"
-        >
-          <Save className="w-4 h-4" />
-          <span>Save Preferences</span>
-        </button>
-
-        {saveSuccess && (
-          <span className="ml-4 text-green-600 inline-flex items-center space-x-1">
-            <CheckCircle className="w-4 h-4" />
-            <span>Saved successfully!</span>
-          </span>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function TFSASettings() {
-  const [birthYear, setBirthYear] = useState<string>('1990')
-  const [hasCalculated, setHasCalculated] = useState(false)
-
-  const { data: tfsaData, isLoading, refetch } = useQuery({
-    queryKey: ['tfsa-room', birthYear],
-    queryFn: async () => {
-      const res = await getTFSARoom(parseInt(birthYear))
-      return res.data
-    },
-    enabled: false,
-  })
-
-  const handleCalculate = () => {
-    setHasCalculated(true)
-    refetch()
-  }
-
-  const currentYear = new Date().getFullYear()
-  const years = Array.from({ length: 70 }, (_, i) => currentYear - 18 - i)
-
-  return (
-    <div className="space-y-6">
-      <Card title="TFSA Contribution Room Calculator">
-        <div className="space-y-4">
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <div className="flex items-start space-x-3">
-              <AlertCircle className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-              <div>
-                <h4 className="font-medium text-blue-900 mb-1">About TFSA Calculator</h4>
-                <p className="text-sm text-blue-800">
-                  Calculate your total Tax-Free Savings Account (TFSA) contribution room based on your
-                  birth year. This tool considers the annual contribution limits from the year you turned
-                  18 onwards.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="birthYear" className="block text-sm font-medium text-gray-700 mb-1">
-              Birth Year *
-            </label>
-            <select
-              id="birthYear"
-              value={birthYear}
-              onChange={(e) => setBirthYear(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            >
-              {years.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            onClick={handleCalculate}
-            className="w-full px-6 py-3 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors inline-flex items-center justify-center space-x-2"
-          >
-            <Calculator className="w-5 h-5" />
-            <span>Calculate Contribution Room</span>
-          </button>
-        </div>
-      </Card>
-
-      {hasCalculated && (
-        <>
-          {isLoading ? (
-            <div className="py-12">
-              <Loader />
-            </div>
-          ) : tfsaData ? (
-            <Card title="Your TFSA Contribution Room">
-              <div className="space-y-6">
-                <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-6 border border-green-200">
-                  <div className="text-center">
-                    <p className="text-sm font-medium text-green-800 mb-2">Total Contribution Room</p>
-                    <p className="text-5xl font-bold text-green-900">
-                      ${tfsaData.total_contribution_room?.toLocaleString() || '0'}
-                    </p>
-                    <p className="text-sm text-green-700 mt-2">
-                      Based on birth year {birthYear}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-gray-50 rounded-lg p-4">
-                    <p className="text-sm text-gray-600 mb-1">First Eligible Year</p>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {tfsaData.first_eligible_year || 'N/A'}
-                    </p>
-                  </div>
-
-                  <div className="bg-gray-50 rounded-lg p-4">
-                    <p className="text-sm text-gray-600 mb-1">Years of Eligibility</p>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {tfsaData.years_eligible || '0'}
-                    </p>
-                  </div>
-                </div>
-
-                {tfsaData.annual_limits && tfsaData.annual_limits.length > 0 && (
-                  <div>
-                    <h4 className="font-semibold text-gray-900 mb-3">Annual Contribution Limits</h4>
-                    <div className="max-h-64 overflow-y-auto border border-gray-200 rounded-lg">
-                      <table className="w-full text-sm">
-                        <thead className="bg-gray-50 sticky top-0">
-                          <tr>
-                            <th className="text-left py-2 px-4 font-semibold text-gray-700">Year</th>
-                            <th className="text-right py-2 px-4 font-semibold text-gray-700">Limit</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {tfsaData.annual_limits.map((limit: any) => (
-                            <tr key={limit.year} className="border-t border-gray-100">
-                              <td className="py-2 px-4 text-gray-900">{limit.year}</td>
-                              <td className="py-2 px-4 text-right font-medium text-gray-900">
-                                ${limit.limit.toLocaleString()}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
-
-                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                  <div className="flex items-start space-x-3">
-                    <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <h4 className="font-medium text-yellow-900 mb-1">Important Note</h4>
-                      <p className="text-sm text-yellow-800">
-                        This calculation assumes you have been a Canadian resident since age 18 and have
-                        never contributed to a TFSA. Your actual contribution room may differ based on
-                        previous contributions and withdrawals.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </Card>
-          ) : (
-            <Card>
-              <div className="text-center py-12">
-                <AlertCircle className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-gray-900 mb-2">Unable to calculate</h3>
-                <p className="text-gray-600">Please try again or check your birth year</p>
-              </div>
-            </Card>
-          )}
-        </>
-      )}
-    </div>
-  )
-}
-
-interface ToggleSettingProps {
-  label: string
-  description: string
-  checked: boolean
-  onChange: () => void
-}
-
-function ToggleSetting({ label, description, checked, onChange }: ToggleSettingProps) {
-  return (
-    <div className="flex items-start justify-between py-3 border-b border-gray-100 last:border-0">
-      <div className="flex-1">
-        <h4 className="font-medium text-gray-900">{label}</h4>
-        <p className="text-sm text-gray-600 mt-1">{description}</p>
-      </div>
-      <button
-        onClick={onChange}
-        className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 ${
-          checked ? 'bg-primary-600' : 'bg-gray-200'
-        }`}
-      >
-        <span
-          className={`inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-            checked ? 'translate-x-5' : 'translate-x-0'
-          }`}
-        />
+    <Card title="Alert notifications">
+      <p className="text-gray-700 mb-4">
+        Triggered alerts are sent to a Discord channel. The webhook address is a secret, so it is set on the server
+        as <code className="bg-gray-100 px-1 rounded">DISCORD_WEBHOOK_URL</code>, not here. Send a test message to check it works.
+      </p>
+      <button onClick={() => test.mutate()} disabled={test.isPending} className={button}>
+        {test.isPending ? 'Sending...' : 'Send test message'}
       </button>
+      {test.isSuccess && <p className="text-green-700 text-sm mt-3">Sent. Check your Discord channel.</p>}
+      {test.error && <p className="text-red-600 text-sm mt-3">{errorDetail(test.error, 'Could not send.')}</p>}
+    </Card>
+  )
+}
+
+function PreferenceSettings() {
+  const [prefs, update] = usePreferences()
+  const { data: portfolios } = useQuery({
+    queryKey: ['portfolios'],
+    queryFn: async () => (await getPortfolios()).data as Portfolio[],
+  })
+  return (
+    <Card title="Portfolio page">
+      <label htmlFor="default-portfolio" className="block text-sm font-medium text-gray-700 mb-1">Open this portfolio first</label>
+      <select
+        id="default-portfolio"
+        value={prefs.defaultPortfolioId ?? ''}
+        onChange={(e) => update({ defaultPortfolioId: e.target.value ? Number(e.target.value) : null })}
+        className={input}
+      >
+        <option value="">The first one</option>
+        {portfolios?.map((p) => (
+          <option key={p.id} value={p.id}>{p.name}</option>
+        ))}
+      </select>
+      <p className="text-xs text-gray-500 mt-2">Saved in this browser only.</p>
+    </Card>
+  )
+}
+
+export default function Settings() {
+  const [activeTab, setActiveTab] = useState<'tfsa' | 'notifications' | 'preferences'>('tfsa')
+  const tabs = [
+    { id: 'tfsa' as const, label: 'TFSA Room', icon: Calculator },
+    { id: 'notifications' as const, label: 'Notifications', icon: Bell },
+    { id: 'preferences' as const, label: 'Preferences', icon: SlidersHorizontal },
+  ]
+
+  return (
+    <div className="p-8">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-gray-900">Settings</h1>
+        <p className="text-gray-600 mt-2">Only settings that change something are listed here</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+        <div className="lg:col-span-1 space-y-2">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setActiveTab(id)}
+              className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors text-left ${
+                activeTab === id ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 border border-gray-200'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="font-medium">{label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="lg:col-span-3">
+          {activeTab === 'tfsa' && <TFSASettings />}
+          {activeTab === 'notifications' && <NotificationSettings />}
+          {activeTab === 'preferences' && <PreferenceSettings />}
+        </div>
+      </div>
     </div>
   )
 }

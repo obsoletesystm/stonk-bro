@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Bell, BellOff, Trash2, History, TrendingUp, Newspaper } from 'lucide-react'
 import Card from '../components/Card'
+import StatCard from '../components/StatCard'
 import Loader from '../components/Loader'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AlertHistoryModal from '../components/AlertHistoryModal'
-import { getAlerts, deleteAlert } from '../lib/api'
+import { getAlerts, deleteAlert, updateAlert } from '../lib/api'
 import type { Alert } from '../types'
 import { format } from 'date-fns'
 
@@ -28,6 +29,11 @@ export default function Alerts() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['alerts'] })
     },
+  })
+
+  const toggleMutation = useMutation({
+    mutationFn: (a: Alert) => updateAlert(a.id, { status: a.status === 'disabled' ? 'active' : 'disabled' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['alerts'] }),
   })
 
   const alerts: Alert[] = alertsData || []
@@ -92,45 +98,13 @@ export default function Alerts() {
 
       {/* Overview Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Active Alerts</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{activeCount}</p>
-            </div>
-            <Bell className="w-8 h-8 text-green-600" />
-          </div>
-        </Card>
+        <StatCard label="Active Alerts" value={activeCount} icon={Bell} iconClassName="w-8 h-8 text-green-600" />
 
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Triggered</p>
-              <p className="text-2xl font-bold text-orange-600 mt-1">{triggeredCount}</p>
-            </div>
-            <BellOff className="w-8 h-8 text-orange-600" />
-          </div>
-        </Card>
+        <StatCard label="Triggered" value={triggeredCount} icon={BellOff} valueClassName="text-2xl font-bold text-orange-600 mt-1" iconClassName="w-8 h-8 text-orange-600" />
 
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Price Alerts</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{priceAlerts}</p>
-            </div>
-            <TrendingUp className="w-8 h-8 text-primary-600" />
-          </div>
-        </Card>
+        <StatCard label="Price Alerts" value={priceAlerts} icon={TrendingUp} />
 
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">News Alerts</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{newsAlerts}</p>
-            </div>
-            <Newspaper className="w-8 h-8 text-primary-600" />
-          </div>
-        </Card>
+        <StatCard label="News Alerts" value={newsAlerts} icon={Newspaper} />
       </div>
 
       {/* Filters */}
@@ -239,6 +213,16 @@ export default function Alerts() {
                         >
                           <History className="w-4 h-4" />
                         </button>
+                        {(alert.status === 'active' || alert.status === 'disabled') && (
+                          <button
+                            onClick={() => toggleMutation.mutate(alert)}
+                            disabled={toggleMutation.isPending && toggleMutation.variables?.id === alert.id}
+                            className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors disabled:opacity-50"
+                            title={alert.status === 'disabled' ? 'Enable alert' : 'Disable alert'}
+                          >
+                            {alert.status === 'disabled' ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
+                          </button>
+                        )}
                         <button
                           onClick={() => handleDelete(alert.id, alert.symbol)}
                           className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"

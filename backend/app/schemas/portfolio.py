@@ -1,8 +1,23 @@
 """Portfolio Pydantic schemas"""
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, List
-from datetime import datetime
+from datetime import date, datetime
 from app.models.portfolio import TransactionType
+
+
+# Cash movement schemas
+class CashMovementCreate(BaseModel):
+    kind: str = Field(..., pattern="^(deposit|withdrawal)$")
+    amount: float = Field(..., gt=0)
+    occurred_on: date
+    notes: Optional[str] = Field(None, max_length=500)
+
+
+class CashMovementResponse(CashMovementCreate):
+    id: int
+    portfolio_id: int
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Portfolio Schemas
