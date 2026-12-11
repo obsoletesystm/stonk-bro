@@ -22,7 +22,7 @@ router = APIRouter()
 
 # Portfolio endpoints
 @router.post("/", response_model=PortfolioResponse, status_code=status.HTTP_201_CREATED)
-async def create_portfolio(
+def create_portfolio(
     portfolio: PortfolioCreate,
     db: Session = Depends(get_db)
 ):
@@ -47,7 +47,7 @@ async def create_portfolio(
 
 
 @router.get("/", response_model=List[PortfolioResponse])
-async def get_portfolios(
+def get_portfolios(
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db)
@@ -63,7 +63,7 @@ async def get_portfolios(
 
 
 @router.get("/{portfolio_id}", response_model=PortfolioResponse)
-async def get_portfolio(
+def get_portfolio(
     portfolio_id: int,
     db: Session = Depends(get_db)
 ):
@@ -80,7 +80,7 @@ async def get_portfolio(
 
 
 @router.put("/{portfolio_id}", response_model=PortfolioResponse)
-async def update_portfolio(
+def update_portfolio(
     portfolio_id: int,
     portfolio: PortfolioUpdate,
     db: Session = Depends(get_db)
@@ -106,7 +106,7 @@ async def update_portfolio(
 
 
 @router.delete("/{portfolio_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_portfolio(
+def delete_portfolio(
     portfolio_id: int,
     db: Session = Depends(get_db)
 ):
@@ -124,7 +124,7 @@ async def delete_portfolio(
 
 
 @router.get("/{portfolio_id}/performance", response_model=PortfolioPerformance)
-async def get_portfolio_performance(
+def get_portfolio_performance(
     portfolio_id: int,
     db: Session = Depends(get_db)
 ):
@@ -142,7 +142,7 @@ async def get_portfolio_performance(
 
 # Holdings endpoints
 @router.get("/{portfolio_id}/holdings", response_model=List[HoldingResponse])
-async def get_holdings(
+def get_holdings(
     portfolio_id: int,
     db: Session = Depends(get_db)
 ):
@@ -204,7 +204,7 @@ async def get_holdings(
 
 
 @router.post("/{portfolio_id}/holdings", response_model=HoldingResponse, status_code=status.HTTP_201_CREATED)
-async def create_holding(
+def create_holding(
     portfolio_id: int,
     holding: HoldingCreate,
     db: Session = Depends(get_db)
@@ -231,7 +231,7 @@ async def create_holding(
 
 
 @router.put("/holdings/{holding_id}", response_model=HoldingResponse)
-async def update_holding(
+def update_holding(
     holding_id: int,
     holding: HoldingUpdate,
     db: Session = Depends(get_db)
@@ -257,7 +257,7 @@ async def update_holding(
 
 
 @router.delete("/holdings/{holding_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_holding(
+def delete_holding(
     holding_id: int,
     db: Session = Depends(get_db)
 ):
@@ -274,7 +274,7 @@ async def delete_holding(
 
 # Transaction endpoints
 @router.post("/{portfolio_id}/transactions", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
-async def create_transaction(
+def create_transaction(
     portfolio_id: int,
     transaction: TransactionCreate,
     db: Session = Depends(get_db)
@@ -320,7 +320,7 @@ async def create_transaction(
 
 
 @router.get("/{portfolio_id}/transactions", response_model=List[TransactionResponse])
-async def get_transactions(
+def get_transactions(
     portfolio_id: int,
     skip: int = 0,
     limit: int = 100,

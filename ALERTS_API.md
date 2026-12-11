@@ -399,20 +399,15 @@ The system includes a script for automated alert checking:
 
 ```bash
 # Check alerts and send notifications
-docker compose exec api python scripts/check_alerts.py
+kubectl -n stonk-bro exec deploy/api -- python scripts/check_alerts.py
 
 # Dry run (check without sending emails)
-docker compose exec api python scripts/check_alerts.py --dry-run
+kubectl -n stonk-bro exec deploy/api -- python scripts/check_alerts.py --dry-run
 ```
 
-### Cron Schedule
+### Schedule
 
-Add to your crontab (already in `cron/stonk-bro-cron`):
-
-```bash
-# Check alerts every 15 minutes during market hours (9:30 AM - 4:00 PM ET)
-*/15 9-16 * * 1-5 cd /path/to/stonk-bro && docker compose exec -T api python scripts/check_alerts.py >> /var/log/stonk-bro/alerts.log 2>&1
-```
+In k8s the `check-alerts` CronJob (`k8s/scheduled-jobs.yaml`) queues the `check_alerts` Celery task every 15 minutes during market hours (14:00-21:59 UTC, weekdays).
 
 ### Celery Task (Alternative)
 
@@ -580,7 +575,7 @@ curl -X POST http://localhost:8000/api/v1/alerts/check
 
 **Check logs:**
 ```bash
-docker compose logs api --tail=50
+kubectl -n stonk-bro logs deploy/api --tail=50
 ```
 
 ---

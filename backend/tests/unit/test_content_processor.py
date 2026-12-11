@@ -105,3 +105,15 @@ def test_known_holding_symbol_matches_without_dollar_sign(db):
     process_unprocessed(db, analyzer(GOOD))
     db.refresh(row)
     assert row.sentiment_label == "positive"
+
+
+def test_symbol_only_seen_as_cashtag_does_not_match_bare_words(db):
+    add_row(db, "$AI is a meme")
+    process_unprocessed(db, analyzer(GOOD))
+    assert db.query(Stock).filter(Stock.symbol == "AI").count() == 1  # the cashtag created it
+    row = add_row(db, "AI chip stocks surge")
+    a = analyzer()
+    process_unprocessed(db, a)
+    db.refresh(row)
+    assert row.sentiment_label is None
+    a.analyze_text.assert_not_called()

@@ -1,5 +1,7 @@
 # Nightly database dump, 14 days kept. Uses the server's own image so pg_dump matches the server version.
-# Restore: gunzip -c stonk-YYYY-MM-DD.sql.gz | psql "$DATABASE_URL"
+# Restore (tested 2026-12-11 into a scratch database: row counts and alembic version matched):
+#   createdb <new>; psql <new> -c 'CREATE EXTENSION timescaledb'; gunzip -c stonk-YYYY-MM-DD.sql.gz | psql <new>
+# The dumps sit on this server's disk. Copy /backups off the box too (the pod's `backups` PVC).
 apiVersion: batch/v1
 kind: CronJob
 metadata:

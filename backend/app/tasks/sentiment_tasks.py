@@ -11,6 +11,7 @@ from typing import Dict, List, Optional
 from datetime import datetime, timedelta
 
 from app.celery_app import celery_app
+from app.core.config import settings
 from app.core.db import SessionLocal
 
 logger = get_task_logger(__name__)
@@ -73,19 +74,18 @@ def collect_reddit_content_task(
             f"Comments: {'yes' if scrape_comments else 'no'}"
         )
 
+        if not (settings.REDDIT_CLIENT_ID and settings.REDDIT_CLIENT_SECRET):
+            logger.warning("Reddit credentials not set; skipping Reddit collection")
+            return {"status": "skipped", "reason": "no_credentials"}
+
         # Import here to avoid circular dependencies
         from app.services.reddit_scraper import get_reddit_scraper
 
         scraper = get_reddit_scraper()
 
-        # Check if authenticated
+        # Credentials are set, so a failed login is an error worth retrying
         if not scraper.is_authenticated():
-            logger.error("Reddit scraper not authenticated. Check REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET.")
-            return {
-                "status": "error",
-                "reason": "not_authenticated",
-                "message": "Reddit API credentials not configured"
-            }
+            raise RuntimeError("Reddit login failed; check REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET")
 
         # Scrape subreddits
         results = scraper.scrape_multiple_subreddits(

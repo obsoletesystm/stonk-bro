@@ -28,22 +28,22 @@ Complete data fetching infrastructure for populating historical stock data.
 
 ```bash
 # Fetch 1 year of data for specific symbols
-docker compose exec api python scripts/fetch_historical_data.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_historical_data.py \
   --symbols AAPL,GOOGL,MSFT \
   --years 1
 
 # Fetch 5 years of data
-docker compose exec api python scripts/fetch_historical_data.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_historical_data.py \
   --symbols AAPL \
   --years 5
 
 # Fetch maximum available history
-docker compose exec api python scripts/fetch_historical_data.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_historical_data.py \
   --symbols AAPL \
   --period max
 
 # Fetch data for all stocks in your portfolio
-docker compose exec api python scripts/fetch_historical_data.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_historical_data.py \
   --from-portfolio \
   --years 2
 ```
@@ -52,10 +52,10 @@ docker compose exec api python scripts/fetch_historical_data.py \
 
 ```bash
 # Update all portfolio holdings with latest prices
-docker compose exec api python scripts/update_daily_prices.py
+kubectl -n stonk-bro exec deploy/api -- python scripts/update_daily_prices.py
 
 # Update specific symbols
-docker compose exec api python scripts/update_daily_prices.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/update_daily_prices.py \
   --symbols AAPL,GOOGL
 ```
 
@@ -63,12 +63,12 @@ docker compose exec api python scripts/update_daily_prices.py \
 
 ```bash
 # Fill gaps from a specific date
-docker compose exec api python scripts/backfill_data.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/backfill_data.py \
   --symbols AAPL \
   --start-date 2020-01-01
 
 # Backfill all portfolio holdings
-docker compose exec api python scripts/backfill_data.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/backfill_data.py \
   --from-portfolio \
   --start-date 2023-01-01
 ```
@@ -90,7 +90,7 @@ docker compose exec api python scripts/backfill_data.py \
 
 ```bash
 # Use Alpha Vantage instead
-docker compose exec api python scripts/fetch_historical_data.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_historical_data.py \
   --symbols AAPL \
   --source alpha_vantage \
   --years 1
@@ -131,14 +131,12 @@ The system caches data in Redis to minimize API calls:
 - `Daily 3:00 AM` - Database backup
 - `Monthly` - Cleanup old backups (keep 90 days)
 
-### Manual Cron Setup
+### Scheduling
+
+In k8s the `fetch-daily-data` CronJob (`k8s/scheduled-jobs.yaml`) queues the daily price task at 20:00 UTC. To run it by hand:
 
 ```bash
-# Edit crontab
-crontab -e
-
-# Add this line for daily updates:
-0 17 * * 1-5 cd /path/to/stonk-bro && docker compose exec -T api python scripts/update_daily_prices.py >> /var/log/stonk-bro/daily-update.log 2>&1
+kubectl -n stonk-bro exec deploy/api -- python scripts/update_daily_prices.py
 ```
 
 ## Database Schema
@@ -215,15 +213,15 @@ This will:
 
 ```bash
 # Check how many records you have
-docker compose exec postgres psql -U stockuser stockdb -c \
+kubectl -n stonk-bro exec deploy/postgres -- psql -U stockuser stockdb -c \
   "SELECT COUNT(*) FROM stock_quotes;"
 
 # View records for AAPL
-docker compose exec postgres psql -U stockuser stockdb -c \
+kubectl -n stonk-bro exec deploy/postgres -- psql -U stockuser stockdb -c \
   "SELECT * FROM stock_quotes WHERE symbol = 'AAPL' ORDER BY timestamp DESC LIMIT 10;"
 
 # Check cache
-docker compose exec redis redis-cli KEYS "stock:*"
+kubectl -n stonk-bro exec deploy/redis -- redis-cli KEYS "stock:*"
 ```
 
 ## Performance
@@ -254,12 +252,12 @@ The system automatically:
 
 ```bash
 # 1. Add your first stocks
-docker compose exec api python scripts/fetch_historical_data.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_historical_data.py \
   --symbols AAPL,GOOGL,MSFT,TSLA,AMZN \
   --years 5
 
 # 2. Verify data
-docker compose exec postgres psql -U stockuser stockdb -c \
+kubectl -n stonk-bro exec deploy/postgres -- psql -U stockuser stockdb -c \
   "SELECT symbol, COUNT(*) as records FROM stock_quotes GROUP BY symbol;"
 
 # 3. Setup cron for daily updates
@@ -283,7 +281,7 @@ curl -X POST http://localhost:8000/api/v1/portfolio/1/transactions \
   }'
 
 # Fetch historical data
-docker compose exec api python scripts/fetch_historical_data.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_historical_data.py \
   --symbols NVDA \
   --years 5
 
@@ -297,7 +295,7 @@ docker compose exec api python scripts/fetch_historical_data.py \
 tail -f /var/log/stonk-bro/daily-update.log
 
 # Check last update time
-docker compose exec postgres psql -U stockuser stockdb -c \
+kubectl -n stonk-bro exec deploy/postgres -- psql -U stockuser stockdb -c \
   "SELECT symbol, MAX(timestamp) as last_update
    FROM stock_quotes
    GROUP BY symbol
@@ -310,10 +308,10 @@ docker compose exec postgres psql -U stockuser stockdb -c \
 
 ```bash
 # Check if yfinance is working
-docker compose exec api python -c "import yfinance as yf; print(yf.Ticker('AAPL').history(period='1d'))"
+kubectl -n stonk-bro exec deploy/api -- python -c "import yfinance as yf; print(yf.Ticker('AAPL').history(period='1d'))"
 
 # Try Alpha Vantage
-docker compose exec api python scripts/fetch_historical_data.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_historical_data.py \
   --symbols AAPL \
   --source alpha_vantage \
   --years 1
@@ -326,14 +324,14 @@ docker compose exec api python scripts/fetch_historical_data.py \
 # yfinance: Wait 1 second (automatic in code)
 
 # Check cache to see if data is already available
-docker compose exec redis redis-cli GET "stock:AAPL:history_1y_1d"
+kubectl -n stonk-bro exec deploy/redis -- redis-cli GET "stock:AAPL:history_1y_1d"
 ```
 
 ### Missing data gaps
 
 ```bash
 # Use backfill script
-docker compose exec api python scripts/backfill_data.py \
+kubectl -n stonk-bro exec deploy/api -- python scripts/backfill_data.py \
   --symbols AAPL \
   --start-date 2020-01-01
 ```

@@ -18,14 +18,20 @@ spec:
           restartPolicy: Never
           containers:
             - name: queue
-              image: localhost:30500/stonk-bro/api:0.1.4
+              image: localhost:30500/stonk-bro/api
               imagePullPolicy: IfNotPresent
               command:
                 - python
                 - -c
                 - |
+                  from app.core.config import settings
                   from app.tasks.sentiment_tasks import collect_reddit_content_task, collect_news_content_task
-                  for t in (collect_reddit_content_task, collect_news_content_task):
+                  tasks = [collect_news_content_task]
+                  if settings.REDDIT_CLIENT_ID and settings.REDDIT_CLIENT_SECRET:
+                      tasks.append(collect_reddit_content_task)
+                  else:
+                      print("Reddit skipped: REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET not set in stonk-bro-secrets")
+                  for t in tasks:
                       print(t.name, t.delay().id)
               envFrom:
                 - secretRef: {name: stonk-bro-secrets}

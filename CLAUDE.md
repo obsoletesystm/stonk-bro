@@ -14,27 +14,12 @@ This is a personal automated stock research and prediction platform for managing
 
 ### Deployment Strategy
 
-**Production Deployment (Recommended):**
-- **Primary: Docker Compose**
-  - Single machine = Docker Compose is the right tool
-  - All services defined in `docker-compose.yml`
-  - Simple, reliable, easy to understand and debug
-  - Full access to server resources (no orchestration overhead)
-  - Managed by systemd for auto-start on boot
-  - Host cron jobs for scheduled tasks (simpler than Celery Beat)
-  - Direct GPU access for ML training (`--gpus all`)
+The platform runs on a single-node k3s server (Traefik ingress, `local-path` volumes). Manifests are in `k8s/` and applied with `kubectl apply -k k8s`. Images are built on the server and pushed to the in-cluster registry (`localhost:30500`). See README.md for the exact steps.
 
-**Why Not Kubernetes?**
-- Single dedicated machine doesn't need orchestration
-- k8s adds complexity without benefits for this use case
-- Docker Compose uses ~1-2% overhead vs k8s ~5-10%
-- Simpler debugging, monitoring, and maintenance
-- You already know k8s - no learning value here
-
-**Advanced Option: k3s**
-- See "Advanced: Kubernetes Deployment" section if you want GitOps
-- Only recommended if you want to practice k8s or plan multi-machine expansion
-- Not necessary for single-server, single-user deployment
+- Timed jobs are Kubernetes CronJobs that queue one Celery task each (`k8s/scheduled-jobs.yaml`). There is no Celery beat.
+- Ollama runs in its own namespace; pods reach it at `http://ollama.ollama.svc.cluster.local:11434`.
+- Keep replica counts at 1. Stateful pods use a Recreate strategy because their volumes are ReadWriteOnce.
+- The old Docker Compose stack has been retired.
 
 ### Technology Stack
 
@@ -42,7 +27,7 @@ This is a personal automated stock research and prediction platform for managing
 - Python 3.11+ (primary language)
 - FastAPI for REST API
 - Celery with Redis for background jobs
-- pandas/NumPy/Polars for data processing
+- pandas/NumPy for data processing
 - scikit-learn, XGBoost, PyTorch for ML
 - pytest for testing
 
@@ -72,7 +57,7 @@ This is a personal automated stock research and prediction platform for managing
 - Focus on efficient algorithms over horizontal scaling
 
 **Data Flow:**
-- Scheduled jobs (Celery Beat) fetch data from APIs
+- Scheduled jobs (k8s CronJobs queueing Celery tasks) fetch data from APIs
 - Raw data validated and stored in TimescaleDB
 - Analysis engine calculates indicators and metrics
 - Results cached in Redis (critical for API rate limiting)
@@ -82,179 +67,30 @@ This is a personal automated stock research and prediction platform for managing
 - Feature engineering from historical data
 - Multiple models (ARIMA, Random Forest, LSTM)
 - Ensemble predictions with confidence intervals
-- Weekly retraining via cron jobs
-- Model artifacts stored in Docker volumes
-- GPU-accelerated training using nvidia-docker
+- Weekly retraining via a CronJob
+- Model artifacts stored on the `ml-models` PVC
 
-### Docker Compose Architecture
+### Kubernetes Architecture
 
-**Service Organization:**
-- **PostgreSQL + TimescaleDB:** Time-series database with persistent volume
-- **Redis:** Caching and rate limiting
-- **FastAPI Backend:** REST API service
-- **Celery Worker:** Background task processing (data fetching, analysis)
-- **React Frontend:** Web UI (or simple Flask templates for MVP)
-- **Nginx:** Reverse proxy and SSL termination
-- **Grafana + Prometheus:** Monitoring (optional in Phase 1)
+**Workloads (namespace `stonk-bro`):** `postgres` (TimescaleDB), `redis`, `api` (FastAPI, with an Alembic migrate init container), `worker` (Celery), `frontend` (nginx serving the Vite build).
 
-**Data Persistence:**
-- Docker named volumes for all persistent data:
-  - `postgres_data`: Database files
-  - `redis_data`: Redis persistence (optional)
-  - `ml_models`: Model artifacts
-  - `backups`: Automated backup storage
-- Host bind mounts for configuration files
+**Jobs:** CronJobs for collection, alerts, news, sentiment history, content processing, and the nightly database backup.
 
-**Networking:**
-- Single Docker bridge network (`stonk-bro-network`)
-- Services communicate via service names (Docker DNS)
-- Only Nginx exposed to host (ports 80/443)
-- Internal services not exposed to host network
+**Data:** PersistentVolumeClaims for `postgres-data`, `ml-models` and `backups`. Back up before touching any of them.
 
-**Scheduled Tasks (Host Cron):**
-- Replace Celery Beat with simple cron jobs on host
-- Trigger via docker exec or API endpoints
-- Simpler, more reliable, easier to debug
-- Examples:
-  ```
-  0 17 * * 1-5  docker exec stonk-api python scripts/update_daily_prices.py
-  0 2 * * 0     docker exec stonk-api python ml/train_models.py
-  0 */6 * * *   docker exec stonk-api python scripts/fetch_news.py
-  ```
-
-**Resource Allocation (32GB RAM):**
-- PostgreSQL: 8GB (shared_buffers=2GB, effective_cache_size=6GB)
-- Redis: 2GB (maxmemory)
-- API: 2GB (uvicorn workers)
-- Celery Worker: 4GB
-- Frontend: 512MB
-- ML Training: 12GB (when running, scales down when idle)
-- System: 3.5GB buffer
-
-**GPU Access:**
-- NVIDIA Docker runtime for ML training containers
-- Pass through M2000 GPU to training jobs
-- Not needed for inference (CPU sufficient)
+**Networking:** all Services are ClusterIP. Only the Traefik ingress (`stonks.local`, port 80) is reachable from the LAN.
 
 ## Development Commands
 
-### Initial Server Setup
+### Deploying and Troubleshooting
 
 ```bash
-# Create environment file
-cat > .env << EOF
-DB_PASSWORD=your_secure_password
-ALPHA_VANTAGE_KEY=your_api_key
-REDIS_URL=redis://redis:6379
-DATABASE_URL=postgresql://stockuser:password@postgres:5432/stockdb
-EOF
-
-# Start all services
-docker-compose up -d
-
-# View logs
-docker-compose logs -f [service_name]
-
-# Stop all services
-docker-compose down
-
-# Rebuild after code changes
-docker-compose up -d --build
-
-# Run database migrations
-docker-compose exec api alembic upgrade head
-```
-
-### Building and Pushing Images
-
-```bash
-# Build images locally
-docker build -t localhost:5000/stonk-bro/api:latest -f backend/Dockerfile backend/
-docker build -t localhost:5000/stonk-bro/frontend:latest -f frontend/Dockerfile frontend/
-
-# Tag for deployment (if using private registry)
-docker tag localhost:5000/stonk-bro/api:latest your-registry/stonk-bro/api:v1.0.0
-docker tag localhost:5000/stonk-bro/frontend:latest your-registry/stonk-bro/frontend:v1.0.0
-
-# Push to registry
-docker push your-registry/stonk-bro/api:v1.0.0
-docker push your-registry/stonk-bro/frontend:v1.0.0
-
-# Or import directly to k3s (no registry needed)
-docker save localhost:5000/stonk-bro/api:latest | sudo k3s ctr images import -
-docker save localhost:5000/stonk-bro/frontend:latest | sudo k3s ctr images import -
-```
-
-### Ingress and Certificate Management
-
-```bash
-# Install cert-manager
-kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.13.0/cert-manager.yaml
-
-# Create ClusterIssuer for Let's Encrypt
-cat <<EOF | kubectl apply -f -
-apiVersion: cert-manager.io/v1
-kind: ClusterIssuer
-metadata:
-  name: letsencrypt-prod
-spec:
-  acme:
-    server: https://acme-v02.api.letsencrypt.org/directory
-    email: your-email@example.com
-    privateKeySecretRef:
-      name: letsencrypt-prod
-    solvers:
-    - http01:
-        ingress:
-          class: traefik
-EOF
-
-# Ingress will automatically get TLS cert from Let's Encrypt
-# See k8s/base/frontend/ingress.yaml for configuration
-```
-
-### Monitoring and Troubleshooting
-
-```bash
-# Check which containers are running
-docker compose ps
-
-# View resource usage (live)
-docker stats
-
-# View disk usage by containers
-docker system df
-
-# Inspect container details
-docker inspect stonk-bro-api-1
-
-# View container IP addresses
-docker compose exec api hostname -i
-
-# Check network connectivity between services
-docker compose exec api ping postgres
-docker compose exec api ping redis
-
-# View Docker logs with JSON output
-docker compose logs --json api
-
-# Follow logs for multiple services
-docker compose logs -f api celery-worker postgres
-
-# Check PostgreSQL connections
-docker compose exec postgres psql -U stockuser -d stockdb -c "SELECT count(*) FROM pg_stat_activity;"
-
-# Check Redis memory usage
-docker compose exec redis redis-cli INFO memory
-
-# Test API health endpoint
-curl http://localhost:8000/health
-
-# Cleanup unused Docker resources
-docker system prune -a --volumes  # CAREFUL: removes unused data
-
-# View Docker daemon logs (Ubuntu)
-sudo journalctl -u docker -f
+kubectl apply -k k8s                                  # needs k8s/secret.yaml (and k8s/basic-auth.users if auth is on)
+kubectl -n stonk-bro get pods
+kubectl -n stonk-bro logs -f deploy/api               # add -c migrate for the migration init container
+kubectl -n stonk-bro rollout undo deploy/api          # roll back a bad rollout
+kubectl -n stonk-bro exec deploy/api -- alembic upgrade head
+kubectl -n stonk-bro create job --from=cronjob/backup backup-now
 ```
 
 ### Backend Development
@@ -283,8 +119,6 @@ ruff check --fix .
 # Run Celery worker locally
 celery -A app.celery worker --loglevel=info
 
-# Run Celery beat (scheduler)
-celery -A app.celery beat --loglevel=info
 
 # Database migrations
 alembic revision --autogenerate -m "description"
@@ -507,21 +341,7 @@ stonk-bro/
 │   ├── Dockerfile
 │   ├── package.json
 │   └── tsconfig.json
-├── nginx/                # Nginx configuration (if using)
-│   ├── nginx.conf
-│   └── Dockerfile
-├── docker/               # Docker-related configs
-│   └── postgres/
-│       └── init.sql      # Initial DB setup
-├── scripts/              # Host-level scripts
-│   ├── backup.sh
-│   ├── restore.sh
-│   └── healthcheck.sh
-├── monitoring/           # Optional: Prometheus/Grafana configs
-│   ├── prometheus.yml
-│   └── grafana-dashboards/
-├── docker-compose.yml    # Main deployment file
-├── docker-compose.dev.yml  # Development overrides
+├── k8s/                  # kustomize manifests
 ├── .env.example
 ├── .gitignore
 ├── README.md
@@ -544,16 +364,12 @@ stonk-bro/
 
 7. **Real-time Trading:** This is a research and analysis tool, not a high-frequency trading system. End-of-day data is sufficient for most use cases.
 
-8. **Docker/Deployment Pitfalls:**
-   - **Not using volumes:** Always use named volumes for persistent data (databases, models)
-   - **Missing restart policies:** Set `restart: unless-stopped` or `restart: always` on services
-   - **Exposed ports everywhere:** Only expose necessary ports to host (frontend/nginx)
-   - **No resource limits:** Set memory/CPU limits in docker-compose.yml to prevent resource exhaustion
-   - **Hardcoded values:** Use .env file and environment variables, not hardcoded values
-   - **Missing health checks:** Implement healthcheck in docker-compose.yml for reliability
-   - **Not backing up volumes:** Schedule regular backups of Docker volumes
-   - **Running as root:** Use non-root user in Dockerfiles for security
-   - **Missing .dockerignore:** Prevents copying unnecessary files into images
+8. **Deployment Pitfalls:**
+   - **Image tags:** the node never re-pulls a cached tag (`IfNotPresent`). Bump `newTag` in `k8s/kustomization.yaml` for every new image.
+   - **Stray build files:** keep `backend/.dockerignore` current. macOS `._*` files once crashed the migration init container.
+   - **Recreate rollouts:** a failing api rollout means downtime. Check the migrate init container logs first.
+   - **Persistent data:** back up the `backups` PVC contents off the server. Never delete a PVC with the `Delete` reclaim policy.
+   - **Secrets:** `k8s/secret.yaml` and `k8s/basic-auth.users` are git-ignored. Never commit them.
 
 ## Performance Optimization
 
@@ -624,7 +440,7 @@ stonk-bro/
 - Price charts with technical indicators
 - Email alerts
 - TFSA contribution tracking
-- Docker Compose deployment with systemd integration
+- k3s deployment with CronJobs
 - Basic monitoring (docker stats, logs)
 
 **Phase 2 - Analytics (Months 4-6):**
@@ -646,301 +462,6 @@ stonk-bro/
 - Export/reporting
 - Optional: Broker integration (Questrade API)
 
-## Docker Compose Configuration Example
-
-### Complete docker-compose.yml
-
-```yaml
-version: '3.8'
-
-services:
-  postgres:
-    image: timescale/timescaledb:latest-pg15
-    container_name: stonk-postgres
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
-    ports:
-      - "5432:5432"  # Expose for pgAdmin/debugging (remove in production)
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    deploy:
-      resources:
-        limits:
-          memory: 8G
-          cpus: '2.0'
-        reservations:
-          memory: 4G
-
-  redis:
-    image: redis:7-alpine
-    container_name: stonk-redis
-    command: redis-server --maxmemory 2gb --maxmemory-policy allkeys-lru
-    volumes:
-      - redis_data:/data
-    ports:
-      - "6379:6379"  # Expose for debugging (remove in production)
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
-    deploy:
-      resources:
-        limits:
-          memory: 2G
-          cpus: '0.5'
-
-  api:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: stonk-api
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL: ${REDIS_URL}
-      ALPHA_VANTAGE_KEY: ${ALPHA_VANTAGE_KEY}
-      NEWS_API_KEY: ${NEWS_API_KEY}
-      ENVIRONMENT: ${ENVIRONMENT}
-      LOG_LEVEL: ${LOG_LEVEL}
-    volumes:
-      - ./backend:/app  # For development (remove for production)
-      - ml_models:/app/ml/artifacts
-    ports:
-      - "8000:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-    deploy:
-      resources:
-        limits:
-          memory: 2G
-          cpus: '1.0'
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
-
-  celery-worker:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: stonk-celery-worker
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL: ${REDIS_URL}
-      ALPHA_VANTAGE_KEY: ${ALPHA_VANTAGE_KEY}
-      NEWS_API_KEY: ${NEWS_API_KEY}
-      ENVIRONMENT: ${ENVIRONMENT}
-    volumes:
-      - ./backend:/app
-      - ml_models:/app/ml/artifacts
-    depends_on:
-      - redis
-      - postgres
-      - api
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          memory: 4G
-          cpus: '2.0'
-    command: celery -A app.celery worker --loglevel=info --concurrency=2
-
-  # ML Training service (runs on-demand with GPU)
-  ml-trainer:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: stonk-ml-trainer
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL: ${REDIS_URL}
-    volumes:
-      - ./backend:/app
-      - ml_models:/app/ml/artifacts
-    depends_on:
-      - postgres
-      - redis
-    restart: "no"  # Manual start only
-    deploy:
-      resources:
-        limits:
-          memory: 12G
-          cpus: '4.0'
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-    profiles:
-      - ml-training  # Only start with: docker compose --profile ml-training up
-
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: stonk-frontend
-    environment:
-      REACT_APP_API_URL: http://localhost:8000
-    ports:
-      - "3000:3000"
-    depends_on:
-      - api
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-          cpus: '0.5'
-
-  nginx:
-    image: nginx:alpine
-    container_name: stonk-nginx
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/ssl:/etc/nginx/ssl:ro  # If using SSL
-    ports:
-      - "80:80"
-      - "443:443"
-    depends_on:
-      - frontend
-      - api
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-          cpus: '0.25'
-
-  # Optional: Grafana for monitoring
-  grafana:
-    image: grafana/grafana:latest
-    container_name: stonk-grafana
-    environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
-      GF_INSTALL_PLUGINS: grafana-clock-panel
-    volumes:
-      - grafana_data:/var/lib/grafana
-      - ./monitoring/grafana-dashboards:/etc/grafana/provisioning/dashboards
-    ports:
-      - "3001:3000"
-    restart: unless-stopped
-    profiles:
-      - monitoring
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-
-  # Optional: Prometheus for metrics
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: stonk-prometheus
-    volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
-      - prometheus_data:/prometheus
-    ports:
-      - "9090:9090"
-    restart: unless-stopped
-    profiles:
-      - monitoring
-    deploy:
-      resources:
-        limits:
-          memory: 1G
-
-volumes:
-  postgres_data:
-    driver: local
-  redis_data:
-    driver: local
-  ml_models:
-    driver: local
-  grafana_data:
-    driver: local
-  prometheus_data:
-    driver: local
-
-networks:
-  default:
-    name: stonk-bro-network
-```
-
-### Example .env File
-
-```bash
-# Database Configuration
-POSTGRES_USER=stockuser
-POSTGRES_DB=stockdb
-DB_PASSWORD=your_very_secure_password_here
-
-# Database URL for application
-DATABASE_URL=postgresql://stockuser:${DB_PASSWORD}@postgres:5432/stockdb
-
-# Redis
-REDIS_URL=redis://redis:6379
-
-# API Keys (get from providers)
-ALPHA_VANTAGE_KEY=your_alpha_vantage_key
-NEWS_API_KEY=your_news_api_key
-
-# Application Config
-ENVIRONMENT=production
-LOG_LEVEL=info
-
-# Monitoring (optional)
-GRAFANA_PASSWORD=your_grafana_password
-```
-
-### Backend Dockerfile Example
-
-```dockerfile
-# backend/Dockerfile
-FROM python:3.11-slim
-
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    g++ \
-    postgresql-client \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-# Set working directory
-WORKDIR /app
-
-# Copy requirements first for better caching
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy application code
-COPY . .
-
-# Create non-root user
-RUN useradd -m -u 1000 stonkuser && chown -R stonkuser:stonkuser /app
-USER stonkuser
-
-# Default command (can be overridden in docker-compose)
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-```
-
 ## External Resources
 
 - **Spec Document:** See `stock-research-app-spec.md` for complete requirements
@@ -948,7 +469,6 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 - **Alpha Vantage API:** https://www.alphavantage.co/documentation/
 - **TimescaleDB Docs:** https://docs.timescale.com/
 - **TFSA Rules:** https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/tax-free-savings-account.html
-- **Docker Compose Docs:** https://docs.docker.com/compose/
 - **NVIDIA Docker:** https://github.com/NVIDIA/nvidia-docker
 - **FastAPI Docs:** https://fastapi.tiangolo.com/
 
@@ -958,29 +478,11 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 - Always consider API rate limits when adding data fetching code
 - TFSA contribution calculations must be precise - validate against CRA documentation
 - ML predictions should include confidence intervals and uncertainty communication
-- Single-user, single-server deployment = Docker Compose is the right tool
-- Use Docker volumes for all persistent data (never store data in containers)
-- Leverage host cron jobs for scheduled tasks (simpler than Celery Beat)
-- Set resource limits in docker-compose.yml to prevent any service from consuming all 32GB RAM
-- Use GPU passthrough (`--gpus all`) only for ML training, not inference
+- Single-user, single-node k3s deployment: keep it simple
+- Use PersistentVolumeClaims for all persistent data (never store data in containers)
+- Scheduled work is a k8s CronJob that queues a Celery task (no Celery beat)
+- Set resource limits on every workload so none can use all 32GB RAM
+- GPU is only for ML training, not inference
 - Test ML models thoroughly before trusting predictions
 - Cache aggressively to minimize API usage and costs
-- Always use environment variables (.env file) for configuration, never hardcode
-
-## Advanced: Kubernetes Deployment (Optional)
-
-If you later want to migrate to Kubernetes or deploy across multiple machines, k3s is recommended. The architecture principles remain the same:
-
-**When to consider k3s:**
-- You add more physical servers to the homelab
-- You want to practice Kubernetes/GitOps workflows
-- You need better resource isolation between workloads
-- You want automated rollbacks and canary deployments
-
-**Migration path:**
-1. Docker Compose images work directly in k8s
-2. Convert docker-compose.yml to k8s manifests (kompose tool)
-3. Use Kustomize for environment-specific configs
-4. Deploy with `kubectl apply -k k8s/overlays/production`
-
-The Docker Compose setup provides a solid foundation and can be containerized into k8s manifests when/if needed.
+- Use environment variables (ConfigMap/Secret in k8s) for configuration, never hardcode
