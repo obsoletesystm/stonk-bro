@@ -1,0 +1,91 @@
+"""Wealthsimple activity export import, on made-up rows in the export's real column layout."""
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.core.db import Base
+from app.models.portfolio import Portfolio, PortfolioHolding, Transaction
+from app.services.wealthsimple_import import import_activities
+
+HEADER = ("effective_date,effective_time,settlement_date,account_id,account_name,account_type,activity_type,"
+          "activity_sub_type,description,direction,symbol,name,currency,quantity,unit_price,commission,net_cash_amount\n")
+
+
+def row(date="2026-10-19", time="08:30:48", kind="Trade", sub="BUY", symbol="XEQT", cur="CAD", qty="2", price="45.5",
+        fee="0", net="-91", account="ACC1"):
+    return f"{date},{time},,{account},TFSA,TFSA,{kind},{sub},d,LONG,{symbol},n,{cur},{qty},{price},{fee},{net}\n"
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine, tables=[Portfolio.__table__, PortfolioHolding.__table__, Transaction.__table__])
+    session = sessionmaker(bind=engine)()
+    session.add(Portfolio(name="t"))
+    session.commit()
+    yield session
+    session.close()
+
+
+def run(db, body, dry_run=False):
+    return import_activities(db, 1, HEADER + body, dry_run)
+
+
+def test_canadian_buys_become_tsx_holdings_and_deposits_are_skipped(db):
+    r = run(db, row() + row(kind="MoneyMovement", sub="E_TRFIN", symbol="", qty="100", price="", fee="", net="100") + row(symbol="T", qty="5", price="12.75"))
+    assert (r["imported"], r["skipped"], r["failed"]) == (2, {"MoneyMovement E_TRFIN": 1}, [])
+    held = {h.symbol: (h.shares, h.average_cost) for h in db.query(PortfolioHolding)}
+    assert held == {"XEQT.TO": (2, 45.5), "T.TO": (5, 12.75)}
+
+
+def test_usd_stays_bare_and_other_currencies_are_skipped(db):
+    r = run(db, row(symbol="AAPL", cur="USD") + row(symbol="X", cur="EUR"))
+    assert r["imported"] == 1 and r["skipped"] == {"unsupported trade (EUR)": 1}
+    assert db.query(PortfolioHolding).one().symbol == "AAPL"
+
+
+def test_dry_run_saves_nothing_and_lists_what_would_be_added(db):
+    r = run(db, row(), dry_run=True)
+    assert r["to_import"] == [{"date": "2026-10-19", "symbol": "XEQT.TO", "type": "buy", "shares": 2.0, "price": 45.5}]
+    assert db.query(Transaction).count() == 0
+
+
+def test_importing_the_same_file_twice_adds_nothing(db):
+    run(db, row())
+    again = run(db, row())
+    assert (again["imported"], again["already_imported"]) == (0, 1)
+    assert db.query(PortfolioHolding).one().shares == 2
+
+
+def test_two_identical_rows_in_one_file_are_two_trades(db):
+    assert run(db, row() + row())["imported"] == 2
+    assert db.query(PortfolioHolding).one().shares == 4
+
+
+def test_a_later_export_only_adds_the_new_rows(db):
+    run(db, row())
+    r = run(db, row() + row(date="2026-11-09", qty="3", net="-136.5"))
+    assert (r["imported"], r["already_imported"]) == (1, 1)
+
+
+def test_sells_run_oldest_first_and_oversells_are_reported(db):
+    r = run(db, row(date="2026-11-01", sub="SELL", qty="1", net="45") + row(date="2026-10-19", qty="2") + row(date="2026-11-02", sub="SELL", qty="5"))
+    assert r["imported"] == 2
+    assert len(r["failed"]) == 1 and "Insufficient shares" in r["failed"][0]
+    assert db.query(PortfolioHolding).one().shares == 1
+
+
+def test_rejects_other_files_and_multiple_accounts(db):
+    with pytest.raises(HTTPException) as e:
+        import_activities(db, 1, "a,b\n1,2\n", True)
+    assert e.value.status_code == 400 and "Missing columns" in e.value.detail
+    with pytest.raises(HTTPException) as e:
+        run(db, row() + row(account="ACC2", time="09:00:00"))
+    assert "2 accounts" in e.value.detail
+
+
+def test_unknown_portfolio_is_404(db):
+    with pytest.raises(HTTPException) as e:
+        import_activities(db, 99, HEADER + row(), True)
+    assert e.value.status_code == 404

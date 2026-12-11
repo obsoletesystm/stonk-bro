@@ -25,6 +25,8 @@ export const deletePortfolio = (id: number) => api.delete(`/portfolio/${id}`)
 // Holdings endpoints
 export const createHolding = (portfolioId: number, data: any) =>
   api.post(`/portfolio/${portfolioId}/holdings`, data)
+export const importWealthsimple = (portfolioId: number, csvText: string, dryRun: boolean) =>
+  api.post(`/portfolio/${portfolioId}/import/wealthsimple`, { csv_text: csvText, dry_run: dryRun })
 export const updateHolding = (holdingId: number, data: any) =>
   api.put(`/portfolio/holdings/${holdingId}`, data)
 export const deleteHolding = (holdingId: number) => api.delete(`/portfolio/holdings/${holdingId}`)

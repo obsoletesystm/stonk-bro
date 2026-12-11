@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, TrendingUp, TrendingDown, DollarSign, Percent, BarChart3 } from 'lucide-react'
+import { Plus, Upload, TrendingUp, TrendingDown, DollarSign, Percent, BarChart3 } from 'lucide-react'
 import Card from '../components/Card'
 import Loader from '../components/Loader'
 import AddHoldingModal from '../components/AddHoldingModal'
+import ImportActivityModal from '../components/ImportActivityModal'
 import { getPortfolios, getPortfolioPerformance, createPortfolio, errorDetail } from '../lib/api'
 import type { Portfolio, Holding, PortfolioPerformance } from '../types'
 
@@ -51,6 +52,7 @@ function CreatePortfolioForm() {
 export default function Portfolio() {
   const [selectedPortfolio, setSelectedPortfolio] = useState<number | null>(null)
   const [isAddHoldingModalOpen, setIsAddHoldingModalOpen] = useState(false)
+  const [isImportOpen, setIsImportOpen] = useState(false)
 
   const { data: portfoliosData, isLoading } = useQuery({
     queryKey: ['portfolios'],
@@ -106,13 +108,24 @@ export default function Portfolio() {
           <h1 className="text-3xl font-bold text-gray-900">Portfolio</h1>
           <p className="text-gray-600 mt-2">Track your holdings and performance</p>
         </div>
-        <button
-          onClick={() => setIsAddHoldingModalOpen(true)}
-          className="px-6 py-3 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors inline-flex items-center space-x-2"
-        >
-          <Plus className="w-5 h-5" />
-          <span>Add Holding</span>
-        </button>
+        <div className="flex items-center space-x-3">
+          {portfolio && (
+            <button
+              onClick={() => setIsImportOpen(true)}
+              className="px-6 py-3 bg-white border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition-colors inline-flex items-center space-x-2"
+            >
+              <Upload className="w-5 h-5" />
+              <span>Import</span>
+            </button>
+          )}
+          <button
+            onClick={() => setIsAddHoldingModalOpen(true)}
+            className="px-6 py-3 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors inline-flex items-center space-x-2"
+          >
+            <Plus className="w-5 h-5" />
+            <span>Add Holding</span>
+          </button>
+        </div>
       </div>
 
       {/* Portfolio Selector */}
@@ -321,6 +334,10 @@ export default function Portfolio() {
       )}
 
       {/* Add Holding Modal */}
+      {portfolio && (
+        <ImportActivityModal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} portfolioId={portfolio.id} />
+      )}
+
       {portfolio && (
         <AddHoldingModal
           isOpen={isAddHoldingModalOpen}

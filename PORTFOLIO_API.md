@@ -30,6 +30,13 @@ Complete CRUD operations for managing portfolios, holdings, and transactions.
 |--------|----------|-------------|
 | POST | `/api/v1/portfolio/{id}/transactions` | Create transaction (BUY/SELL) - automatically updates holdings |
 | GET | `/api/v1/portfolio/{id}/transactions` | List transaction history |
+| POST | `/api/v1/portfolio/{id}/import/wealthsimple` | Import buys and sells from a Wealthsimple activity export. Body: `{"csv_text": "...", "dry_run": true}`. `dry_run` (the default) saves nothing and lists what would be added |
+
+**Wealthsimple import rules**
+- One account per file. Only `Trade` rows with `BUY` or `SELL` are imported; deposits, dividends and the rest are skipped and counted in the answer.
+- The export has no exchange, so a CAD row gets `.TO` added (`XEQT` becomes `XEQT.TO`) and a USD row stays as is. Other currencies are skipped. TSX Venture and NEO names would need fixing by hand.
+- Each imported row is tagged in `notes` as `wealthsimple:...`, so importing the same file again, or a newer export that overlaps, adds only the new rows.
+- Rows run oldest first so a sell finds its shares. A sell with too few shares is reported in `failed` and the rest still import.
 
 ## Features
 
