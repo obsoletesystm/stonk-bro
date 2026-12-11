@@ -102,11 +102,27 @@ def import_activities(db: Session, portfolio_id: int, csv_text: str, dry_run: bo
         CashMovement.portfolio_id == portfolio_id, CashMovement.notes.like(f"{PREFIX}%"))}
     new = [t for t in trades if t["key"] not in have]
     new_deposits = [d for d in deposits if d["key"] not in have]
+    # A deposit already entered by hand (same date and amount) is the same money: do not add it twice.
+    # Each hand-entered row covers one file row, so two real deposits on one day still count twice.
+    by_hand = Counter((m.occurred_on, round(m.amount, 2)) for m in db.query(CashMovement).filter(
+        CashMovement.portfolio_id == portfolio_id, CashMovement.kind == "deposit",
+        CashMovement.notes.is_(None) | ~CashMovement.notes.like(f"{PREFIX}%")))
+    matched_by_hand = 0
+    kept = []
+    for d in new_deposits:
+        slot = (d["date"].date(), round(d["amount"], 2))
+        if by_hand[slot] > 0:
+            by_hand[slot] -= 1
+            matched_by_hand += 1
+        else:
+            kept.append(d)
+    new_deposits = kept
     preview = [{"date": t["date"].date().isoformat(), "symbol": t["symbol"], "type": t["type"].value,
                 "shares": t["shares"], "price": t["price"]} for t in new]
     result = {"dry_run": dry_run, "to_import": preview,
               "deposits_to_import": [{"date": d["date"].date().isoformat(), "amount": d["amount"]} for d in new_deposits],
-              "already_imported": len(trades) - len(new) + len(deposits) - len(new_deposits),
+              "already_imported": len(trades) - len(new) + len(deposits) - len(new_deposits) - matched_by_hand,
+              "deposits_already_entered_by_hand": matched_by_hand,
               "restored_symbols": sorted({t["symbol"] for t in new if t["symbol"] in gone and stale}),
               "skipped": skipped, "imported": 0, "imported_deposits": 0, "failed": []}
     if dry_run:

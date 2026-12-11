@@ -101,3 +101,16 @@ def test_room_uses_the_birth_year_and_prior_contributions_saved_on_the_portfolio
 def test_bad_tfsa_settings_are_rejected(client):
     assert client.put("/portfolio/1", json={"birth_year": 1800}).status_code == 422
     assert client.put("/portfolio/1", json={"prior_contributions": -1}).status_code == 422
+
+
+def test_deleting_a_portfolio_with_deposits_is_refused_unless_asked(client):
+    add(client, 1, "deposit", 100)
+    r = client.delete("/portfolio/1")
+    assert r.status_code == 409 and "delete_cash_history" in r.json()["detail"]
+    assert client.get("/portfolio/1/cash-movements").json()[0]["amount"] == 100  # still there
+    assert client.delete("/portfolio/1", params={"delete_cash_history": "true"}).status_code == 204
+    assert client.get("/portfolio/1/cash-movements").json() == []
+
+
+def test_a_portfolio_without_deposits_deletes_as_before(client):
+    assert client.delete("/portfolio/2").status_code == 204
