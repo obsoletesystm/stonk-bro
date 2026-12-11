@@ -29,3 +29,11 @@ def test_discord_refusing_is_502(monkeypatch):
     monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://example.test/hook")
     with patch.object(alerts, "send_discord_webhook", return_value=False):
         assert client.post("/alerts/test-notification").status_code == 502
+
+
+def test_price_alert_task_leaves_news_alerts_to_the_news_task():
+    from app.tasks import alert_tasks
+    with patch.object(alert_tasks, "SessionLocal"), \
+         patch.object(alert_tasks.AlertService, "check_all_active_alerts", return_value=[]) as check:
+        assert alert_tasks.check_all_alerts_task.run()["status"] == "success"
+    assert check.call_args.kwargs["include_news"] is False

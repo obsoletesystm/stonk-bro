@@ -102,3 +102,23 @@ def test_score_unscored_scores_only_unscored_articles_and_survives_a_failure(db)
     assert fetcher.score_unscored() == 1
     scored = {a.article_id: a.sentiment_score for a in db.query(NewsArticle)}
     assert sum(v == 0.5 for v in scored.values()) == 1 and analyzer.analyze_article.call_count == 2
+
+
+def test_score_unscored_keeps_finished_work_and_stops_on_the_soft_time_limit(db):
+    from datetime import datetime
+    from celery.exceptions import SoftTimeLimitExceeded
+    from app.models.news import NewsArticle
+    Base.metadata.create_all(db.get_bind(), tables=[NewsArticle.__table__])
+    for n, day in (("a", 3), ("b", 2), ("c", 1)):  # newest first: a, b, c
+        db.add(NewsArticle(article_id=n, source="newsapi", title=n, url="u", published_at=datetime(2026, 12, day)))
+    db.commit()
+    ok = {"normalized_score": 0.1, "label": "neutral", "confidence": 0.5, "components": {}}
+    analyzer = MagicMock()
+    analyzer.analyze_article.side_effect = [ok, SoftTimeLimitExceeded(), ok]
+    fetcher = NewsFetcher(db)
+    fetcher.sentiment_analyzer = analyzer
+    with pytest.raises(SoftTimeLimitExceeded):
+        fetcher.score_unscored()
+    assert analyzer.analyze_article.call_count == 2  # c was never tried
+    done = {a.article_id for a in db.query(NewsArticle).filter(NewsArticle.analyzed_at.isnot(None))}
+    assert done == {"a"}

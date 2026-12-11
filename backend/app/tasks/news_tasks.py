@@ -66,18 +66,10 @@ def fetch_news_task(self, symbols: Optional[List[str]] = None, days: int = 1):
 
         articles = fetcher.fetch_from_newsapi(symbols=symbols, days=days)
 
-        # Save articles with sentiment analysis
-        saved = fetcher.save_articles_with_sentiment(
-            articles,
-            analyze_sentiment=True
-        )
-
-        # Update sentiment history for each symbol
-        for symbol in symbols:
-            try:
-                fetcher.update_sentiment_history(symbol)
-            except Exception as e:
-                logger.error(f"Error updating sentiment history for {symbol}: {e}")
+        # Save first, score in its own task: scoring is a slow Ollama call per article, and
+        # the articles must not be lost if it runs long. It also refreshes sentiment history.
+        saved = fetcher.save_articles_with_sentiment(articles, analyze_sentiment=False)
+        score_news_task.delay(symbols)
 
         logger.info(f"News fetch complete. Fetched: {len(articles)}, Saved: {saved}")
 
@@ -122,14 +114,8 @@ def fetch_news_for_symbol_task(self, symbol: str, days: int = 7):
 
         articles = fetcher.fetch_from_newsapi(symbols=[symbol], days=days)
 
-        # Save articles with sentiment analysis
-        saved = fetcher.save_articles_with_sentiment(
-            articles,
-            analyze_sentiment=True
-        )
-
-        # Update sentiment history
-        fetcher.update_sentiment_history(symbol)
+        saved = fetcher.save_articles_with_sentiment(articles, analyze_sentiment=False)
+        score_news_task.delay([symbol])
 
         logger.info(f"Fetched {len(articles)} articles for {symbol}, saved {saved}")
 
