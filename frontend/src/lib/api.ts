@@ -54,6 +54,12 @@ export const getNews = (params?: any) => api.get('/news/articles', { params })
 export const getNewsStats = (symbol?: string) => api.get('/news/stats', { params: { symbol: symbol || undefined } })
 export const getNewsSentiment = (symbol: string) => api.get(`/news/${symbol}/sentiment`)
 
+// News collection runs
+export const getCollectionRuns = () => api.get('/collection/runs')
+export const startCollection = () => api.post('/collection/run')
+export const getNewsSources = () => api.get('/collection/sources')
+export const switchNewsSource = (id: number, isActive: boolean) => api.patch(`/collection/sources/${id}`, { is_active: isActive })
+
 // Company name to ticker links proposed by Ollama, waiting for a human to approve them
 export type AliasStatus = 'pending' | 'approved' | 'rejected'
 export const getAliases = (status: AliasStatus) =>

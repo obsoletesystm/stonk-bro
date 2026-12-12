@@ -233,6 +233,7 @@ class NewsAggregatorService:
 
             if not hasattr(feed, 'entries') or not feed.entries:
                 logger.warning(f"No entries found in feed: {source_name}")
+                stats['error'] = 'no entries'
                 return stats
 
             logger.info(f"Found {len(feed.entries)} entries in {source_name}")
@@ -292,6 +293,7 @@ class NewsAggregatorService:
 
         except Exception as e:
             logger.error(f"Error parsing feed {source_name}: {e}")
+            stats['error'] = str(e)[:200]
             db.rollback()
 
         return stats
