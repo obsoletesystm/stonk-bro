@@ -76,9 +76,16 @@ def test_oversell_rejected_and_nothing_saved(db):
     assert db.query(Transaction).count() == 1
 
 
-def test_dividend_leaves_holding_alone(db):
+@pytest.mark.parametrize("kind", [
+    TransactionType.DIVIDEND, TransactionType.SPLIT, TransactionType.TRANSFER_IN, TransactionType.TRANSFER_OUT,
+])
+def test_only_buy_and_sell_are_accepted_and_nothing_is_saved_for_the_rest(db, kind):
     PortfolioService.create_transaction(db, tx(TransactionType.BUY, 1, 10))
-    PortfolioService.create_transaction(db, tx(TransactionType.DIVIDEND, 1, 1))
+    with pytest.raises(HTTPException) as e:
+        PortfolioService.create_transaction(db, tx(kind, 1, 1))
+    assert e.value.status_code == 422
+    assert kind.value in e.value.detail
+    assert db.query(Transaction).count() == 1  # only the buy
     assert holding(db).shares == 1
 
 
