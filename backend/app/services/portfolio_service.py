@@ -172,7 +172,7 @@ class PortfolioService:
         if not (is_buy or is_sell):
             # Dividends, splits and transfers change no holding, and total_amount below would store them as a purchase
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=422,
                 detail=f"Transaction type {transaction.transaction_type.value} is not supported. Only buy and sell are."
             )
 
