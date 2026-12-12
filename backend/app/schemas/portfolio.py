@@ -124,5 +124,4 @@ class PortfolioPerformance(BaseModel):
     total_gain_loss: float
     total_gain_loss_percent: float
     holdings_count: int
-    cash_position: float = 0.0
     holdings: List[HoldingResponse] = []
