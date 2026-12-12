@@ -20,7 +20,9 @@ from app.utils.text import plain_text
 
 logger = logging.getLogger(__name__)
 
-HISTORY_DAYS = 7  # NewsAPI delivers articles a day or more late, so recent days are recomputed
+# NewsAPI delivers articles a day or more late, so recent days are recomputed. Ten days also covers
+# the volume spike baseline: its 7 days and the alert window after them.
+HISTORY_DAYS = 10
 
 
 class NewsFetcher:

@@ -9,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.db import Base
 from app.models.alert import Alert, AlertCondition, AlertHistory, AlertStatus
-from app.models.news import SentimentHistory
+from app.models.news import NewsArticle, SentimentHistory
 from app.services.news_alert_service import NewsAlertService
 
 check = NewsAlertService.check_sentiment_condition
@@ -18,7 +18,7 @@ check = NewsAlertService.check_sentiment_condition
 @pytest.fixture
 def db():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine, tables=[Alert.__table__, AlertHistory.__table__, SentimentHistory.__table__])
+    Base.metadata.create_all(engine, tables=[Alert.__table__, AlertHistory.__table__, SentimentHistory.__table__, NewsArticle.__table__])
     session = sessionmaker(bind=engine)()
     yield session
     session.close()
@@ -61,22 +61,53 @@ def test_sentiment_change_ignores_a_day_with_no_average(db):
     assert not check(db, a, 0.9, 5)
 
 
+def published(db, count, when):
+    """Make `count` scored articles published at `when` the only ones saved."""
+    db.query(NewsArticle).delete()
+    add_published(db, count, when)
+
+
+def add_published(db, count, when):
+    for i in range(count):
+        db.add(NewsArticle(article_id=f"{when.isoformat()}-{i}", source="newsapi", title="t", url="https://x",
+                           published_at=when, symbols=["T.TO"], sentiment_score=0.1))
+    db.commit()
+
+
+def yesterday():  # inside the two day window at any time of day, and not today
+    return datetime.now().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(minutes=1)
+
+
 def test_volume_spike_needs_three_days_of_baseline(db):
     a = alert(db, AlertCondition.NEWS_VOLUME_SPIKE, 2.0)
-    history(db, 1, total=10)
-    history(db, 2, total=10)
-    assert not check(db, a, 100, 100)  # two days is not a baseline
-    history(db, 3, total=10)
-    assert check(db, a, 40, 40)        # 40 in the two day window is exactly 2x the 10 a day average
-    assert not check(db, a, 39, 39)
+    history(db, 3, total=7)
+    history(db, 4, total=7)
+    published(db, 100, yesterday())
+    assert not check(db, a, 0, 100)  # two days with news is not a baseline
+    history(db, 5, total=7)          # 21 over 7 days is 3 a day
+    published(db, 6, yesterday())
+    assert check(db, a, 0, 6)
+    published(db, 5, yesterday())
+    assert not check(db, a, 0, 5)
 
 
-def test_volume_spike_ignores_days_older_than_a_week(db):
+def test_volume_spike_judges_the_busiest_day_not_the_window_total(db):
     a = alert(db, AlertCondition.NEWS_VOLUME_SPIKE, 2.0)
-    for d in (1, 2, 3):
-        history(db, d, total=10)
-    history(db, 30, total=1000)  # too old to count
-    assert check(db, a, 40, 40)
+    for d in (3, 4, 5):
+        history(db, d, total=7)
+    published(db, 5, yesterday())
+    add_published(db, 5, datetime.now())
+    assert not check(db, a, 0, 10)  # two days of 5 is not a day of 6
+
+
+def test_volume_spike_counts_only_the_seven_days_before_the_window(db):
+    a = alert(db, AlertCondition.NEWS_VOLUME_SPIKE, 2.0)
+    for d in (3, 4, 9):
+        history(db, d, total=7)
+    history(db, 1, total=1000)   # inside the window: this is what is being judged
+    history(db, 30, total=1000)  # too old
+    published(db, 6, yesterday())
+    assert check(db, a, 0, 6)
 
 
 def summary(avg, total):
