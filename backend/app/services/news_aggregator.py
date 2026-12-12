@@ -13,13 +13,14 @@ import time
 import re
 from datetime import datetime
 from typing import List, Dict, Optional
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import feedparser
 import requests
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.models.portfolio import PortfolioHolding
 from app.models.sentiment import RawContent, ScrapedSource, SourceType
 from app.services.company_linker import build_matcher, match_aliases
 from app.services.content_processor import extract_symbols, known_symbols
@@ -27,6 +28,10 @@ from app.services.raw_content_store import save_raw_content
 from app.utils.text import plain_text
 
 logger = logging.getLogger(__name__)
+
+# Yahoo's headline feed for one symbol. Its items are only loosely about that symbol, so they are
+# linked like any other news: by what their text names, not by which feed they came from.
+HOLDING_FEED = "https://feeds.finance.yahoo.com/rss/2.0/headline?s={}&region=CA&lang=en-CA"
 
 
 class NewsAggregatorService:
@@ -302,7 +307,8 @@ class NewsAggregatorService:
 
         Args:
             db: Database session
-            feeds: List of dicts with 'url' and 'name'. If None, uses active sources from DB.
+            feeds: List of dicts with 'url' and 'name'. If None, uses active sources from DB
+                and one Yahoo feed per held symbol.
             filter_stocks: Whether to filter for stock-related content
 
         Returns:
@@ -317,6 +323,10 @@ class NewsAggregatorService:
             feeds = [
                 {'url': s.identifier, 'name': s.name or s.identifier}
                 for s in sources
+            ]
+            feeds += [
+                {'url': HOLDING_FEED.format(quote(symbol)), 'name': f'Yahoo Finance - {symbol}'}
+                for (symbol,) in db.query(PortfolioHolding.symbol).distinct()
             ]
 
         if not feeds:
