@@ -102,6 +102,13 @@ export interface Prediction {
   direction?: string
   confidence?: number
   timestamp: string
+  model_metadata?: {
+    trained_at?: string | null
+    test_rmse?: number | null
+    test_baseline_rmse?: number | null
+    baseline_improvement?: number | null
+    beats_baseline?: boolean | null // null: no baseline to compare with
+  }
 }
 
 export interface CompanyAlias {

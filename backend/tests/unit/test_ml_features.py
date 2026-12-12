@@ -134,6 +134,34 @@ def test_a_saved_model_records_the_baseline_and_whether_it_beat_it(db, tmp_path,
     assert meta["beats_baseline"] is beats
 
 
+@pytest.mark.parametrize("relative_rmse, beats", [(0.97, True), (0.99, False)])
+def test_a_small_margin_over_the_baseline_is_saved_but_does_not_count(db, tmp_path, relative_rmse, beats):
+    trainer = trainer_mod.ModelTrainer(model_dir=str(tmp_path))
+    df = FeatureEngineering.create_all_features(db, "T.TO", 500, 1, "returns")
+    baseline = trainer_mod.baseline_metrics(trainer.prepare_data(df)[5], "returns")["baseline_rmse"]
+    fake = FakeModel()
+    fake.rmse = baseline * relative_rmse
+    train(db, tmp_path, fake=fake)
+    saved = metadata(tmp_path)["test_metrics"]
+    assert saved["beats_baseline"] is beats
+    assert saved["baseline_improvement"] == pytest.approx(1 - relative_rmse)
+
+
+def test_a_model_saved_under_the_old_rule_is_judged_by_its_numbers(db, tmp_path):
+    """The first LSTM was saved with beats_baseline true for a 0.04% margin. It is not retrained, so it is re-judged."""
+    train(db, tmp_path)
+    (path,) = tmp_path.glob("*_metadata.json")
+    meta = json.loads(path.read_text())
+    meta["test_metrics"].update({"rmse": 0.9996, "baseline_rmse": 1.0, "beats_baseline": True})
+    path.write_text(json.dumps(meta))
+    service = ps.PredictionService(model_dir=str(tmp_path))
+    with patch.object(service.registry, "load_model", return_value=FakeModel()):
+        served = service.predict(db, "T.TO", "xgboost", "returns", 1)["model_metadata"]
+    listed = service.get_model_info("T.TO")["models"][0]
+    assert served["beats_baseline"] is False and listed["beats_baseline"] is False
+    assert served["baseline_improvement"] == pytest.approx(0.0004) == pytest.approx(listed["baseline_improvement"])
+
+
 @pytest.mark.parametrize("seq", [20, 60])  # 60 is longer than this fixture's validation set, so the days must come from training too
 def test_a_sequence_model_is_scored_on_every_test_day_with_the_days_before_in_front(db, tmp_path, seq):
     """Its windows need sequence_length earlier days. Without them the first test days could not be scored."""

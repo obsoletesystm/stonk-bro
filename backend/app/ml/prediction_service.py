@@ -10,6 +10,7 @@ import pandas as pd
 import numpy as np
 from sqlalchemy.orm import Session
 
+from app.ml.baseline import beats_baseline, improvement_over_baseline
 from app.ml.features import FeatureEngineering
 from app.ml.models.lstm_model import LSTMPredictor
 from app.ml.models.xgboost_model import XGBoostPredictor
@@ -238,7 +239,8 @@ class PredictionService:
                 'test_rmse': model_metadata.get('test_metrics', {}).get('rmse'),
                 'test_r2': model_metadata.get('test_metrics', {}).get('r2'),
                 'test_baseline_rmse': model_metadata.get('test_metrics', {}).get('baseline_rmse'),
-                'beats_baseline': model_metadata.get('test_metrics', {}).get('beats_baseline')
+                'baseline_improvement': improvement_over_baseline(model_metadata.get('test_metrics', {})),
+                'beats_baseline': beats_baseline(model_metadata.get('test_metrics', {}))
             }
         }
 
@@ -323,7 +325,8 @@ class PredictionService:
                     'test_rmse': m.get('test_metrics', {}).get('rmse'),
                     'test_r2': m.get('test_metrics', {}).get('r2'),
                     'test_baseline_rmse': m.get('test_metrics', {}).get('baseline_rmse'),
-                    'beats_baseline': m.get('test_metrics', {}).get('beats_baseline'),
+                    'baseline_improvement': improvement_over_baseline(m.get('test_metrics', {})),
+                    'beats_baseline': beats_baseline(m.get('test_metrics', {})),
                     'n_features': m['n_features']
                 }
                 for m in models
