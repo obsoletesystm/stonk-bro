@@ -150,3 +150,41 @@ def test_news_without_a_stock_or_url_is_not_published(db):
 def test_reddit_posts_are_not_published_as_news(db):
     add_row(db, "$AAPL looks strong")
     assert process_unprocessed(db, analyzer(GOOD))["published"] == 0
+
+
+def test_a_suffixed_symbol_matches_the_name_news_uses():
+    assert extract_symbols("XEQT hits a record high", {"XEQT.TO"}) == {"XEQT.TO": "ticker"}
+    assert extract_symbols("Why XEQT.TO and XEQT agree", {"XEQT.TO"}) == {"XEQT.TO": "ticker"}  # once, not twice
+    # a cashtag stops at the dot and still creates its own symbol, as before; the holding is linked as well
+    assert extract_symbols("$XEQT.TO", {"XEQT.TO"}) == {"XEQT": "cashtag", "XEQT.TO": "ticker"}
+
+
+def test_a_short_base_or_the_exchange_suffix_alone_matches_nothing():
+    assert extract_symbols("T and TO and RY and SHOP", {"T.TO", "RY.TO"}) == {}
+    assert extract_symbols("SHOP surges", {"SHOP.TO"}) == {"SHOP.TO": "ticker"}  # 4 letters is enough
+
+
+def test_a_base_that_is_itself_a_known_symbol_keeps_its_own_match():
+    assert extract_symbols("SHOP and SHOP.TO news", {"SHOP", "SHOP.TO"}) == {"SHOP": "ticker"}
+
+
+def test_news_about_a_suffixed_holding_is_scored_and_linked(db):
+    db.add(Portfolio(name="p"))
+    db.commit()
+    db.add(PortfolioHolding(portfolio_id=1, symbol="XEQT.TO", shares=1, average_cost=1))
+    db.commit()
+    row = add_row(db, "XEQT fund hits a record high")
+    process_unprocessed(db, analyzer(GOOD))
+    db.refresh(row)
+    assert row.sentiment_label == "positive"
+    assert db.query(Stock).filter(Stock.symbol == "XEQT.TO").count() == 1
+
+
+def test_a_cashtag_stays_a_cashtag_when_the_bare_ticker_is_also_there():
+    assert extract_symbols("$MSFT beats, MSFT up", {"MSFT"}) == {"MSFT": "cashtag"}
+
+
+def test_ticker_base_is_the_news_name_of_a_suffixed_listing_of_four_or_more_letters():
+    from app.services.company_linker import ticker_base
+    assert ticker_base("xeqt.to") == "XEQT"
+    assert [ticker_base(s) for s in ("AAPL", "T.TO", "RY.TO", "BRK.B")] == [None, None, None, None]

@@ -13,7 +13,7 @@ from app.models.alert import Alert
 from app.models.news import NewsArticle
 from app.models.portfolio import PortfolioHolding
 from app.models.sentiment import ContentStockMention, RawContent, SourceType, Stock
-from app.services.company_linker import build_matcher, find_companies, match_aliases, store_proposals
+from app.services.company_linker import build_matcher, find_companies, match_aliases, store_proposals, ticker_base
 
 logger = logging.getLogger(__name__)
 
@@ -34,11 +34,21 @@ def known_symbols(db: Session) -> Set[str]:
 
 
 def extract_symbols(text: str, known: Set[str]) -> Dict[str, str]:
-    """Map symbol to how it was found. A $CASHTAG always counts; a bare TICKER only if known."""
+    """Map symbol to how it was found. A $CASHTAG always counts; a bare TICKER only if known.
+
+    News says "XEQT", not "XEQT.TO", so a known symbol with an exchange suffix also matches its
+    base (see ticker_base), unless the base is itself a known symbol.
+    """
     found = {m: 'cashtag' for m in CASHTAG.findall(text)}
+    lookup = {s: s for s in known}
+    for s in known:
+        base = ticker_base(s)
+        if base and base not in lookup:
+            lookup[base] = s
     for m in BARE_TICKER.findall(text):
-        if m in known and m not in found:
-            found[m] = 'ticker'
+        symbol = lookup.get(m)
+        if symbol and symbol not in found:
+            found[symbol] = 'ticker'
     return found
 
 
