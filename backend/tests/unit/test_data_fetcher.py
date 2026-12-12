@@ -1,0 +1,74 @@
+"""DataFetcher: price rows are upserted, one bad row does not lose the rest, and the cache is honoured."""
+from unittest.mock import MagicMock, patch
+
+import pandas as pd
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.models.stock import StockQuote
+from app.services.data_fetcher import DataFetcher
+from tests.unit.test_data_tasks import FakeCache
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    StockQuote.__table__.create(engine)
+    session = sessionmaker(bind=engine)()
+    yield session
+    session.close()
+
+
+def row(day, close, symbol="T.TO"):
+    return {"symbol": symbol, "timestamp": f"2026-12-{day:02d}T05:00:00+00:00", "open": close, "high": close,
+            "low": close, "close": close, "volume": 1000, "adjusted_close": close}
+
+
+def test_saving_the_same_day_again_updates_the_row_instead_of_adding_one(db):
+    fetcher = DataFetcher(db, FakeCache())
+    assert fetcher.save_to_database([row(1, 10.0), row(2, 11.0)]) == 2
+    assert fetcher.save_to_database([row(2, 12.5), row(3, 13.0)]) == 2
+    closes = {q.timestamp.day: q.close for q in db.query(StockQuote)}
+    assert closes == {1: 10.0, 2: 12.5, 3: 13.0}
+
+
+def test_empty_data_saves_nothing(db):
+    assert DataFetcher(db, FakeCache()).save_to_database([]) == 0
+
+
+def test_a_malformed_row_is_skipped_and_the_good_rows_are_kept(db):
+    bad = {"symbol": "T.TO", "timestamp": "2026-12-05T05:00:00+00:00"}  # no prices
+    saved = DataFetcher(db, FakeCache()).save_to_database([row(1, 10.0), bad, row(3, 12.0)])
+    assert saved == 2
+    assert sorted(q.timestamp.day for q in db.query(StockQuote)) == [1, 3]
+
+
+def history(closes):
+    ticker = MagicMock()
+    ticker.history.return_value = pd.DataFrame(
+        {"Open": closes, "High": closes, "Low": closes, "Close": closes, "Volume": [1000] * len(closes)},
+        index=pd.date_range("2026-12-01", periods=len(closes), tz="UTC"))
+    return ticker
+
+
+def test_a_cached_answer_skips_yahoo_and_use_cache_false_bypasses_it(db):
+    cache = FakeCache()
+    fetcher = DataFetcher(db, cache)
+    with patch("app.services.data_fetcher.yf.Ticker", return_value=history([10.0, 11.0])) as ticker, \
+         patch.object(DataFetcher, "_rate_limit"):
+        first = fetcher.fetch_historical_yfinance("T.TO", period="5d")
+        again = fetcher.fetch_historical_yfinance("T.TO", period="5d")
+        fresh = fetcher.fetch_historical_yfinance("T.TO", period="5d", use_cache=False)
+    assert first == again and len(first) == 2
+    assert ticker.call_count == 2  # the repeat came from the cache; use_cache=False went to Yahoo
+
+
+def test_an_empty_yahoo_answer_is_an_empty_list_and_is_not_cached(db):
+    cache = FakeCache()
+    empty = MagicMock()
+    empty.history.return_value = pd.DataFrame()
+    with patch("app.services.data_fetcher.yf.Ticker", return_value=empty), patch.object(DataFetcher, "_rate_limit"):
+        assert DataFetcher(db, cache).fetch_historical_yfinance("ZZZ") == []
+    assert cache.stored == {}
