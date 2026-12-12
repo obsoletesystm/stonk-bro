@@ -13,9 +13,9 @@ secretGenerator:
 # Image tags live here only. Bump newTag after pushing a new image to the registry.
 images:
   - name: localhost:30500/stonk-bro/api
-    newTag: 0.1.46
+    newTag: 0.1.47
   - name: localhost:30500/stonk-bro/frontend
-    newTag: 0.1.19
+    newTag: 0.1.20
 
 resources:
   - namespace.yaml
