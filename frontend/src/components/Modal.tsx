@@ -19,12 +19,16 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md' }:
 
   useEffect(() => {
     if (!isOpen) return
+    const opener = document.activeElement as HTMLElement | null
     dialogRef.current?.focus()
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCloseRef.current()
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      opener?.focus() // back to where the keyboard user was
+    }
   }, [isOpen])
 
   useEffect(() => {

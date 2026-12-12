@@ -2,6 +2,7 @@ import { useQuery, useQueries } from '@tanstack/react-query'
 import { TrendingUp, TrendingDown, DollarSign, Bell, Newspaper } from 'lucide-react'
 import Card from '../components/Card'
 import StatCard from '../components/StatCard'
+import Term from '../components/Term'
 import Loader from '../components/Loader'
 import { getHealth, getPortfolios, getPortfolioPerformance, getAlerts, getNews } from '../lib/api'
 import type { Portfolio, PortfolioPerformance } from '../types'
@@ -71,12 +72,15 @@ export default function Dashboard() {
 
       {/* Overview Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <StatCard label="Total Value" value={money(totalValue)} icon={DollarSign} />
+        <StatCard label="Total Value" term="totalValue" value={money(totalValue)} icon={DollarSign} />
 
         <Card>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-600">Total Gain/Loss</p>
+              <p className="text-sm font-medium text-gray-600">
+                Total Gain/Loss
+                <Term name="gainLoss" />
+              </p>
               <p className={`text-2xl font-bold mt-1 ${totalGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                 {totalGain >= 0 ? '+' : ''}{money(totalGain)}
               </p>
@@ -92,7 +96,7 @@ export default function Dashboard() {
           </div>
         </Card>
 
-        <StatCard label="Active Alerts" value={activeAlerts} icon={Bell}>
+        <StatCard label="Active Alerts" term="alert" value={activeAlerts} icon={Bell}>
             {triggeredAlerts > 0 && (
                 <p className="text-sm text-orange-600 mt-1">{triggeredAlerts} triggered</p>
               )}

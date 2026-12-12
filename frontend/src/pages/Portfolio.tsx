@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Upload, Pencil, Trash2, TrendingUp, TrendingDown, DollarSign, Percent, BarChart3 } from 'lucide-react'
 import Card from '../components/Card'
 import StatCard from '../components/StatCard'
+import Term from '../components/Term'
 import Loader from '../components/Loader'
 import AddHoldingModal from '../components/AddHoldingModal'
 import ImportActivityModal from '../components/ImportActivityModal'
@@ -167,12 +168,15 @@ export default function Portfolio() {
         <>
         {/* Overview Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard label={`Total Value (${perf?.currency ?? 'CAD'})`} value={money(totalValue)} icon={DollarSign} />
+          <StatCard label={`Total Value (${perf?.currency ?? 'CAD'})`} value={money(totalValue)} icon={DollarSign} term="totalValue" />
 
           <Card>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-gray-600">Total Gain/Loss</p>
+                <p className="text-sm font-medium text-gray-600">
+                  Total Gain/Loss
+                  <Term name="gainLoss" />
+                </p>
                 <p className={`text-2xl font-bold mt-1 ${totalGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                   {totalGain >= 0 ? '+' : ''}{money(totalGain)}
                 </p>
@@ -188,7 +192,7 @@ export default function Portfolio() {
             </div>
           </Card>
 
-          <StatCard label="Total Cost" value={money(totalCost)} icon={DollarSign} iconClassName="w-8 h-8 text-gray-600" />
+          <StatCard label="Total Cost" term="totalCost" value={money(totalCost)} icon={DollarSign} iconClassName="w-8 h-8 text-gray-600" />
 
           <StatCard label="Holdings" value={holdings.length} icon={Percent}>
             <p className="text-sm text-gray-500 mt-1">
@@ -228,11 +232,17 @@ export default function Portfolio() {
                   <tr className="border-b border-gray-200">
                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Symbol</th>
                     <th className="text-right py-3 px-4 font-semibold text-gray-700">Shares</th>
-                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Avg Cost</th>
+                    <th className="text-right py-3 px-4 font-semibold text-gray-700 whitespace-nowrap">
+                      Avg Cost
+                      <Term name="averageCost" />
+                    </th>
                     <th className="text-right py-3 px-4 font-semibold text-gray-700">Current Price</th>
                     <th className="text-right py-3 px-4 font-semibold text-gray-700">Market Value</th>
                     <th className="text-right py-3 px-4 font-semibold text-gray-700">Total Cost</th>
-                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Gain/Loss</th>
+                    <th className="text-right py-3 px-4 font-semibold text-gray-700 whitespace-nowrap">
+                      Gain/Loss
+                      <Term name="gainLoss" />
+                    </th>
                     <th className="text-right py-3 px-4 font-semibold text-gray-700">Return %</th>
                     <th className="py-3 px-4"></th>
                   </tr>
