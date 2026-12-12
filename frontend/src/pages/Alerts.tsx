@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Bell, BellOff, Trash2, History, TrendingUp, Newspaper } from 'lucide-react'
 import Card from '../components/Card'
 import StatCard from '../components/StatCard'
-import Loader from '../components/Loader'
+import LoadState from '../components/LoadState'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AlertHistoryModal from '../components/AlertHistoryModal'
 import { getAlerts, deleteAlert, updateAlert } from '../lib/api'
@@ -16,13 +16,14 @@ export default function Alerts() {
   const [historyAlertId, setHistoryAlertId] = useState<number | null>(null)
   const [filter, setFilter] = useState<'all' | 'active' | 'triggered' | 'disabled'>('all')
 
-  const { data: alertsData, isLoading } = useQuery({
+  const alertsQuery = useQuery({
     queryKey: ['alerts'],
     queryFn: async () => {
       const res = await getAlerts()
       return res.data
     },
   })
+  const alertsData = alertsQuery.data
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => deleteAlert(id),
@@ -77,7 +78,7 @@ export default function Alerts() {
     return isNews ? <Newspaper className="w-4 h-4" /> : <TrendingUp className="w-4 h-4" />
   }
 
-  if (isLoading) return <Loader />
+  if (!alertsData) return <LoadState query={alertsQuery} />
 
   return (
     <div className="p-8">

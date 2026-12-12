@@ -4,6 +4,7 @@ import Card from '../components/Card'
 import StatCard from '../components/StatCard'
 import Term from '../components/Term'
 import Loader from '../components/Loader'
+import LoadState from '../components/LoadState'
 import { getHealth, getPortfolios, getPortfolioPerformance, getAlerts, getNews } from '../lib/api'
 import type { Portfolio, PortfolioPerformance } from '../types'
 import { Link } from 'react-router-dom'
@@ -18,13 +19,15 @@ export default function Dashboard() {
     },
   })
 
-  const { data: portfoliosData } = useQuery({
+  const portfoliosQuery = useQuery({
     queryKey: ['portfolios'],
     queryFn: async () => {
       const res = await getPortfolios()
       return res.data
     },
   })
+
+  const portfoliosData = portfoliosQuery.data
 
   const performances = useQueries({
     queries: ((portfoliosData as Portfolio[] | undefined) || []).map((p) => ({
@@ -33,7 +36,7 @@ export default function Dashboard() {
     })),
   })
 
-  const { data: alertsData } = useQuery({
+  const alertsQuery = useQuery({
     queryKey: ['alerts'],
     queryFn: async () => {
       const res = await getAlerts()
@@ -41,7 +44,7 @@ export default function Dashboard() {
     },
   })
 
-  const { data: newsData } = useQuery({
+  const newsQuery = useQuery({
     queryKey: ['news'],
     queryFn: async () => {
       const res = await getNews({ page_size: 5 })
@@ -51,8 +54,12 @@ export default function Dashboard() {
 
   if (healthLoading) return <Loader />
 
+  const alertsData = alertsQuery.data
+  const newsData = newsQuery.data
   const alerts = alertsData || []
-  const newsTotal: number = newsData?.total || 0
+  // A figure that has not arrived shows "-", never zero
+  const totalsKnown = !!portfoliosData && performances.every((q) => q.data)
+  const failed = [portfoliosQuery, alertsQuery, newsQuery, ...performances].filter((q) => q.isError && !q.data)
 
   const perf = performances.flatMap((q) => (q.data ? [q.data] : []))
   const totalValue = perf.reduce((sum, p) => sum + p.total_value, 0)
@@ -70,9 +77,18 @@ export default function Dashboard() {
         <p className="text-gray-600 mt-2">Welcome back! Here's your portfolio overview.</p>
       </div>
 
+      {failed.length > 0 && (
+        <p className="text-red-600 mb-4">
+          Some figures could not be loaded and show as "-".{' '}
+          <button onClick={() => failed.forEach((q) => q.refetch())} className="underline font-medium">
+            Try again
+          </button>
+        </p>
+      )}
+
       {/* Overview Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <StatCard label="Total Value" term="totalValue" value={money(totalValue)} icon={DollarSign} />
+        <StatCard label="Total Value" term="totalValue" value={totalsKnown ? money(totalValue) : '-'} icon={DollarSign} />
 
         <Card>
           <div className="flex items-center justify-between">
@@ -81,28 +97,35 @@ export default function Dashboard() {
                 Total Gain/Loss
                 <Term name="gainLoss" />
               </p>
-              <p className={`text-2xl font-bold mt-1 ${totalGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {totalGain >= 0 ? '+' : ''}{money(totalGain)}
-              </p>
-              <p className={`text-sm mt-1 ${totalGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {totalGain >= 0 ? '+' : ''}{totalGainPercent.toFixed(2)}%
-              </p>
+              {totalsKnown ? (
+                <>
+                  <p className={`text-2xl font-bold mt-1 ${totalGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {totalGain >= 0 ? '+' : ''}{money(totalGain)}
+                  </p>
+                  <p className={`text-sm mt-1 ${totalGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {totalGain >= 0 ? '+' : ''}{totalGainPercent.toFixed(2)}%
+                  </p>
+                </>
+              ) : (
+                <p className="text-2xl font-bold text-gray-900 mt-1">-</p>
+              )}
             </div>
-            {totalGain >= 0 ? (
-              <TrendingUp className="w-8 h-8 text-green-600" />
-            ) : (
-              <TrendingDown className="w-8 h-8 text-red-600" />
-            )}
+            {totalsKnown &&
+              (totalGain >= 0 ? (
+                <TrendingUp className="w-8 h-8 text-green-600" />
+              ) : (
+                <TrendingDown className="w-8 h-8 text-red-600" />
+              ))}
           </div>
         </Card>
 
-        <StatCard label="Active Alerts" term="alert" value={activeAlerts} icon={Bell}>
+        <StatCard label="Active Alerts" term="alert" value={alertsData ? activeAlerts : '-'} icon={Bell}>
             {triggeredAlerts > 0 && (
                 <p className="text-sm text-orange-600 mt-1">{triggeredAlerts} triggered</p>
               )}
           </StatCard>
 
-        <StatCard label="Recent News" value={newsTotal} icon={Newspaper}>
+        <StatCard label="Recent News" value={newsData?.total ?? '-'} icon={Newspaper}>
             <p className="text-sm text-gray-500 mt-1">articles</p>
           </StatCard>
       </div>
@@ -147,7 +170,9 @@ export default function Dashboard() {
             </Link>
           }
         >
-          {alerts.length === 0 ? (
+          {!alertsData ? (
+            <LoadState query={alertsQuery} />
+          ) : alerts.length === 0 ? (
             <p className="text-gray-500 text-sm">No alerts configured yet</p>
           ) : (
             <div className="space-y-3">

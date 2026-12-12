@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Newspaper, Search, TrendingUp, TrendingDown, Activity, ExternalLink, Calendar } from 'lucide-react'
 import Card from '../components/Card'
 import StatCard from '../components/StatCard'
-import Loader from '../components/Loader'
+import LoadState from '../components/LoadState'
 import { getNews, getNewsStats } from '../lib/api'
 import type { NewsArticle } from '../types'
 import { format } from 'date-fns'
@@ -24,7 +24,7 @@ export default function News() {
   const [page, setPage] = useState(1)
   const limit = 20
 
-  const { data: newsData, isLoading } = useQuery({
+  const newsQuery = useQuery({
     queryKey: ['news', symbolFilter, sentimentFilter, page],
     queryFn: async () => {
       const params: any = {
@@ -44,6 +44,7 @@ export default function News() {
       return res.data
     },
   })
+  const newsData = newsQuery.data
 
   // Every article (for this symbol), not only the page of 20 below
   const { data: stats } = useQuery({
@@ -123,10 +124,8 @@ export default function News() {
       </div>
 
       {/* News Articles */}
-      {isLoading ? (
-        <div className="py-12">
-          <Loader />
-        </div>
+      {!newsData ? (
+        <LoadState query={newsQuery} />
       ) : articles.length === 0 ? (
         <Card>
           <div className="text-center py-12">
