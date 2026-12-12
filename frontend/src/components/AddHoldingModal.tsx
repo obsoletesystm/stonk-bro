@@ -94,6 +94,7 @@ export default function AddHoldingModal({ isOpen, onClose, portfolioId, portfoli
             readOnly={!!symbol}
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 uppercase read-only:bg-gray-50 read-only:text-gray-600"
           />
+          {!symbol && <p className="text-xs text-gray-500 mt-1">Toronto stocks need .TO, for example SHOP.TO.</p>}
         </div>
 
         <div>

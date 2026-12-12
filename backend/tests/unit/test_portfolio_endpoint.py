@@ -13,6 +13,11 @@ from app.core.db import Base, get_db
 from app.models.portfolio import Portfolio, PortfolioHolding, Transaction
 
 
+@pytest.fixture(autouse=True)
+def priced(monkeypatch):  # no call to Yahoo: every symbol has a price here
+    monkeypatch.setattr(portfolio, "require_price", lambda symbol: None)
+
+
 @pytest.fixture
 def client():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
