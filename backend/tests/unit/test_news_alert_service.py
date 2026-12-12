@@ -39,26 +39,26 @@ def history(db, days_ago, avg=None, total=None, symbol="T.TO"):
 def test_sentiment_above_and_below_are_strict(db):
     above = alert(db, AlertCondition.SENTIMENT_ABOVE, 0.5)
     below = alert(db, AlertCondition.SENTIMENT_BELOW, -0.5)
-    assert check(db, above, 0.51, 3) and not check(db, above, 0.5, 3)
-    assert check(db, below, -0.51, 3) and not check(db, below, -0.5, 3)
+    assert check(db, above, 0.51) and not check(db, above, 0.5)
+    assert check(db, below, -0.51) and not check(db, below, -0.5)
 
 
 def test_sentiment_change_compares_with_the_newest_day_before_the_window(db):
     a = alert(db, AlertCondition.SENTIMENT_CHANGE, 0.3)
-    assert not check(db, a, 0.9, 5)  # no history yet: nothing to compare with
+    assert not check(db, a, 0.9)  # no history yet: nothing to compare with
     history(db, 1, avg=0.9)
-    assert not check(db, a, 0.1, 5)  # yesterday is part of the current figure, not something to compare with
+    assert not check(db, a, 0.1)  # yesterday is part of the current figure, not something to compare with
     history(db, 6, avg=-1.0)         # older than the row below, so not used
     history(db, 3, avg=0.5)
-    assert check(db, a, 0.85, 5)     # +0.35
-    assert check(db, a, 0.15, 5)     # -0.35: a drop counts too
-    assert not check(db, a, 0.6, 5)  # +0.1
+    assert check(db, a, 0.85)     # +0.35
+    assert check(db, a, 0.15)     # -0.35: a drop counts too
+    assert not check(db, a, 0.6)  # +0.1
 
 
 def test_sentiment_change_ignores_a_day_with_no_average(db):
     a = alert(db, AlertCondition.SENTIMENT_CHANGE, 0.3)
     history(db, 3, avg=None)
-    assert not check(db, a, 0.9, 5)
+    assert not check(db, a, 0.9)
 
 
 def published(db, count, when):
@@ -83,12 +83,12 @@ def test_volume_spike_needs_three_days_of_baseline(db):
     history(db, 3, total=7)
     history(db, 4, total=7)
     published(db, 100, yesterday())
-    assert not check(db, a, 0, 100)  # two days with news is not a baseline
+    assert not check(db, a, 0)  # two days with news is not a baseline
     history(db, 5, total=7)          # 21 over 7 days is 3 a day
     published(db, 6, yesterday())
-    assert check(db, a, 0, 6)
+    assert check(db, a, 0)
     published(db, 5, yesterday())
-    assert not check(db, a, 0, 5)
+    assert not check(db, a, 0)
 
 
 def test_volume_spike_judges_the_busiest_day_not_the_window_total(db):
@@ -97,7 +97,7 @@ def test_volume_spike_judges_the_busiest_day_not_the_window_total(db):
         history(db, d, total=7)
     published(db, 5, yesterday())
     add_published(db, 5, datetime.now())
-    assert not check(db, a, 0, 10)  # two days of 5 is not a day of 6
+    assert not check(db, a, 0)  # two days of 5 is not a day of 6
 
 
 def test_volume_spike_counts_only_the_seven_days_before_the_window(db):
@@ -107,7 +107,7 @@ def test_volume_spike_counts_only_the_seven_days_before_the_window(db):
     history(db, 1, total=1000)   # inside the window: this is what is being judged
     history(db, 30, total=1000)  # too old
     published(db, 6, yesterday())
-    assert check(db, a, 0, 6)
+    assert check(db, a, 0)
 
 
 def summary(avg, total):

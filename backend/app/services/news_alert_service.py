@@ -23,8 +23,7 @@ class NewsAlertService:
     def check_sentiment_condition(
         db: Session,
         alert: Alert,
-        current_sentiment: float,
-        article_count: int
+        current_sentiment: float
     ) -> bool:
         """
         Check if a sentiment alert condition is met
@@ -33,7 +32,6 @@ class NewsAlertService:
             db: Database session
             alert: The alert to check
             current_sentiment: Current sentiment score (-1 to 1)
-            article_count: Number of articles in the period
 
         Returns:
             True if alert should trigger, False otherwise
@@ -181,9 +179,7 @@ class NewsAlertService:
             # Check each alert
             for alert in active_alerts:
                 try:
-                    if NewsAlertService.check_sentiment_condition(
-                        db, alert, current_sentiment, article_count
-                    ):
+                    if NewsAlertService.check_sentiment_condition(db, alert, current_sentiment):
                         # Get recent articles for context
                         recent_articles = NewsService.get_recent_news(
                             db, symbols=[symbol], hours=24 * NEWS_WINDOW_DAYS, limit=5
