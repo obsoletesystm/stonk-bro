@@ -43,6 +43,14 @@ def test_late_articles_reach_history_for_alerted_symbols_that_are_not_held(db):
     assert row.date.date() == (datetime.now() - timedelta(hours=72)).date()
 
 
+def test_history_reaches_back_far_enough_for_the_volume_spike_baseline(db):
+    db.add(Alert(symbol="T.TO", condition=AlertCondition.NEWS_VOLUME_SPIKE, threshold_value=2.0))
+    article(db, 24 * 9)  # the oldest of the 7 days before the 2 day alert window
+    with patch.object(news_tasks, "SessionLocal", return_value=db):
+        news_tasks.update_sentiment_history_task.run()
+    assert [r.total_articles for r in db.query(SentimentHistory)] == [1]
+
+
 def test_a_sentiment_alert_sees_an_article_that_arrived_over_a_day_old(db):
     db.add(Alert(symbol="T.TO", condition=AlertCondition.SENTIMENT_ABOVE, threshold_value=0.5))
     article(db, 30)

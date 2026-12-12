@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timedelta
 import json
+from collections import Counter
 
 from app.models.alert import Alert, AlertHistory, AlertCondition, AlertStatus
 from app.services.news_service import NewsService
@@ -22,8 +23,7 @@ class NewsAlertService:
     def check_sentiment_condition(
         db: Session,
         alert: Alert,
-        current_sentiment: float,
-        article_count: int
+        current_sentiment: float
     ) -> bool:
         """
         Check if a sentiment alert condition is met
@@ -32,7 +32,6 @@ class NewsAlertService:
             db: Database session
             alert: The alert to check
             current_sentiment: Current sentiment score (-1 to 1)
-            article_count: Number of articles in the period
 
         Returns:
             True if alert should trigger, False otherwise
@@ -64,12 +63,18 @@ class NewsAlertService:
 
         elif alert.condition == AlertCondition.NEWS_VOLUME_SPIKE:
             # Check for unusual news volume
-            # Get average article count over past 7 days
-            week_ago = datetime.now() - timedelta(days=7)
+            # Judge the busiest single day in the window, not the window's average: NewsAPI is a day
+            # late, so the newest day is often still empty and an average would halve a spike
+            recent = NewsService.get_recent_news(db, symbols=[alert.symbol], hours=24 * NEWS_WINDOW_DAYS, limit=1000)
+            per_day = Counter(a.published_at.date() for a in recent if a.sentiment_score is not None)
 
+            # Usual daily count: the 7 days before that window
+            today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+            window_start = today - timedelta(days=NEWS_WINDOW_DAYS)
             history_records = db.query(SentimentHistory).filter(
                 SentimentHistory.symbol == alert.symbol,
-                SentimentHistory.date >= week_ago,
+                SentimentHistory.date >= window_start - timedelta(days=7),
+                SentimentHistory.date < window_start,
                 SentimentHistory.total_articles.isnot(None)
             ).all()
 
@@ -77,10 +82,10 @@ class NewsAlertService:
                 # Not enough data to determine baseline
                 return False
 
-            avg_daily_articles = sum(h.total_articles for h in history_records) / len(history_records)
+            avg_daily_articles = sum(h.total_articles for h in history_records) / 7  # a quiet day has no row
 
             # threshold_value represents the multiplier (e.g., 2.0 for 2x normal volume)
-            return article_count / NEWS_WINDOW_DAYS >= (avg_daily_articles * alert.threshold_value)
+            return max(per_day.values(), default=0) >= (avg_daily_articles * alert.threshold_value)
 
         return False
 
@@ -174,9 +179,7 @@ class NewsAlertService:
             # Check each alert
             for alert in active_alerts:
                 try:
-                    if NewsAlertService.check_sentiment_condition(
-                        db, alert, current_sentiment, article_count
-                    ):
+                    if NewsAlertService.check_sentiment_condition(db, alert, current_sentiment):
                         # Get recent articles for context
                         recent_articles = NewsService.get_recent_news(
                             db, symbols=[symbol], hours=24 * NEWS_WINDOW_DAYS, limit=5
