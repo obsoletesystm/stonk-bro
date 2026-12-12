@@ -15,7 +15,7 @@ images:
   - name: localhost:30500/stonk-bro/api
     newTag: 0.1.50
   - name: localhost:30500/stonk-bro/frontend
-    newTag: 0.1.21
+    newTag: 0.1.22
 
 resources:
   - namespace.yaml
