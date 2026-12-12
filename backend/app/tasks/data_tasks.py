@@ -118,14 +118,16 @@ def fetch_stock_data_task(self, symbol: str, period: str = '1mo'):
 
 
 def queue_history_if_missing(db, symbol: str) -> None:
-    """Queue a one-year price fetch the first time a symbol is held.
+    """Queue a five-year price fetch the first time a symbol is held.
 
-    Indicators and models need history, and the daily job only adds one day at a time.
+    Indicators and models need history, and the daily job only adds one day at a time. A model
+    needs years: about 200 rows are lost to the 200-day average and the lagged columns, and the
+    rest is split into training, validation and test sets.
     Never raises: a broker or database problem must not fail adding a holding.
     """
     symbol = symbol.upper()
     try:
         if db.query(StockQuote.symbol).filter(StockQuote.symbol == symbol).first() is None:
-            fetch_stock_data_task.delay(symbol, '1y')
+            fetch_stock_data_task.delay(symbol, '5y')
     except Exception:
         logger.exception(f"Could not queue price history for {symbol}")

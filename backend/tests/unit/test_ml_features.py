@@ -21,7 +21,7 @@ except ImportError:  # no torch or xgboost outside the image: stub the two model
     with patch.dict(sys.modules, {n: MagicMock() for n in ("app.ml.models.lstm_model", "app.ml.models.xgboost_model")}):
         from app.ml import prediction_service as ps, trainer as trainer_mod
 
-DAYS = 400
+DAYS = 600
 
 
 @pytest.fixture
@@ -88,6 +88,18 @@ def train(db, tmp_path, horizon=1):
     with patch.object(trainer, "train_xgboost", return_value=fake):
         trainer.train_model(db, "T.TO", model_type="xgboost", days=500, horizon=horizon, target_type="returns")
     return trainer, fake
+
+
+def test_a_year_of_history_is_refused_not_trained_on(db, tmp_path):
+    """One year leaves about 50 usable rows after the 200-day average and the lags: too few to learn from."""
+    cutoff = datetime.now() - timedelta(days=365)
+    db.query(StockQuote).filter(StockQuote.timestamp < cutoff).delete()
+    db.commit()
+    trainer = trainer_mod.ModelTrainer(model_dir=str(tmp_path))
+    with patch.object(trainer, "train_xgboost") as fit, pytest.raises(ValueError, match="at least 300"):
+        trainer.train_model(db, "T.TO", model_type="xgboost", days=500, horizon=1, target_type="returns")
+    fit.assert_not_called()
+    assert not list(tmp_path.glob("*"))  # nothing saved
 
 
 def metadata(tmp_path):

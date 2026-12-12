@@ -15,6 +15,10 @@ from app.ml.models.xgboost_model import XGBoostPredictor
 
 logger = logging.getLogger(__name__)
 
+# Rows left after the 200-day average, the lagged columns and the missing target are dropped.
+# Below this the test set is a few dozen days and the model fits noise.
+MIN_TRAINING_ROWS = 300
+
 
 class ModelTrainer:
     """Pipeline for training stock prediction models"""
@@ -177,6 +181,12 @@ class ModelTrainer:
 
         if df.empty:
             raise ValueError(f"No data available for {symbol}")
+
+        if len(df) < MIN_TRAINING_ROWS:
+            raise ValueError(
+                f"Only {len(df)} usable rows for {symbol}, need at least {MIN_TRAINING_ROWS}. "
+                "Fetch more price history first (period 5y)."
+            )
 
         logger.info(f"Created {len(df)} samples with {len(df.columns)} features")
 
