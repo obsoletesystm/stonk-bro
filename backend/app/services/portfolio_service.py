@@ -169,6 +169,12 @@ class PortfolioService:
         fees = _d(transaction.fees)
         is_buy = transaction.transaction_type == TransactionType.BUY
         is_sell = transaction.transaction_type == TransactionType.SELL
+        if not (is_buy or is_sell):
+            # Dividends, splits and transfers change no holding, and total_amount below would store them as a purchase
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Transaction type {transaction.transaction_type.value} is not supported. Only buy and sell are."
+            )
 
         # Buy pays fees on top, sell receives proceeds minus fees
         gross = shares * price
