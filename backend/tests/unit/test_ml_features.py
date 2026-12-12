@@ -70,6 +70,7 @@ class FakeModel:
 
     def evaluate(self, X, y):
         self.evaluated_on = X
+        self.evaluated_y = y
         return {"rmse": self.rmse, "r2": 0.0}
 
     def predict(self, X):
@@ -133,14 +134,53 @@ def test_a_saved_model_records_the_baseline_and_whether_it_beat_it(db, tmp_path,
     assert meta["beats_baseline"] is beats
 
 
-def test_a_sequence_model_is_compared_on_the_rows_it_scored(db, tmp_path):
-    """The LSTM drops the first sequence_length rows, so the baseline must not count them."""
+@pytest.mark.parametrize("seq", [20, 60])  # 60 is longer than this fixture's validation set, so the days must come from training too
+def test_a_sequence_model_is_scored_on_every_test_day_with_the_days_before_in_front(db, tmp_path, seq):
+    """Its windows need sequence_length earlier days. Without them the first test days could not be scored."""
     fake = FakeModel()
-    fake.sequence_length = 20
+    fake.sequence_length = seq
     trainer, _ = train(db, tmp_path, fake=fake)
     df = FeatureEngineering.create_all_features(db, "T.TO", 500, 1, "returns")
-    y_test = trainer.prepare_data(df)[5]
-    assert metadata(tmp_path)["test_metrics"]["baseline_rmse"] == pytest.approx(np.sqrt(np.mean(y_test[20:] ** 2)))
+    X_train, X_val, X_test, y_train, y_val, y_test, cols = trainer.prepare_data(df)
+    scaler = joblib.load(metadata(tmp_path)["scaler_path"])
+    everything = scaler.transform(pd.DataFrame(np.vstack([X_train, X_val, X_test]), columns=cols))
+
+    assert len(fake.evaluated_on) == len(X_test) + seq
+    assert np.allclose(fake.evaluated_on, everything[-(len(X_test) + seq):])
+    assert np.allclose(fake.evaluated_y, np.concatenate([y_train, y_val, y_test])[-(len(X_test) + seq):])
+    # The baseline covers the same test days the model is scored on
+    assert metadata(tmp_path)["test_metrics"]["baseline_rmse"] == pytest.approx(np.sqrt(np.mean(y_test ** 2)))
+
+
+class FakeLSTM(FakeModel):
+    """Stands in for the LSTM and records what it is trained on."""
+    made = []
+
+    def __init__(self, input_size, **kwargs):
+        super().__init__()
+        self.sequence_length = kwargs.get("sequence_length", 60)
+        self.trained_on = None
+        FakeLSTM.made.append(self)
+
+    def train(self, X_train, y_train, X_val, y_val, verbose=True):
+        self.trained_on = (X_train, y_train, X_val, y_val)
+
+
+def test_the_lstm_validation_set_gets_the_last_training_days_in_front(db, tmp_path):
+    """A validation set shorter than one window made the window count negative, which fails."""
+    FakeLSTM.made.clear()
+    trainer = trainer_mod.ModelTrainer(model_dir=str(tmp_path))
+    with patch.object(trainer_mod, "LSTMPredictor", FakeLSTM):
+        trainer.train_model(db, "T.TO", model_type="lstm", days=500, horizon=1, target_type="returns")
+    (model,) = FakeLSTM.made
+    seq = model.sequence_length
+    X_train, y_train, X_val, y_val = model.trained_on
+
+    df = FeatureEngineering.create_all_features(db, "T.TO", 500, 1, "returns")
+    real_val = len(trainer.prepare_data(df)[1])
+    assert real_val < seq  # the short case this fixture produces
+    assert len(X_val) - seq == real_val >= 0  # one window per validation day
+    assert np.allclose(X_val[:seq], X_train[-seq:]) and np.allclose(y_val[:seq], y_train[-seq:])
 
 
 def test_a_price_model_gets_no_baseline_and_no_verdict(db, tmp_path):
