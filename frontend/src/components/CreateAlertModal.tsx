@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Modal from './Modal'
 import { createAlert, errorDetail } from '../lib/api'
@@ -10,29 +10,34 @@ const SENTIMENT_LEVELS = ['SENTIMENT_ABOVE', 'SENTIMENT_BELOW']
 interface CreateAlertModalProps {
   isOpen: boolean
   onClose: () => void
+  symbol?: string // opened from a stock page: the stock is fixed
 }
 
-export default function CreateAlertModal({ isOpen, onClose }: CreateAlertModalProps) {
+export default function CreateAlertModal({ isOpen, onClose, symbol }: CreateAlertModalProps) {
   const queryClient = useQueryClient()
-  const [formData, setFormData] = useState({
-    symbol: '',
+  const blank = () => ({
+    symbol: symbol ?? '',
     condition: 'PRICE_ABOVE',
     threshold_value: '',
     message: '',
   })
+  const [formData, setFormData] = useState(blank)
+  const [alertType, setAlertType] = useState<'price' | 'sentiment'>('price')
+
+  // Start fresh each time it opens, so the switch and the condition always match
+  useEffect(() => {
+    if (isOpen) {
+      setFormData(blank())
+      setAlertType('price')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen])
 
   const createMutation = useMutation({
     mutationFn: (data: any) => createAlert(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['alerts'] })
       onClose()
-      setAlertType('price') // the switch must match the condition reset below
-      setFormData({
-        symbol: '',
-        condition: 'PRICE_ABOVE',
-        threshold_value: '',
-        message: '',
-      })
     },
   })
 
@@ -67,7 +72,6 @@ export default function CreateAlertModal({ isOpen, onClose }: CreateAlertModalPr
     { value: 'NEWS_VOLUME_SPIKE', label: 'News Volume Spike' },
   ]
 
-  const [alertType, setAlertType] = useState<'price' | 'sentiment'>('price')
   const conditions = alertType === 'price' ? priceConditions : sentimentConditions
 
   const handleAlertTypeChange = (type: 'price' | 'sentiment') => {
@@ -123,6 +127,7 @@ export default function CreateAlertModal({ isOpen, onClose }: CreateAlertModalPr
             onChange={handleChange}
             placeholder="e.g., AAPL"
             required
+            readOnly={!!symbol}
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 uppercase"
           />
         </div>

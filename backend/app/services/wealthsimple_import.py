@@ -138,6 +138,15 @@ def import_activities(db: Session, portfolio_id: int, csv_text: str, dry_run: bo
         else:
             kept.append(d)
     new_deposits = kept
+    # A holding with more shares than its transactions explain was added or edited by hand. Buys in the file
+    # are added on top, which counts them twice if they are those same shares.
+    bought = {t["symbol"] for t in new if t["type"] == TransactionType.BUY}
+    net = Counter()
+    for t in db.query(Transaction).filter(Transaction.portfolio_id == portfolio_id, Transaction.symbol.in_(bought)):
+        net[t.symbol] += t.shares if t.transaction_type == TransactionType.BUY else -t.shares
+    untracked = sorted(h.symbol for h in db.query(PortfolioHolding).filter(
+        PortfolioHolding.portfolio_id == portfolio_id, PortfolioHolding.symbol.in_(bought))
+        if round(float(h.shares) - float(net[h.symbol]), 6) > 0)
     preview = [{"date": t["date"].date().isoformat(), "symbol": t["symbol"], "type": t["type"].value,
                 "shares": t["shares"], "price": t["price"]} for t in new]
     result = {"dry_run": dry_run, "to_import": preview,
@@ -146,6 +155,7 @@ def import_activities(db: Session, portfolio_id: int, csv_text: str, dry_run: bo
               "deposits_already_entered_by_hand": matched_by_hand,
               "restored_symbols": sorted(restored),
               "not_restored_symbols": sorted(removed - restored),
+              "untracked_symbols": untracked,
               "skipped": skipped, "imported": 0, "imported_deposits": 0, "failed": []}
     if dry_run:
         return result

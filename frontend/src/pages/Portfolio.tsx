@@ -11,6 +11,7 @@ import { getPortfolios, getPortfolioPerformance, createPortfolio, deleteHolding,
 import { usePreferences } from '../lib/preferences'
 import type { Portfolio, Holding, PortfolioPerformance } from '../types'
 import { money } from '../lib/format'
+import { Link } from 'react-router-dom'
 
 function CreatePortfolioForm() {
   const queryClient = useQueryClient()
@@ -243,9 +244,9 @@ export default function Portfolio() {
                       className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
                     >
                       <td className="py-4 px-4">
-                        <button className="font-semibold text-primary-600 hover:text-primary-700">
+                        <Link to={`/stock/${holding.symbol}`} className="font-semibold text-primary-600 hover:text-primary-700">
                           {holding.symbol}
-                        </button>
+                        </Link>
                         {holding.currency && holding.currency !== perf?.currency && (
                           <span className="ml-2 text-xs text-gray-500">{holding.currency}</span>
                         )}
