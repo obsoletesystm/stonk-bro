@@ -87,7 +87,7 @@ def test_daily_task_counts_an_empty_answer_as_failed(held_aapl):
 def test_history_is_queued_once_per_symbol(Session):
     with Session() as s, patch.object(data_tasks.fetch_stock_data_task, "delay") as delay:
         data_tasks.queue_history_if_missing(s, "aapl")
-        delay.assert_called_once_with("AAPL", "1y")
+        delay.assert_called_once_with("AAPL", "5y")
 
         s.add(StockQuote(symbol="AAPL", timestamp=pd.Timestamp("2026-12-09", tz="UTC").to_pydatetime(),
                          open=1, high=1, low=1, close=1, volume=1))

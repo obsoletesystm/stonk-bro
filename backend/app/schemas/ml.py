@@ -60,7 +60,7 @@ class TrainingRequest(BaseModel):
     model_type: str = Field(default='xgboost', pattern='^(xgboost|lstm)$')
     target_type: str = Field(default='returns', pattern='^(returns|price|direction)$')
     horizon: int = Field(default=1, ge=1, le=30)
-    days: int = Field(default=500, ge=100, le=2000)
+    days: int = Field(default=1500, ge=100, le=2000)  # calendar days: 1500 is about 1000 trading days
 
 
 class TrainingQueued(BaseModel):
