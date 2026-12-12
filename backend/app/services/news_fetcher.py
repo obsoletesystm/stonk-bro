@@ -4,6 +4,7 @@ import hashlib
 import re
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timedelta
+import redis
 import requests
 from celery.exceptions import SoftTimeLimitExceeded
 from sqlalchemy.orm import Session
@@ -13,6 +14,7 @@ from app.models.news import NewsArticle, SentimentHistory
 from app.models.sentiment import CompanyAlias
 from app.services.sentiment_service import get_sentiment_analyzer
 from app.core.config import settings
+from app.core.db import dialect_insert
 
 logger = logging.getLogger(__name__)
 
@@ -20,14 +22,16 @@ logger = logging.getLogger(__name__)
 class NewsFetcher:
     """Fetch news from multiple sources"""
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, cache=None):
         """
         Initialize news fetcher
 
         Args:
             db: Database session
+            cache: Redis client for company names (default: the app's Redis, connected on first use)
         """
         self.db = db
+        self._cache = cache
         self.sentiment_analyzer = None  # Lazy load
 
     def _get_sentiment_analyzer(self):
@@ -35,6 +39,22 @@ class NewsFetcher:
         if self.sentiment_analyzer is None:
             self.sentiment_analyzer = get_sentiment_analyzer()
         return self.sentiment_analyzer
+
+    def _cached_name(self, symbol: str) -> Optional[str]:
+        try:
+            if self._cache is None:
+                self._cache = redis.from_url(settings.REDIS_URL)
+            name = self._cache.get(f"company_name:{symbol}")
+            return (name.decode() if isinstance(name, bytes) else name) or None
+        except Exception as e:
+            logger.warning(f"Name cache error: {e}")
+            return None
+
+    def _cache_name(self, symbol: str, name: str):
+        try:
+            self._cache.setex(f"company_name:{symbol}", settings.CACHE_TTL_FUNDAMENTAL, name)
+        except Exception as e:
+            logger.warning(f"Name cache error: {e}")
 
     def company_names(self, symbols: List[str]) -> Dict[str, List[str]]:
         """Names news would call each stock: approved aliases, else the name Yahoo gives.
@@ -47,14 +67,18 @@ class NewsFetcher:
             found = [a for (a,) in self.db.query(CompanyAlias.alias).filter(
                 CompanyAlias.symbol == symbol.upper(), CompanyAlias.status == 'approved')]
             if not found:
-                try:
-                    import yfinance as yf
-                    name = (yf.Ticker(symbol).info or {}).get('longName')
-                    # "TELUS Corporation" as an exact phrase matches almost nothing; news says "Telus"
-                    name = re.sub(r'[,\s]+(corporation|corp|incorporated|inc|limited|ltd|plc|co)\.?$', '', name or '', flags=re.I)
-                    found = [name] if name else []
-                except Exception as e:
-                    logger.warning(f"No company name for {symbol}: {e}")
+                name = self._cached_name(symbol.upper())  # Yahoo's .info is slow and a name rarely changes
+                if not name:
+                    try:
+                        import yfinance as yf
+                        name = (yf.Ticker(symbol).info or {}).get('longName')
+                        # "TELUS Corporation" as an exact phrase matches almost nothing; news says "Telus"
+                        name = re.sub(r'[,\s]+(corporation|corp|incorporated|inc|limited|ltd|plc|co)\.?$', '', name or '', flags=re.I)
+                        if name:  # a failed lookup is not cached, so the next run tries again
+                            self._cache_name(symbol.upper(), name)
+                    except Exception as e:
+                        logger.warning(f"No company name for {symbol}: {e}")
+                found = [name] if name else []
             # ETF coverage says "XEQT", not "iShares Core Equity ETF Portfolio" or "XEQT.TO".
             # A short base like "T" would match everything, so only tickers of 4+ letters count.
             base = symbol.upper().split('.')[0]
@@ -182,6 +206,10 @@ class NewsFetcher:
 
         return articles
 
+    def _existing_ids(self, ids: List[str]) -> set:
+        """Which of these article ids are already saved, in one query."""
+        return {i for (i,) in self.db.query(NewsArticle.article_id).filter(NewsArticle.article_id.in_(ids))}
+
     def save_articles_with_sentiment(
         self,
         articles: List[Dict[str, Any]],
@@ -190,6 +218,9 @@ class NewsFetcher:
         """
         Save articles to database with sentiment analysis
 
+        A repeat inside one batch is one article. An article another run saved a moment ago is
+        skipped by ON CONFLICT DO NOTHING, so a duplicate never rolls back the rest of the batch.
+
         Args:
             articles: List of article dictionaries
             analyze_sentiment: Whether to run sentiment analysis
@@ -197,19 +228,17 @@ class NewsFetcher:
         Returns:
             Number of articles saved
         """
-        saved_count = 0
+        unique = {a['article_id']: a for a in articles}
+        if not unique:
+            return 0
+        existing = self._existing_ids(list(unique))
 
-        for article_data in articles:
+        rows = []
+        for article_id, article_data in unique.items():
+            if article_id in existing:
+                logger.debug(f"Article already exists: {article_id}")
+                continue
             try:
-                # Check if article already exists
-                existing = self.db.query(NewsArticle).filter(
-                    NewsArticle.article_id == article_data['article_id']
-                ).first()
-
-                if existing:
-                    logger.debug(f"Article already exists: {article_data['article_id']}")
-                    continue
-
                 # Analyze sentiment if requested
                 if analyze_sentiment:
                     analyzer = self._get_sentiment_analyzer()
@@ -224,22 +253,28 @@ class NewsFetcher:
                     article_data['sentiment_confidence'] = sentiment['confidence']
                     article_data['sentiment_details'] = sentiment.get('components')
                     article_data['analyzed_at'] = datetime.now()
-
-                # Create article
-                article = NewsArticle(**article_data)
-                self.db.add(article)
-                saved_count += 1
-
+                rows.append(article_data)
+            except SoftTimeLimitExceeded:
+                raise
             except Exception as e:
-                logger.error(f"Error saving article: {e}")
-                continue
+                logger.error(f"Error preparing article for saving: {e}")
 
-        # Commit all articles
+        if not rows:
+            return 0
+        columns = set().union(*rows)  # one INSERT needs the same keys in every row
+        rows = [{c: r.get(c) for c in columns} for r in rows]
+
         try:
+            result = self.db.execute(
+                dialect_insert(self.db)(NewsArticle).values(rows)
+                .on_conflict_do_nothing(index_elements=['article_id'])
+                .returning(NewsArticle.article_id)
+            )
+            saved_count = len(result.all())
             self.db.commit()
             logger.info(f"Saved {saved_count} new articles")
-        except Exception as e:
-            logger.error(f"Error committing articles: {e}")
+        except Exception:
+            logger.exception("Error saving articles")
             self.db.rollback()
             saved_count = 0
 

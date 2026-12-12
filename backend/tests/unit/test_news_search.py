@@ -10,6 +10,7 @@ from app.core.db import Base
 from app.models.sentiment import CompanyAlias
 from app.services import news_fetcher
 from app.services.news_fetcher import NewsFetcher
+from tests.unit.test_data_tasks import FakeCache
 
 
 @pytest.fixture
@@ -37,12 +38,12 @@ def test_approved_aliases_are_used_and_pending_or_rejected_are_not(db):
     alias(db, "Tel", "T.TO", "pending")
     alias(db, "Telco", "T.TO", "rejected")
     with yahoo("never asked") as y:
-        assert NewsFetcher(db).company_names(["T.TO"]) == {"T.TO": ["Telus"]}
+        assert NewsFetcher(db, FakeCache()).company_names(["T.TO"]) == {"T.TO": ["Telus"]}
     y.assert_not_called()
 
 
 def test_falls_back_to_the_yahoo_name_and_then_to_nothing(db):
-    f = NewsFetcher(db)
+    f = NewsFetcher(db, FakeCache())
     with yahoo("iShares Core Equity ETF Portfolio"):
         assert f.company_names(["XEQT.TO"]) == {"XEQT.TO": ["iShares Core Equity ETF Portfolio", "XEQT"]}
     with yahoo("TELUS Corporation"):
@@ -59,7 +60,7 @@ def search(db, symbols, articles, names):
     with patch.object(news_fetcher.settings, "NEWS_API_KEY", "key", create=True), \
          patch.object(news_fetcher.requests, "get", return_value=response) as get, \
          patch.object(NewsFetcher, "company_names", return_value=names):
-        return NewsFetcher(db).fetch_from_newsapi(symbols=symbols), get.call_args.kwargs["params"]["q"]
+        return NewsFetcher(db, FakeCache()).fetch_from_newsapi(symbols=symbols), get.call_args.kwargs["params"]["q"]
 
 
 def article(title):
@@ -81,7 +82,7 @@ def test_an_explicit_query_skips_the_name_lookup(db):
     with patch.object(news_fetcher.settings, "NEWS_API_KEY", "key", create=True), \
          patch.object(news_fetcher.requests, "get", return_value=MagicMock(json=lambda: {"status": "ok", "articles": []})), \
          patch.object(NewsFetcher, "company_names") as names:
-        NewsFetcher(db).fetch_from_newsapi(symbols=["T.TO"], query="TSX stocks")
+        NewsFetcher(db, FakeCache()).fetch_from_newsapi(symbols=["T.TO"], query="TSX stocks")
     names.assert_not_called()
 
 
@@ -97,7 +98,7 @@ def test_score_unscored_scores_only_unscored_articles_and_survives_a_failure(db)
     result = {"normalized_score": 0.5, "label": "positive", "confidence": 0.9, "components": {}}
     analyzer = MagicMock()
     analyzer.analyze_article.side_effect = [RuntimeError("ollama down"), result]
-    fetcher = NewsFetcher(db)
+    fetcher = NewsFetcher(db, FakeCache())
     fetcher.sentiment_analyzer = analyzer
     assert fetcher.score_unscored() == 1
     scored = {a.article_id: a.sentiment_score for a in db.query(NewsArticle)}
@@ -115,10 +116,37 @@ def test_score_unscored_keeps_finished_work_and_stops_on_the_soft_time_limit(db)
     ok = {"normalized_score": 0.1, "label": "neutral", "confidence": 0.5, "components": {}}
     analyzer = MagicMock()
     analyzer.analyze_article.side_effect = [ok, SoftTimeLimitExceeded(), ok]
-    fetcher = NewsFetcher(db)
+    fetcher = NewsFetcher(db, FakeCache())
     fetcher.sentiment_analyzer = analyzer
     with pytest.raises(SoftTimeLimitExceeded):
         fetcher.score_unscored()
     assert analyzer.analyze_article.call_count == 2  # c was never tried
     done = {a.article_id for a in db.query(NewsArticle).filter(NewsArticle.analyzed_at.isnot(None))}
     assert done == {"a"}
+
+
+def test_a_company_name_is_looked_up_once_and_a_failed_lookup_is_not_remembered(db):
+    cache = FakeCache()
+    with yahoo("TELUS Corporation") as y:
+        assert NewsFetcher(db, cache).company_names(["T.TO"]) == {"T.TO": ["TELUS"]}
+        assert NewsFetcher(db, cache).company_names(["T.TO"]) == {"T.TO": ["TELUS"]}  # a later run
+    assert y.call_count == 1
+    assert list(cache.stored) == ["company_name:T.TO"]
+
+    with patch("yfinance.Ticker", side_effect=RuntimeError("offline")):
+        assert NewsFetcher(db, cache).company_names(["ZZZ"]) == {"ZZZ": []}
+    assert "company_name:ZZZ" not in cache.stored
+    with yahoo(None):  # Yahoo answered, but has no name
+        assert NewsFetcher(db, cache).company_names(["ZZZ"]) == {"ZZZ": []}
+    assert "company_name:ZZZ" not in cache.stored
+    with yahoo("Zed Inc") as y:  # Yahoo is back: the next run asks again
+        assert NewsFetcher(db, cache).company_names(["ZZZ"]) == {"ZZZ": ["Zed"]}
+    assert y.call_count == 1
+
+
+def test_a_cache_that_is_down_falls_back_to_yahoo(db):
+    broken = MagicMock()
+    broken.get.side_effect = ConnectionError("redis down")
+    broken.setex.side_effect = ConnectionError("redis down")
+    with yahoo("Telus Corp"):
+        assert NewsFetcher(db, broken).company_names(["T.TO"]) == {"T.TO": ["Telus"]}

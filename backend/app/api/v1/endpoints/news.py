@@ -1,5 +1,5 @@
 """News and sentiment endpoints"""
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import Optional, List
 from datetime import datetime
@@ -185,7 +185,6 @@ def get_top_news(
 @router.post("/fetch", response_model=news_schemas.NewsFetchResponse)
 def fetch_news(
     request: news_schemas.NewsFetchRequest,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     """
@@ -193,7 +192,6 @@ def fetch_news(
 
     Args:
         request: News fetch request
-        background_tasks: Background task handler
         db: Database session
 
     Returns:
