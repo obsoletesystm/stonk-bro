@@ -20,6 +20,21 @@ logger = logging.getLogger(__name__)
 MIN_TRAINING_ROWS = 300
 
 
+def baseline_metrics(y: np.ndarray, target_type: str) -> Dict[str, float]:
+    """What a model must beat: predict a return of zero ("tomorrow is flat") and always say "up".
+
+    A model with a higher rmse than this is worse than not having one. Only returns have a zero
+    forecast that makes sense. A price or direction target gets no baseline, so no comparison.
+    """
+    if target_type != 'returns' or len(y) == 0:
+        return {}
+    return {
+        'baseline_rmse': float(np.sqrt(np.mean(y ** 2))),
+        'baseline_mae': float(np.mean(np.abs(y))),
+        'baseline_direction_accuracy': float(np.mean(y > 0)),
+    }
+
+
 class ModelTrainer:
     """Pipeline for training stock prediction models"""
 
@@ -226,6 +241,13 @@ class ModelTrainer:
 
         # Evaluate on test set
         test_metrics = model.evaluate(X_test_scaled, y_test)
+        # The LSTM scores only the rows after its first sequence, so the baseline uses the same rows
+        test_metrics.update(baseline_metrics(y_test[getattr(model, 'sequence_length', 0):], target_type))
+        if 'baseline_rmse' in test_metrics:
+            test_metrics['beats_baseline'] = test_metrics['rmse'] < test_metrics['baseline_rmse']
+            if not test_metrics['beats_baseline']:
+                logger.warning(f"{symbol} {model_type}: rmse {test_metrics['rmse']:.6f} is no better than "
+                               f"predicting zero ({test_metrics['baseline_rmse']:.6f})")
         logger.info(f"Test metrics: {test_metrics}")
 
         # Save model if requested

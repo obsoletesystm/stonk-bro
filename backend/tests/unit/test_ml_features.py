@@ -66,10 +66,11 @@ class FakeModel:
     def __init__(self):
         self.evaluated_on = None
         self.predicted_on = None
+        self.rmse = 0.01
 
     def evaluate(self, X, y):
         self.evaluated_on = X
-        return {"rmse": 0.01, "r2": 0.0}
+        return {"rmse": self.rmse, "r2": 0.0}
 
     def predict(self, X):
         self.predicted_on = X
@@ -82,11 +83,11 @@ class FakeModel:
         return pd.DataFrame({"feature": cols[:2], "importance": [1.0, 0.5]})
 
 
-def train(db, tmp_path, horizon=1):
-    fake = FakeModel()
+def train(db, tmp_path, horizon=1, fake=None, target_type="returns"):
+    fake = fake or FakeModel()
     trainer = trainer_mod.ModelTrainer(model_dir=str(tmp_path))
     with patch.object(trainer, "train_xgboost", return_value=fake):
-        trainer.train_model(db, "T.TO", model_type="xgboost", days=500, horizon=horizon, target_type="returns")
+        trainer.train_model(db, "T.TO", model_type="xgboost", days=500, horizon=horizon, target_type=target_type)
     return trainer, fake
 
 
@@ -100,6 +101,56 @@ def test_a_year_of_history_is_refused_not_trained_on(db, tmp_path):
         trainer.train_model(db, "T.TO", model_type="xgboost", days=500, horizon=1, target_type="returns")
     fit.assert_not_called()
     assert not list(tmp_path.glob("*"))  # nothing saved
+
+
+def test_the_baseline_is_a_forecast_of_zero_and_always_up():
+    base = trainer_mod.baseline_metrics(np.array([0.1, 0.1, 0.2, -0.2]), "returns")
+    assert base["baseline_rmse"] == pytest.approx(np.sqrt(0.025))
+    assert base["baseline_mae"] == pytest.approx(0.15)
+    assert base["baseline_direction_accuracy"] == 0.75  # up on three days of four
+    assert trainer_mod.baseline_metrics(np.array([100.0, 101.0]), "price") == {}  # no zero forecast for a price
+    assert trainer_mod.baseline_metrics(np.array([]), "returns") == {}
+
+
+@pytest.mark.parametrize("rmse, beats", [(1e-9, True), (1.0, False)])
+def test_a_saved_model_records_the_baseline_and_whether_it_beat_it(db, tmp_path, rmse, beats):
+    fake = FakeModel()
+    fake.rmse = rmse
+    trainer, _ = train(db, tmp_path, fake=fake)
+    meta = metadata(tmp_path)["test_metrics"]
+
+    df = FeatureEngineering.create_all_features(db, "T.TO", 500, 1, "returns")
+    y_test = trainer.prepare_data(df)[5]
+    assert meta["baseline_rmse"] == pytest.approx(np.sqrt(np.mean(y_test ** 2)))
+    assert meta["beats_baseline"] is beats
+
+
+def test_a_sequence_model_is_compared_on_the_rows_it_scored(db, tmp_path):
+    """The LSTM drops the first sequence_length rows, so the baseline must not count them."""
+    fake = FakeModel()
+    fake.sequence_length = 20
+    trainer, _ = train(db, tmp_path, fake=fake)
+    df = FeatureEngineering.create_all_features(db, "T.TO", 500, 1, "returns")
+    y_test = trainer.prepare_data(df)[5]
+    assert metadata(tmp_path)["test_metrics"]["baseline_rmse"] == pytest.approx(np.sqrt(np.mean(y_test[20:] ** 2)))
+
+
+def test_a_price_model_gets_no_baseline_and_no_verdict(db, tmp_path):
+    train(db, tmp_path, target_type="price")
+    meta = metadata(tmp_path)["test_metrics"]
+    assert "baseline_rmse" not in meta and "beats_baseline" not in meta
+
+
+def test_the_baseline_reaches_the_prediction_and_the_model_list(db, tmp_path):
+    fake = FakeModel()
+    fake.rmse = 1.0
+    train(db, tmp_path, fake=fake)
+    service = ps.PredictionService(model_dir=str(tmp_path))
+    with patch.object(service.registry, "load_model", return_value=FakeModel()):
+        served = service.predict(db, "T.TO", "xgboost", "returns", 1)["model_metadata"]
+    listed = service.get_model_info("T.TO")["models"][0]
+    assert served["beats_baseline"] is False and listed["beats_baseline"] is False
+    assert served["test_baseline_rmse"] == listed["test_baseline_rmse"] > 0
 
 
 def metadata(tmp_path):

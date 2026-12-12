@@ -236,7 +236,9 @@ class PredictionService:
             'model_metadata': {
                 'trained_at': model_metadata.get('timestamp'),
                 'test_rmse': model_metadata.get('test_metrics', {}).get('rmse'),
-                'test_r2': model_metadata.get('test_metrics', {}).get('r2')
+                'test_r2': model_metadata.get('test_metrics', {}).get('r2'),
+                'test_baseline_rmse': model_metadata.get('test_metrics', {}).get('baseline_rmse'),
+                'beats_baseline': model_metadata.get('test_metrics', {}).get('beats_baseline')
             }
         }
 
@@ -320,6 +322,8 @@ class PredictionService:
                     'trained_at': m['timestamp'],
                     'test_rmse': m.get('test_metrics', {}).get('rmse'),
                     'test_r2': m.get('test_metrics', {}).get('r2'),
+                    'test_baseline_rmse': m.get('test_metrics', {}).get('baseline_rmse'),
+                    'beats_baseline': m.get('test_metrics', {}).get('beats_baseline'),
                     'n_features': m['n_features']
                 }
                 for m in models
