@@ -44,8 +44,14 @@ def test_over_contributing_is_reported():
 
 
 def test_a_year_missing_from_the_limits_table_is_flagged_not_guessed():
-    r = contribution_room(1990, date(2027, 1, 2), [])
-    assert r["limits_out_of_date"] and r["limits_through"] == 2026 and r["total_limit"] == 109000
+    r = contribution_room(1990, date(2028, 1, 2), [])
+    assert r["limits_out_of_date"] and r["limits_through"] == 2027 and r["total_limit"] == 116500
+
+
+def test_the_2027_limit_is_counted_from_january_first():
+    r = contribution_room(1990, date(2027, 1, 2), [])  # CRA table: 2027 is $7,500
+    assert not r["limits_out_of_date"] and r["annual_limits"][-1] == {"year": 2027, "limit": 7500}
+    assert r["total_limit"] == 109000 + 7500
 
 
 @pytest.fixture
