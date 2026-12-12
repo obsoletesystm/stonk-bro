@@ -155,6 +155,12 @@ class ModelTrainer:
         logger.info("Training LSTM model...")
 
         model = LSTMPredictor(input_size=input_size, **kwargs)
+        # A window is the sequence_length days before a day. The first validation days have none inside
+        # the validation set, so the last training days go in front. Without them a short validation
+        # set has few windows, or a negative count, which fails.
+        seq = model.sequence_length
+        X_val = np.vstack([X_train[-seq:], X_val])
+        y_val = np.concatenate([y_train[-seq:], y_val])
         model.train(X_train, y_train, X_val, y_val, verbose=True)
 
         return model
@@ -240,9 +246,14 @@ class ModelTrainer:
             raise ValueError(f"Unknown model type: {model_type}")
 
         # Evaluate on test set
-        test_metrics = model.evaluate(X_test_scaled, y_test)
-        # The LSTM scores only the rows after its first sequence, so the baseline uses the same rows
-        test_metrics.update(baseline_metrics(y_test[getattr(model, 'sequence_length', 0):], target_type))
+        # The LSTM needs the days before the test set to fill its first windows, then scores the test days only
+        seq = getattr(model, 'sequence_length', 0)
+        X_eval, y_eval = X_test_scaled, y_test
+        if seq:
+            X_eval = np.vstack([np.vstack([X_train_scaled, X_val_scaled])[-seq:], X_test_scaled])
+            y_eval = np.concatenate([np.concatenate([y_train, y_val])[-seq:], y_test])
+        test_metrics = model.evaluate(X_eval, y_eval)
+        test_metrics.update(baseline_metrics(y_test, target_type))
         if 'baseline_rmse' in test_metrics:
             test_metrics['beats_baseline'] = test_metrics['rmse'] < test_metrics['baseline_rmse']
             if not test_metrics['beats_baseline']:
