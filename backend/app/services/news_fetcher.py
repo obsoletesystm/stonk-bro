@@ -20,6 +20,8 @@ from app.utils.text import plain_text
 
 logger = logging.getLogger(__name__)
 
+HISTORY_DAYS = 7  # NewsAPI delivers articles a day or more late, so recent days are recomputed
+
 
 class NewsFetcher:
     """Fetch news from multiple sources"""
@@ -322,10 +324,13 @@ class NewsFetcher:
 
         Args:
             symbol: Stock symbol
-            date: Date to aggregate (defaults to today)
+            date: Date to aggregate. None recomputes each of the last HISTORY_DAYS days.
         """
         if date is None:
-            date = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+            today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+            for days_ago in range(HISTORY_DAYS):
+                self.update_sentiment_history(symbol, today - timedelta(days=days_ago))
+            return
 
         try:
             # Get all articles for this symbol and date
