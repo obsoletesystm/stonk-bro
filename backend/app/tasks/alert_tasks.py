@@ -1,4 +1,6 @@
 """Alert-related Celery tasks"""
+from celery.exceptions import SoftTimeLimitExceeded
+import logging
 import os
 from celery import Task
 from app.celery_app import celery_app
@@ -6,6 +8,8 @@ from app.core.db import SessionLocal
 from app.services.alert_service import AlertService
 from app.services.news_alert_service import NewsAlertService
 from app.utils.discord import send_price_alert_discord, send_news_alert_discord
+
+logger = logging.getLogger(__name__)
 
 
 class DatabaseTask(Task):
@@ -36,12 +40,12 @@ def check_all_alerts_task(self):
     3. Triggers alerts that meet their conditions
     4. Sends email notifications for triggered alerts
     """
-    print("Starting price alert check...")
+    logger.info("Starting price alert check...")
 
     try:
         triggered = AlertService.check_all_active_alerts(self.db, include_news=False)  # check_news_alerts owns news alerts
 
-        print(f"Checked alerts. Triggered: {len(triggered)}")
+        logger.info(f"Checked alerts. Triggered: {len(triggered)}")
 
         # Send notifications for each triggered alert
         for alert_info in triggered:
@@ -64,8 +68,10 @@ def check_all_alerts_task(self):
             "alerts": triggered
         }
 
+    except SoftTimeLimitExceeded:  # the time limit must stop the task, not be reported as an ordinary error
+        raise
     except Exception as e:
-        print(f"Error checking alerts: {e}")
+        logger.exception(f"Error checking alerts: {e}")
         return {
             "status": "error",
             "error": str(e)
@@ -80,14 +86,14 @@ def check_news_alerts_task(self):
     This task runs more frequently than price alerts
     to catch sentiment changes quickly.
     """
-    print("Starting news alert check...")
+    logger.info("Starting news alert check...")
 
     try:
         from app.services.news_alert_service import NewsAlertService
 
         triggered = NewsAlertService.check_all_news_alerts(self.db)
 
-        print(f"Checked news alerts. Triggered: {len(triggered)}")
+        logger.info(f"Checked news alerts. Triggered: {len(triggered)}")
 
         # Send notifications for each triggered alert
         for alert_info in triggered:
@@ -110,8 +116,10 @@ def check_news_alerts_task(self):
             "alerts": triggered
         }
 
+    except SoftTimeLimitExceeded:  # the time limit must stop the task, not be reported as an ordinary error
+        raise
     except Exception as e:
-        print(f"Error checking news alerts: {e}")
+        logger.exception(f"Error checking news alerts: {e}")
         return {
             "status": "error",
             "error": str(e)
@@ -155,11 +163,11 @@ def send_alert_notification_task(
         history_id: Alert history record ID
         alert_type: 'price' or 'news'
     """
-    print(f"Sending {alert_type} notification for alert {alert_id} ({symbol})...")
+    logger.info(f"Sending {alert_type} notification for alert {alert_id} ({symbol})...")
 
     # Nothing can succeed without a webhook, so skip instead of retrying
     if not os.getenv("DISCORD_WEBHOOK_URL"):
-        print("DISCORD_WEBHOOK_URL not set; notification skipped")
+        logger.warning("DISCORD_WEBHOOK_URL not set; notification skipped")
         return {"status": "skipped", "alert_id": alert_id, "reason": "no_webhook"}
 
     try:
@@ -198,5 +206,5 @@ def send_alert_notification_task(
             "alert_type": alert_type
         }
     except Exception as e:
-        print(f"Error sending notification for alert {alert_id}: {e}")
+        logger.exception(f"Error sending notification for alert {alert_id}: {e}")
         raise

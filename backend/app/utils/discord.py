@@ -1,8 +1,11 @@
 """Discord notification utility functions"""
+import logging
 import os
 import requests
 from typing import Optional
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 
 def send_discord_webhook(
@@ -37,14 +40,14 @@ def send_discord_webhook(
         )
 
         if response.status_code in [200, 204]:
-            print(f"Discord webhook sent successfully")
+            logger.info("Discord webhook sent successfully")
             return True
         else:
-            print(f"Discord webhook failed: {response.status_code} - {response.text}")
+            logger.warning(f"Discord webhook failed: {response.status_code} - {response.text}")
             return False
 
     except Exception as e:
-        print(f"Failed to send Discord webhook: {e}")
+        logger.exception(f"Failed to send Discord webhook: {e}")
         return False
 
 
@@ -72,7 +75,7 @@ def send_price_alert_discord(
     """
     webhook_url = os.getenv("DISCORD_WEBHOOK_URL")
     if not webhook_url:
-        print("DISCORD_WEBHOOK_URL not configured in .env")
+        logger.warning("DISCORD_WEBHOOK_URL not configured in .env")
         return False
 
     # Format condition nicely
@@ -163,7 +166,7 @@ def send_news_alert_discord(
     """
     webhook_url = os.getenv("DISCORD_WEBHOOK_URL")
     if not webhook_url:
-        print("DISCORD_WEBHOOK_URL not configured in .env")
+        logger.warning("DISCORD_WEBHOOK_URL not configured in .env")
         return False
 
     # Format condition nicely

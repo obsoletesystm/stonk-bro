@@ -1,4 +1,5 @@
 """Alert service"""
+import logging
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from typing import List, Optional
@@ -9,6 +10,8 @@ import json
 from app.models.alert import Alert, AlertHistory, AlertCondition, AlertStatus
 from app.schemas.alert import AlertCreate, AlertUpdate
 from app.services.news_alert_service import NewsAlertService
+
+logger = logging.getLogger(__name__)
 
 
 class AlertService:
@@ -219,7 +222,7 @@ class AlertService:
                 prev_close = float(hist['Close'].iloc[-2]) if len(hist) > 1 else None
                 volume = float(hist['Volume'].iloc[-1])
             except Exception as e:
-                print(f"Error fetching {symbol} for alerts: {e}")
+                logger.warning(f"Error fetching {symbol} for alerts: {e}")
                 continue
 
             for alert in alerts:
@@ -238,7 +241,7 @@ class AlertService:
                             "type": "price"
                         })
                 except Exception as e:
-                    print(f"Error checking price alert {alert.id}: {e}")
+                    logger.exception(f"Error checking price alert {alert.id}: {e}")
 
         # Check news-based alerts
         if include_news:
@@ -248,6 +251,6 @@ class AlertService:
                     alert_data['type'] = 'news'
                     triggered.append(alert_data)
             except Exception as e:
-                print(f"Error checking news alerts: {e}")
+                logger.exception(f"Error checking news alerts: {e}")
 
         return triggered
