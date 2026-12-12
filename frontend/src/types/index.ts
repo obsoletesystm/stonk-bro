@@ -16,6 +16,9 @@ export interface PortfolioPerformance {
   total_gain_loss: number
   total_gain_loss_percent: number
   holdings_count: number
+  currency: string // the totals are in this currency: USD holdings are converted into it
+  usd_cad_rate?: number | null
+  unconverted_symbols: string[] // USD holdings left out of the totals because no rate was found
   holdings: Holding[]
 }
 
@@ -23,6 +26,7 @@ export interface Holding {
   id: number
   portfolio_id: number
   symbol: string
+  currency?: string // the currency of this row's own prices and values
   shares: number
   average_cost: number
   current_price?: number

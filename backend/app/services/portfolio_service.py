@@ -22,6 +22,15 @@ def _d(x) -> Decimal:
     return Decimal(str(x))
 
 
+# Canadian exchanges. A holding's currency comes from its symbol: holdings do not store one.
+# The Wealthsimple import gives a CAD trade a .TO suffix and leaves a USD trade as the plain US symbol.
+CAD_SUFFIXES = (".TO", ".V", ".CN", ".NE")
+
+
+def currency_of(symbol: str) -> str:
+    return "CAD" if symbol.upper().endswith(CAD_SUFFIXES) else "USD"
+
+
 _SHARES_Q = Decimal("0.00000001")
 _MONEY_Q = Decimal("0.000001")
 
@@ -257,9 +266,25 @@ class PortfolioService:
         total_value = 0.0
         total_cost = 0.0
         holdings_response = []
+        unconverted = []
         quotes = DataFetcher(db, cache)
 
+        # Totals are in CAD, the TFSA's currency. A USD holding is converted at today's rate, so a
+        # currency gain or loss on it is not shown (shortcut: cost is not converted at the rate of its day).
+        usd_cad = None
+        if any(currency_of(h.symbol) == "USD" for h in holdings):
+            try:
+                rate_quote = quotes.fetch_quote_yfinance("USDCAD=X", rate_limit=False)
+                usd_cad = float(rate_quote["close"]) if rate_quote else None
+            except Exception:
+                pass  # no rate: USD holdings are left out of the totals and listed below
+
         for holding in holdings:
+            currency = currency_of(holding.symbol)
+            to_cad = 1.0 if currency == "CAD" else usd_cad
+            if to_cad is None:
+                unconverted.append(holding.symbol)
+
             current_price = None
             try:
                 quote = quotes.fetch_quote_yfinance(holding.symbol, rate_limit=False)
@@ -269,16 +294,19 @@ class PortfolioService:
                 pass  # no price: the holding is counted at cost below and shown without a price
 
             cost = holding.shares * holding.average_cost
-            total_cost += cost
+            if to_cad is not None:
+                total_cost += cost * to_cad
 
             if current_price is None:
                 # Count at cost so a missing price is not a loss, but leave price, value and
                 # gain empty so the row is not mistaken for a priced one that did not move
-                total_value += cost
+                if to_cad is not None:
+                    total_value += cost * to_cad
                 current_value = gain_loss = gain_loss_percent = None
             else:
                 current_value = holding.shares * current_price
-                total_value += current_value
+                if to_cad is not None:
+                    total_value += current_value * to_cad
                 gain_loss = current_value - cost
                 gain_loss_percent = (gain_loss / cost * 100) if cost > 0 else 0.0
 
@@ -286,6 +314,7 @@ class PortfolioService:
                 id=holding.id,
                 portfolio_id=holding.portfolio_id,
                 symbol=holding.symbol,
+                currency=currency,
                 shares=holding.shares,
                 average_cost=holding.average_cost,
                 current_price=current_price,
@@ -308,5 +337,7 @@ class PortfolioService:
             total_gain_loss=total_gain_loss,
             total_gain_loss_percent=total_gain_loss_percent,
             holdings_count=len(holdings),
+            usd_cad_rate=usd_cad,
+            unconverted_symbols=unconverted,
             holdings=holdings_response
         )
