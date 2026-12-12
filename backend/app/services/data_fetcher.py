@@ -10,6 +10,7 @@ import time
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.db import dialect_insert
 from app.models.stock import StockQuote
 
 logger = logging.getLogger(__name__)
@@ -281,10 +282,7 @@ class DataFetcher:
         if not rows:
             return 0
 
-        if self.db.get_bind().dialect.name == "postgresql":
-            from sqlalchemy.dialects.postgresql import insert
-        else:  # SQLite in the tests has the same ON CONFLICT syntax
-            from sqlalchemy.dialects.sqlite import insert
+        insert = dialect_insert(self.db)
 
         values = list(rows.values())
         try:
