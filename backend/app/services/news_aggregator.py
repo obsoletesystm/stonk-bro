@@ -24,6 +24,7 @@ from app.models.sentiment import RawContent, ScrapedSource, SourceType
 from app.services.company_linker import build_matcher, match_aliases
 from app.services.content_processor import extract_symbols, known_symbols
 from app.services.raw_content_store import save_raw_content
+from app.utils.text import plain_text
 
 logger = logging.getLogger(__name__)
 
@@ -181,15 +182,15 @@ class NewsAggregatorService:
         Returns:
             Description text
         """
-        # Try various description fields
+        # Try various description fields; feeds send HTML, the page and the scorer want text
         if hasattr(entry, 'summary') and entry.summary:
-            return entry.summary
+            return plain_text(entry.summary)
 
         if hasattr(entry, 'description') and entry.description:
-            return entry.description
+            return plain_text(entry.description)
 
         if hasattr(entry, 'content') and entry.content:
-            return entry.content[0].get('value', '')
+            return plain_text(entry.content[0].get('value', ''))
 
         return ""
 

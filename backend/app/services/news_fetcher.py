@@ -16,6 +16,7 @@ from app.services.company_linker import ticker_base
 from app.services.sentiment_service import get_sentiment_analyzer
 from app.core.config import settings
 from app.core.db import dialect_insert
+from app.utils.text import plain_text
 
 logger = logging.getLogger(__name__)
 
@@ -169,10 +170,12 @@ class NewsFetcher:
                         published_at
                     )
 
+                    description = plain_text(article.get('description'))  # some sources send HTML
+
                     # Determine related symbols (simple keyword matching)
                     related_symbols = []
                     if symbols:
-                        title_and_desc = f"{article.get('title', '')} {article.get('description', '')}".upper()
+                        title_and_desc = f"{article.get('title', '')} {description}".upper()
                         for symbol in symbols:
                             wanted = [symbol.upper()] + [n.upper() for n in names.get(symbol.upper(), [])]
                             # whole words only: "T.TO" must not match inside "XEQT.TO"
@@ -183,8 +186,8 @@ class NewsFetcher:
                         'article_id': article_id,
                         'source': 'newsapi',
                         'title': article.get('title', ''),
-                        'description': article.get('description', ''),
-                        'content': article.get('content', ''),
+                        'description': description,
+                        'content': plain_text(article.get('content')),
                         'url': article['url'],
                         'image_url': article.get('urlToImage'),
                         'author': article.get('author'),
