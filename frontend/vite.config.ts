@@ -1,9 +1,10 @@
-import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// The version shown in the sidebar comes from package.json: bump it with the frontend image tag
-const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8'))
+// The version shown in the sidebar is the image tag, passed to the image build as
+// --build-arg APP_VERSION=<tag> (the api does the same). Unset it reads "dev" on purpose: a
+// forgotten argument shows up as "vdev", not as a plausible old number.
+const version = process.env.APP_VERSION || 'dev'
 
 export default defineConfig({
   plugins: [react()],
