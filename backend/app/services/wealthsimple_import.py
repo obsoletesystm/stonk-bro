@@ -3,6 +3,7 @@ import csv
 import io
 from collections import Counter
 from datetime import datetime
+from itertools import accumulate
 from typing import Dict, List
 from zoneinfo import ZoneInfo
 
@@ -90,13 +91,33 @@ def import_activities(db: Session, portfolio_id: int, csv_text: str, dry_run: bo
     trades, deposits, skipped = parse(csv_text)
     have = {n for (n,) in db.query(Transaction.notes).filter(
         Transaction.portfolio_id == portfolio_id, Transaction.notes.like(f"{PREFIX}%"))}
-    # A symbol in the file with no holding was removed (or sold out). Its imported transactions are
+    # A symbol in the file with no holding may have been removed by hand. Its imported transactions are then
     # replayed from the file, so the holding comes back and no transaction is counted twice.
     held = {h for (h,) in db.query(PortfolioHolding.symbol).filter(PortfolioHolding.portfolio_id == portfolio_id)}
     gone = {t["symbol"] for t in trades} - held
-    stale = db.query(Transaction).filter(
-        Transaction.portfolio_id == portfolio_id, Transaction.notes.like(f"{PREFIX}%"),
-        Transaction.symbol.in_(gone)).all() if gone else []
+    in_file = {t["key"] for t in trades}
+    past = {}
+    if gone:
+        for t in db.query(Transaction).filter(
+                Transaction.portfolio_id == portfolio_id, Transaction.notes.like(f"{PREFIX}%"),
+                Transaction.symbol.in_(gone)):
+            past.setdefault(t.symbol, []).append(t)
+    # Replaying deletes first, so only do it when nothing can be lost: the file holds every imported
+    # transaction of the symbol, they leave shares over (a sold-out symbol has nothing to bring back), and
+    # no sell in the replay comes before the shares it sells (they may have been added by hand).
+
+    def signed(kind, shares):
+        return shares if kind == TransactionType.BUY else -shares
+
+    def replays(symbol):
+        running = accumulate(signed(t["type"], t["shares"]) for t in trades if t["symbol"] == symbol)
+        return all(round(n, 6) >= 0 for n in running)
+
+    removed = {symbol for symbol, rows in past.items()
+               if round(sum(signed(t.transaction_type, t.shares) for t in rows), 6) > 0}
+    restored = {symbol for symbol in removed
+                if all(t.notes in in_file for t in past[symbol]) and replays(symbol)}
+    stale = [t for symbol in restored for t in past[symbol]]
     have -= {t.notes for t in stale}
     have |= {n for (n,) in db.query(CashMovement.notes).filter(
         CashMovement.portfolio_id == portfolio_id, CashMovement.notes.like(f"{PREFIX}%"))}
@@ -123,7 +144,8 @@ def import_activities(db: Session, portfolio_id: int, csv_text: str, dry_run: bo
               "deposits_to_import": [{"date": d["date"].date().isoformat(), "amount": d["amount"]} for d in new_deposits],
               "already_imported": len(trades) - len(new) + len(deposits) - len(new_deposits) - matched_by_hand,
               "deposits_already_entered_by_hand": matched_by_hand,
-              "restored_symbols": sorted({t["symbol"] for t in new if t["symbol"] in gone and stale}),
+              "restored_symbols": sorted(restored),
+              "not_restored_symbols": sorted(removed - restored),
               "skipped": skipped, "imported": 0, "imported_deposits": 0, "failed": []}
     if dry_run:
         return result

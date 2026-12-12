@@ -26,6 +26,7 @@ export default function CreateAlertModal({ isOpen, onClose }: CreateAlertModalPr
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['alerts'] })
       onClose()
+      setAlertType('price') // the switch must match the condition reset below
       setFormData({
         symbol: '',
         condition: 'PRICE_ABOVE',

@@ -66,7 +66,7 @@ def db():
     StockQuote.__table__.create(engine)
     session = sessionmaker(bind=engine)()
     rng = np.random.default_rng(3)
-    price, today = 40.0, datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
+    price, today = 40.0, datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     for i in range(700):
         price *= 1 + rng.normal(0.0005, 0.01)
         session.add(StockQuote(symbol=SYMBOL, timestamp=today - timedelta(days=699 - i), open=price, high=price * 1.01,

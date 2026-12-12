@@ -4,6 +4,8 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.schemas.portfolio import HoldingCreate
+from app.services.portfolio_service import PortfolioService
 from app.core.db import Base
 from app.models.portfolio import CashMovement, Portfolio, PortfolioHolding, Transaction
 from app.services.wealthsimple_import import import_activities
@@ -122,7 +124,7 @@ def test_a_removed_holding_comes_back_on_reimport_without_duplicate_transactions
     db.query(PortfolioHolding).filter(PortfolioHolding.symbol == "T.TO").delete()
     db.commit()
     r = run(db, both)
-    assert (r["imported"], r["restored_symbols"]) == (1, ["T.TO"])
+    assert (r["imported"], r["restored_symbols"], r["not_restored_symbols"]) == (1, ["T.TO"], [])
     assert {h.symbol: h.shares for h in db.query(PortfolioHolding)} == {"XEQT.TO": 2, "T.TO": 5}
     assert db.query(Transaction).filter(Transaction.symbol == "T.TO").count() == 1
     assert db.query(Transaction).filter(Transaction.symbol == "XEQT.TO").count() == 1
@@ -142,5 +144,55 @@ def test_a_position_sold_to_zero_stays_zero_on_reimport(db):
     run(db, body)
     assert db.query(PortfolioHolding).count() == 0
     r = run(db, body)
-    assert (r["imported"], r["failed"]) == (2, [])
+    assert (r["imported"], r["already_imported"], r["restored_symbols"], r["not_restored_symbols"]) == (0, 2, [], [])
     assert db.query(PortfolioHolding).count() == 0 and db.query(Transaction).count() == 2
+
+
+def history(db):
+    return sorted((t.transaction_date.day, t.transaction_type.value) for t in db.query(Transaction))
+
+
+def test_a_later_export_does_not_erase_the_history_of_a_sold_out_symbol(db):
+    run(db, row(date="2026-10-01") + row(date="2026-10-02", sub="SELL", net="91"))
+    r = run(db, row(date="2026-10-03", qty="3"))
+    assert (r["imported"], r["failed"]) == (1, [])
+    assert history(db) == [(1, "buy"), (2, "sell"), (3, "buy")]
+    assert db.query(PortfolioHolding).one().shares == 3
+
+
+def test_an_overlapping_export_keeps_the_sell_whose_buy_it_does_not_have(db):
+    sell = row(date="2026-10-02", sub="SELL", net="91")
+    run(db, row(date="2026-10-01") + sell)
+    r = run(db, sell + row(date="2026-10-03", qty="3"))
+    assert (r["imported"], r["failed"]) == (1, [])
+    assert history(db) == [(1, "buy"), (2, "sell"), (3, "buy")]
+
+
+def test_a_removed_holding_is_not_replayed_from_part_of_its_history(db):
+    run(db, row(date="2026-10-01", qty="5") + row(date="2026-10-02", sub="SELL", net="91"))
+    db.query(PortfolioHolding).delete()
+    db.commit()
+    r = run(db, row(date="2026-10-02", sub="SELL", net="91"))
+    assert (r["imported"], r["restored_symbols"], r["failed"]) == (0, [], [])
+    assert history(db) == [(1, "buy"), (2, "sell")]
+
+
+def test_a_sell_of_hand_added_shares_is_not_replayed_and_lost(db):
+    PortfolioService.create_holding(db, HoldingCreate(portfolio_id=1, symbol="XEQT.TO", shares=4, average_cost=10))
+    body = row(date="2026-10-01", sub="SELL", net="91") + row(date="2026-10-02", qty="5")
+    run(db, body)
+    db.query(PortfolioHolding).delete()
+    db.commit()
+    r = run(db, body)
+    assert (r["imported"], r["restored_symbols"], r["failed"]) == (0, [], [])
+    assert history(db) == [(1, "sell"), (2, "buy")]
+
+
+def test_an_earlier_buy_missing_from_the_file_is_not_erased(db):
+    later = row(date="2026-10-02", qty="2")
+    run(db, row(date="2026-10-01", qty="5") + later)
+    db.query(PortfolioHolding).delete()
+    db.commit()
+    r = run(db, later)
+    assert (r["imported"], r["restored_symbols"], r["not_restored_symbols"]) == (0, [], ["XEQT.TO"])
+    assert history(db) == [(1, "buy"), (2, "buy")]

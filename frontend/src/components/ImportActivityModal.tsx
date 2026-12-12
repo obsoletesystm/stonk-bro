@@ -19,6 +19,7 @@ interface ImportResult {
   deposits_to_import: { date: string; amount: number }[]
   imported_deposits: number
   restored_symbols: string[]
+  not_restored_symbols: string[]
   deposits_already_entered_by_hand: number
   failed: string[]
 }
@@ -123,6 +124,11 @@ export default function ImportActivityModal({ isOpen, onClose, portfolioId }: Pr
             {result.restored_symbols.length > 0 && (
               <p className="text-gray-700">
                 {result.dry_run ? 'Holdings to bring back' : 'Holdings brought back'}: {result.restored_symbols.join(', ')}.
+              </p>
+            )}
+            {result.not_restored_symbols.length > 0 && (
+              <p className="text-amber-700">
+                Removed holdings this file cannot fully rebuild: {result.not_restored_symbols.join(', ')}. Check their share count, or import an export with their full history.
               </p>
             )}
             {result.deposits_already_entered_by_hand > 0 && (
