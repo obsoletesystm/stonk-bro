@@ -33,7 +33,7 @@ export default function StockSearch() {
 
   const results: StockSearchResult[] = searchResults || []
 
-  const popularStocks = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'TSLA', 'NVDA', 'META', 'BRK.B']
+  const popularStocks = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'TSLA', 'NVDA', 'META', 'BRK-B']
 
   const handleStockClick = (symbol: string) => {
     navigate(`/stock/${symbol}`)

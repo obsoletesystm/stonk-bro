@@ -51,6 +51,7 @@ export const getAlertHistory = (id: number) => api.get(`/alerts/${id}/history`)
 
 // News endpoints
 export const getNews = (params?: any) => api.get('/news/articles', { params })
+export const getNewsStats = (symbol?: string) => api.get('/news/stats', { params: { symbol: symbol || undefined } })
 export const getNewsSentiment = (symbol: string) => api.get(`/news/${symbol}/sentiment`)
 
 // Company name to ticker links proposed by Ollama, waiting for a human to approve them

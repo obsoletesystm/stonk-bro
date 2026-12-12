@@ -10,6 +10,7 @@ import EditHoldingModal from '../components/EditHoldingModal'
 import { getPortfolios, getPortfolioPerformance, createPortfolio, deleteHolding, errorDetail } from '../lib/api'
 import { usePreferences } from '../lib/preferences'
 import type { Portfolio, Holding, PortfolioPerformance } from '../types'
+import { money } from '../lib/format'
 
 function CreatePortfolioForm() {
   const queryClient = useQueryClient()
@@ -118,7 +119,7 @@ export default function Portfolio() {
           <h1 className="text-3xl font-bold text-gray-900">Portfolio</h1>
           <p className="text-gray-600 mt-2">Track your holdings and performance</p>
         </div>
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-3">
           {portfolio && (
             <button
               onClick={() => setIsImportOpen(true)}
@@ -165,14 +166,14 @@ export default function Portfolio() {
         <>
         {/* Overview Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard label={`Total Value (${perf?.currency ?? 'CAD'})`} value={<>${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}</>} icon={DollarSign} />
+          <StatCard label={`Total Value (${perf?.currency ?? 'CAD'})`} value={money(totalValue)} icon={DollarSign} />
 
           <Card>
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-600">Total Gain/Loss</p>
                 <p className={`text-2xl font-bold mt-1 ${totalGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {totalGain >= 0 ? '+' : ''}${totalGain.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  {totalGain >= 0 ? '+' : ''}{money(totalGain)}
                 </p>
                 <p className={`text-sm mt-1 ${totalGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                   {totalGain >= 0 ? '+' : ''}{totalGainPercent.toFixed(2)}%
@@ -186,7 +187,7 @@ export default function Portfolio() {
             </div>
           </Card>
 
-          <StatCard label="Total Cost" value={<>${totalCost.toLocaleString('en-US', { minimumFractionDigits: 2 })}</>} icon={DollarSign} iconClassName="w-8 h-8 text-gray-600" />
+          <StatCard label="Total Cost" value={money(totalCost)} icon={DollarSign} iconClassName="w-8 h-8 text-gray-600" />
 
           <StatCard label="Holdings" value={holdings.length} icon={Percent}>
             <p className="text-sm text-gray-500 mt-1">
@@ -260,11 +261,11 @@ export default function Portfolio() {
                       </td>
                       <td className="py-4 px-4 text-right font-medium text-gray-900">
                         {holding.current_value != null
-                          ? `$${holding.current_value.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+                          ? money(holding.current_value)
                           : '-'}
                       </td>
                       <td className="py-4 px-4 text-right text-gray-600">
-                        ${holding.total_cost?.toLocaleString('en-US', { minimumFractionDigits: 2 }) || '-'}
+                        {holding.total_cost != null ? money(holding.total_cost) : '-'}
                       </td>
                       <td
                         className={`py-4 px-4 text-right font-medium ${
@@ -277,7 +278,7 @@ export default function Portfolio() {
                       >
                         {holding.gain_loss == null
                           ? '-'
-                          : `${holding.gain_loss >= 0 ? '+' : ''}$${holding.gain_loss.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                          : `${holding.gain_loss >= 0 ? '+' : ''}${money(holding.gain_loss)}`}
                       </td>
                       <td
                         className={`py-4 px-4 text-right font-semibold ${
@@ -325,17 +326,17 @@ export default function Portfolio() {
                     <td className="py-4 px-4"></td>
                     <td className="py-4 px-4"></td>
                     <td className="py-4 px-4 text-right text-gray-900">
-                      ${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      {money(totalValue)}
                     </td>
                     <td className="py-4 px-4 text-right text-gray-900">
-                      ${totalCost.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      {money(totalCost)}
                     </td>
                     <td
                       className={`py-4 px-4 text-right ${
                         totalGain >= 0 ? 'text-green-600' : 'text-red-600'
                       }`}
                     >
-                      {totalGain >= 0 ? '+' : ''}${totalGain.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      {totalGain >= 0 ? '+' : ''}{money(totalGain)}
                     </td>
                     <td
                       className={`py-4 px-4 text-right ${

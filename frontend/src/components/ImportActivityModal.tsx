@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Modal from './Modal'
 import { importWealthsimple, errorDetail } from '../lib/api'
+import { money } from '../lib/format'
 
 interface Props {
   isOpen: boolean
@@ -114,8 +115,8 @@ export default function ImportActivityModal({ isOpen, onClose, portfolioId }: Pr
             {result.deposits_to_import.length > 0 && (
               <p className="text-gray-700">
                 {result.dry_run ? 'Deposits to add' : 'Deposits added'}:{' '}
-                {result.deposits_to_import.length} totalling $
-                {result.deposits_to_import.reduce((sum, d) => sum + d.amount, 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                {result.deposits_to_import.length} totalling{' '}
+                {money(result.deposits_to_import.reduce((sum, d) => sum + d.amount, 0))}
                 . They count toward your TFSA contributions.
               </p>
             )}
