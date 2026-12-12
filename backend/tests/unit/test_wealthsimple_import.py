@@ -196,3 +196,14 @@ def test_an_earlier_buy_missing_from_the_file_is_not_erased(db):
     r = run(db, later)
     assert (r["imported"], r["restored_symbols"], r["not_restored_symbols"]) == (0, [], ["XEQT.TO"])
     assert history(db) == [(1, "buy"), (2, "buy")]
+
+
+def test_a_buy_on_top_of_hand_added_shares_is_warned_about(db):
+    PortfolioService.create_holding(db, HoldingCreate(portfolio_id=1, symbol="XEQT.TO", shares=4, average_cost=10))
+    assert run(db, row(qty="4"), dry_run=True)["untracked_symbols"] == ["XEQT.TO"]
+    assert run(db, row(sub="SELL", qty="1"), dry_run=True)["untracked_symbols"] == []  # a sell adds nothing
+
+
+def test_a_buy_on_top_of_imported_shares_is_not_warned_about(db):
+    run(db, row())
+    assert run(db, row() + row(date="2026-11-09", qty="3"), dry_run=True)["untracked_symbols"] == []

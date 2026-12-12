@@ -20,6 +20,7 @@ interface ImportResult {
   imported_deposits: number
   restored_symbols: string[]
   not_restored_symbols: string[]
+  untracked_symbols: string[]
   deposits_already_entered_by_hand: number
   failed: string[]
 }
@@ -124,6 +125,11 @@ export default function ImportActivityModal({ isOpen, onClose, portfolioId }: Pr
             {result.restored_symbols.length > 0 && (
               <p className="text-gray-700">
                 {result.dry_run ? 'Holdings to bring back' : 'Holdings brought back'}: {result.restored_symbols.join(', ')}.
+              </p>
+            )}
+            {result.untracked_symbols.length > 0 && (
+              <p className="text-amber-700">
+                {result.untracked_symbols.join(', ')}: some shares you hold are not in the trade history (added or edited by hand). Buys in this file are added on top. If they are the same shares, remove the holding before importing.
               </p>
             )}
             {result.not_restored_symbols.length > 0 && (

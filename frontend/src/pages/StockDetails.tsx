@@ -410,7 +410,7 @@ export default function StockDetails() {
       </Card>
 
       {/* Modals */}
-      <CreateAlertModal isOpen={isAlertModalOpen} onClose={() => setIsAlertModalOpen(false)} />
+      <CreateAlertModal isOpen={isAlertModalOpen} onClose={() => setIsAlertModalOpen(false)} symbol={symbol} />
 
       {portfolioId && (
         <AddHoldingModal
