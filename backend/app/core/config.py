@@ -10,7 +10,6 @@ class Settings(BaseSettings):
     APP_NAME: str = "Stonk Bro"
     VERSION: str = "0.1.0"
     ENVIRONMENT: str = "development"
-    LOG_LEVEL: str = "info"
 
     # Browser origins allowed to call the API (comma separated)
     CORS_ORIGINS: str = "http://localhost:3000,http://stonks.local"
@@ -36,19 +35,12 @@ class Settings(BaseSettings):
     # qwen2.5:3b answers an empty list for company extraction; llama3.2:3b does not
     OLLAMA_EXTRACT_MODEL: str = "llama3.2:3b"
 
-    # TFSA Settings
-    TFSA_BIRTH_YEAR: int = 1990
-    TFSA_INITIAL_CONTRIBUTION_ROOM: int = 95000
-
     # Email/SMTP (for alerts)
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
     SMTP_USER: Optional[str] = None
     SMTP_PASSWORD: Optional[str] = None
     ALERT_EMAIL: Optional[str] = None
-
-    # Rate Limiting
-    API_RATE_LIMIT: int = 100  # requests per minute
 
     # Caching
     CACHE_TTL_HISTORICAL: int = 86400  # 24 hours for historical data

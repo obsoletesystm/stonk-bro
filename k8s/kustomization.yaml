@@ -26,6 +26,7 @@ resources:
   - redis-deployment.yaml
   - api-deployment.yaml
   - worker-deployment.yaml
+  - worker-slow-deployment.yaml
   - frontend-deployment.yaml
   - collector-cronjob.yaml
   - scheduled-jobs.yaml

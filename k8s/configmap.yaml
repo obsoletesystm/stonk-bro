@@ -6,9 +6,6 @@ metadata:
 data:
   REDIS_URL: "redis://redis:6379"
   ENVIRONMENT: "production"
-  LOG_LEVEL: "info"
-  TFSA_BIRTH_YEAR: "1990"
-  TFSA_INITIAL_CONTRIBUTION_ROOM: "95000"
   OLLAMA_URL: "http://ollama.ollama.svc.cluster.local:11434"
   OLLAMA_MODEL: "qwen2.5:3b"
   OLLAMA_EXTRACT_MODEL: "llama3.2:3b"
