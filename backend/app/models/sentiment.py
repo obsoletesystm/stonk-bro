@@ -1,7 +1,7 @@
 """Sentiment data models for social media scraping and analysis"""
 from sqlalchemy import (
     Column, String, Text, Integer, BigInteger, Float, Boolean,
-    DateTime, ForeignKey, Index, Enum as SQLEnum
+    DateTime, ForeignKey, Index, JSON, Enum as SQLEnum
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -195,3 +195,15 @@ class CompanyAlias(Base):
 
     def __repr__(self):
         return f"<CompanyAlias {self.alias!r} -> {self.symbol} ({self.status})>"
+
+
+class CollectionRun(Base):
+    """One run of the news collection task, for the history on the Settings page."""
+    __tablename__ = "collection_runs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    ran_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    status = Column(String(10), nullable=False)  # success, skipped or failed
+    new_items = Column(Integer, nullable=False, default=0)
+    feeds = Column(JSON, nullable=False, default=list)  # [{"name", "new", "error"}]
+    error = Column(Text, nullable=True)

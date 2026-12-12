@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, Calculator, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { Bell, Calculator, Newspaper, SlidersHorizontal, Trash2 } from 'lucide-react'
 import Card from '../components/Card'
 import Loader from '../components/Loader'
 import StatCard from '../components/StatCard'
@@ -17,6 +17,7 @@ import {
 import { usePreferences } from '../lib/preferences'
 import type { Portfolio } from '../types'
 import { money } from '../lib/format'
+import CollectionSettings from '../components/CollectionSettings'
 
 const input = 'px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
 const button =
@@ -283,9 +284,10 @@ function PreferenceSettings() {
 }
 
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState<'tfsa' | 'notifications' | 'preferences'>('tfsa')
+  const [activeTab, setActiveTab] = useState<'tfsa' | 'collection' | 'notifications' | 'preferences'>('tfsa')
   const tabs = [
     { id: 'tfsa' as const, label: 'TFSA Room', icon: Calculator },
+    { id: 'collection' as const, label: 'News Collection', icon: Newspaper },
     { id: 'notifications' as const, label: 'Notifications', icon: Bell },
     { id: 'preferences' as const, label: 'Preferences', icon: SlidersHorizontal },
   ]
@@ -314,6 +316,7 @@ export default function Settings() {
         </div>
         <div className="lg:col-span-3">
           {activeTab === 'tfsa' && <TFSASettings />}
+          {activeTab === 'collection' && <CollectionSettings />}
           {activeTab === 'notifications' && <NotificationSettings />}
           {activeTab === 'preferences' && <PreferenceSettings />}
         </div>

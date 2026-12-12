@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from app.celery_app import celery_app
 from app.core.config import settings
 from app.core.db import SessionLocal
+from app.models.sentiment import CollectionRun
 
 logger = get_task_logger(__name__)
 
@@ -35,6 +36,16 @@ class DatabaseTask(Task):
         if self._db is not None:
             self._db.close()
             self._db = None
+
+
+def _record_run(db, status: str, feeds: Optional[List[dict]] = None, error: Optional[str] = None) -> None:
+    """Save one line of collection history. Never raises: the history must not fail the collection."""
+    try:
+        db.rollback()  # a failed collection can leave the session unusable
+        db.add(CollectionRun(status=status, feeds=feeds or [], new_items=sum(f["new"] for f in feeds or []), error=error))
+        db.commit()
+    except Exception:
+        logger.exception("Could not save the collection run")
 
 
 @celery_app.task(
@@ -170,6 +181,7 @@ def collect_news_content_task(
 
         if not results:
             logger.warning("No feeds parsed")
+            _record_run(self.db, "skipped", error="no active sources")
             return {"status": "skipped", "reason": "no_active_sources"}
 
         # Aggregate statistics
@@ -181,6 +193,11 @@ def collect_news_content_task(
             f"News collection complete. Articles: {total_articles}, "
             f"Skipped: {total_skipped}, Filtered: {total_filtered}"
         )
+
+        _record_run(self.db, "success", [
+            {"name": name, "new": s.get('articles_scraped', 0), "error": s.get('error')}
+            for name, s in results.items()
+        ])
 
         return {
             "status": "success",
@@ -194,6 +211,7 @@ def collect_news_content_task(
 
     except Exception as e:
         logger.error(f"News collection failed: {e}", exc_info=True)
+        _record_run(self.db, "failed", error=str(e)[:500])
         raise
 
 
