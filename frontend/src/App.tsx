@@ -9,6 +9,7 @@ import Alerts from './pages/Alerts'
 import News from './pages/News'
 import Aliases from './pages/Aliases'
 import Settings from './pages/Settings'
+import Learn from './pages/Learn'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -34,6 +35,7 @@ function App() {
             <Route path="news" element={<News />} />
             <Route path="aliases" element={<Aliases />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="learn" element={<Learn />} />
           </Route>
         </Routes>
       </BrowserRouter>

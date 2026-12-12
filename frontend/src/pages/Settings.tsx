@@ -169,7 +169,7 @@ function TFSASettings() {
             </div>
           )}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <StatCard label="Contribution room" value={money(r.contribution_room)} icon={Calculator} />
+            <StatCard label="Contribution room" term="tfsaRoom" value={money(r.contribution_room)} icon={Calculator} />
             <StatCard label="Total limit" value={money(r.total_limit)} icon={Calculator}>
               <p className="text-sm text-gray-500 mt-1">{r.years_eligible} years from {r.first_eligible_year}</p>
             </StatCard>

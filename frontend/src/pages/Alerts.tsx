@@ -98,7 +98,7 @@ export default function Alerts() {
 
       {/* Overview Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <StatCard label="Active Alerts" value={activeCount} icon={Bell} iconClassName="w-8 h-8 text-green-600" />
+        <StatCard label="Active Alerts" term="alert" value={activeCount} icon={Bell} iconClassName="w-8 h-8 text-green-600" />
 
         <StatCard label="Triggered" value={triggeredCount} icon={BellOff} valueClassName="text-2xl font-bold text-orange-600 mt-1" iconClassName="w-8 h-8 text-orange-600" />
 

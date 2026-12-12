@@ -17,6 +17,7 @@ import {
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import Card from '../components/Card'
 import StatCard from '../components/StatCard'
+import Term from '../components/Term'
 import Loader from '../components/Loader'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AddHoldingModal from '../components/AddHoldingModal'
@@ -190,18 +191,18 @@ export default function StockDetails() {
 
       {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <StatCard label="Volume" value={quote.volume.toLocaleString()} icon={Activity} valueClassName="text-xl font-bold text-gray-900 mt-1" />
+        <StatCard label="Volume" term="volume" value={quote.volume.toLocaleString()} icon={Activity} valueClassName="text-xl font-bold text-gray-900 mt-1" />
 
         {quote.market_cap ? (
-          <StatCard label="Market Cap" value={<>${(quote.market_cap / 1e9).toFixed(2)}B</>} icon={Building2} valueClassName="text-xl font-bold text-gray-900 mt-1" />
+          <StatCard label="Market Cap" term="marketCap" value={<>${(quote.market_cap / 1e9).toFixed(2)}B</>} icon={Building2} valueClassName="text-xl font-bold text-gray-900 mt-1" />
         ) : null}
 
         {quote.pe_ratio ? (
-          <StatCard label="P/E Ratio" value={quote.pe_ratio.toFixed(2)} icon={DollarSign} valueClassName="text-xl font-bold text-gray-900 mt-1" />
+          <StatCard label="P/E Ratio" term="peRatio" value={quote.pe_ratio.toFixed(2)} icon={DollarSign} valueClassName="text-xl font-bold text-gray-900 mt-1" />
         ) : null}
 
         {quote.dividend_yield ? (
-          <StatCard label="Dividend Yield" value={<>{(quote.dividend_yield * 100).toFixed(2)}%</>} icon={Percent} valueClassName="text-xl font-bold text-gray-900 mt-1" />
+          <StatCard label="Dividend Yield" term="dividendYield" value={<>{(quote.dividend_yield * 100).toFixed(2)}%</>} icon={Percent} valueClassName="text-xl font-bold text-gray-900 mt-1" />
         ) : null}
       </div>
 
@@ -272,7 +273,7 @@ export default function StockDetails() {
         {/* AI Predictions: shown only when a model has produced one */}
         {(isLoadingPrediction || prediction) && (
         <div>
-          <Card title="AI Prediction">
+          <Card title="AI Prediction" action={<Term name="prediction" />}>
             {isLoadingPrediction ? (
               <div className="py-12">
                 <Loader />
@@ -377,7 +378,10 @@ export default function StockDetails() {
 
             <div className="flex items-center justify-between p-6 bg-gradient-to-r from-gray-50 to-white rounded-lg border border-gray-200">
               <div>
-                <p className="text-sm font-medium text-gray-600 mb-1">Average Sentiment</p>
+                <p className="text-sm font-medium text-gray-600 mb-1">
+                  Average Sentiment
+                  <Term name="sentiment" />
+                </p>
                 <div className="flex items-center space-x-3">
                   <span className="text-3xl font-bold text-gray-900">
                     {sentiment.avg_sentiment.toFixed(3)}

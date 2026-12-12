@@ -8,6 +8,7 @@ import {
   Newspaper,
   Link2,
   Settings as SettingsIcon,
+  GraduationCap,
   TrendingUp,
   Menu,
   X,
@@ -20,6 +21,7 @@ const navigation = [
   { name: 'Alerts', to: '/alerts', icon: Bell },
   { name: 'News', to: '/news', icon: Newspaper },
   { name: 'Aliases', to: '/aliases', icon: Link2 },
+  { name: 'Learn', to: '/learn', icon: GraduationCap },
   { name: 'Settings', to: '/settings', icon: SettingsIcon },
 ]
 
