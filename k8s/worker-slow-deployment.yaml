@@ -1,0 +1,29 @@
+# Runs the slow Ollama tasks (see SLOW_TASKS in backend/app/celery_app.py) so they cannot
+# fill the default worker and delay alert checks and price fetches.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-slow
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: worker-slow}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: stonk-bro, component: worker-slow}
+  template:
+    metadata:
+      labels: {app: stonk-bro, component: worker-slow}
+    spec:
+      containers:
+        - name: worker
+          image: localhost:30500/stonk-bro/api
+          imagePullPolicy: IfNotPresent
+          command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=info", "--concurrency=1", "-Q", "slow", "-n", "slow@%h"]
+          envFrom:
+            - secretRef: {name: stonk-bro-secrets}
+            - configMapRef: {name: stonk-bro-config}
+          resources:
+            requests: {memory: 256Mi, cpu: 50m}
+            limits: {memory: 2Gi, cpu: "1"}

@@ -540,13 +540,7 @@ curl "http://localhost:8000/api/v1/indicators/TSLA/bollinger?period=20&std=3"
 
 ## Testing
 
-Test data can be generated using the test data script:
-
-```bash
-python scripts/generate_test_data.py
-```
-
-This creates 250 days of realistic mock data for AAPL, MSFT, GOOGL, TSLA, and NVDA.
+Use real prices, loaded with `python scripts/fetch_historical_data.py`. The old generator that wrote random prices is gone: it wrote to the same table as real data.
 
 ## Future Enhancements
 
