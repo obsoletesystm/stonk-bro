@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 import redis
 import json
 import time
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -19,6 +20,21 @@ logger = logging.getLogger(__name__)
 def complete_rows(hist):
     """Drop Yahoo rows with a blank value: one would fail the whole load, or be saved as NaN."""
     return hist if hist.empty else hist.dropna(subset=["Open", "High", "Low", "Close", "Volume"])
+
+
+def require_price(symbol: str) -> None:
+    """Refuse a symbol Yahoo has no price for: a typo, or a Toronto stock typed without .TO, would be
+    saved, treated as a US listing and never priced or alerted on."""
+    try:
+        # 5 days, not 1: a thinly traded stock can go a day without a trade
+        found = not complete_rows(yf.Ticker(symbol.upper()).history(period="5d")).empty
+    except Exception as e:
+        logger.warning(f"Error checking symbol {symbol}: {e}")
+        found = False
+    if not found:
+        raise HTTPException(status_code=422, detail=(
+            f"No price found for {symbol.upper()}. Toronto stocks need .TO, for example SHOP.TO. "
+            "If the symbol is right, Yahoo may be unavailable: try again."))
 
 
 class DataFetcher:

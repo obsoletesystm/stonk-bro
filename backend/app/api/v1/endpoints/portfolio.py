@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.core.db import get_db
 from app.models.portfolio import CashMovement, Portfolio
+from app.services.data_fetcher import require_price
 from app.services.portfolio_service import PortfolioService
 from app.services.wealthsimple_import import import_activities
 from app.tasks.data_tasks import queue_history_if_missing
@@ -203,6 +204,7 @@ def create_holding(
     }
     ```
     """
+    require_price(holding.symbol)
     created = PortfolioService.create_holding(
         db, HoldingCreate(portfolio_id=portfolio_id, **holding.model_dump())
     )

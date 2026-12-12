@@ -7,6 +7,7 @@ from typing import List, Optional
 
 from app.core.db import get_db
 from app.services.alert_service import AlertService
+from app.services.data_fetcher import require_price
 from app.services.news_alert_service import NewsAlertService
 from app.schemas.alert import (
     AlertCreate,
@@ -48,6 +49,7 @@ def create_alert(
     - **threshold_value**: Threshold value for the condition
     - **message**: Optional custom message for the alert
     """
+    require_price(alert.symbol)
     return AlertService.create_alert(db, alert)
 
 
