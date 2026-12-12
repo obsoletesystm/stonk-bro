@@ -11,6 +11,9 @@ from app.models.news import SentimentHistory
 
 logger = logging.getLogger(__name__)
 
+# NewsAPI articles are already over a day old when they arrive: a one day window never sees them
+NEWS_WINDOW_DAYS = 2
+
 
 class NewsAlertService:
     """Service for checking and triggering news-based alerts"""
@@ -41,15 +44,15 @@ class NewsAlertService:
             return current_sentiment < alert.threshold_value
 
         elif alert.condition == AlertCondition.SENTIMENT_CHANGE:
-            # Check sentiment change over last 24 hours
-            yesterday = datetime.now() - timedelta(days=1)
-
-            # Get sentiment from 24 hours ago
+            # Compare with the newest day before the window the current figure covers. Quiet days
+            # have no row, so it is not always the same number of days back.
+            today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+            window_start = today - timedelta(days=NEWS_WINDOW_DAYS)
             prev_history = db.query(SentimentHistory).filter(
                 SentimentHistory.symbol == alert.symbol,
-                SentimentHistory.date >= yesterday.replace(hour=0, minute=0, second=0),
-                SentimentHistory.date < yesterday.replace(hour=23, minute=59, second=59)
-            ).first()
+                SentimentHistory.date >= window_start - timedelta(days=7),
+                SentimentHistory.date < window_start
+            ).order_by(SentimentHistory.date.desc()).first()
 
             if not prev_history or prev_history.avg_sentiment is None:
                 # No previous data, can't detect change
@@ -77,7 +80,7 @@ class NewsAlertService:
             avg_daily_articles = sum(h.total_articles for h in history_records) / len(history_records)
 
             # threshold_value represents the multiplier (e.g., 2.0 for 2x normal volume)
-            return article_count >= (avg_daily_articles * alert.threshold_value)
+            return article_count / NEWS_WINDOW_DAYS >= (avg_daily_articles * alert.threshold_value)
 
         return False
 
@@ -158,8 +161,7 @@ class NewsAlertService:
 
         # Get current sentiment data
         try:
-            # Get sentiment for last 24 hours
-            summary = NewsService.get_sentiment_summary(db, symbol, days=1)
+            summary = NewsService.get_sentiment_summary(db, symbol, days=NEWS_WINDOW_DAYS)
 
             current_sentiment = summary.get('avg_sentiment', 0.0)
             article_count = summary.get('total_articles', 0)
@@ -177,7 +179,7 @@ class NewsAlertService:
                     ):
                         # Get recent articles for context
                         recent_articles = NewsService.get_recent_news(
-                            db, symbols=[symbol], hours=24, limit=5
+                            db, symbols=[symbol], hours=24 * NEWS_WINDOW_DAYS, limit=5
                         )
 
                         details = {

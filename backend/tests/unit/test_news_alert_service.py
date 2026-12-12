@@ -43,10 +43,13 @@ def test_sentiment_above_and_below_are_strict(db):
     assert check(db, below, -0.51, 3) and not check(db, below, -0.5, 3)
 
 
-def test_sentiment_change_compares_with_yesterday_in_either_direction(db):
+def test_sentiment_change_compares_with_the_newest_day_before_the_window(db):
     a = alert(db, AlertCondition.SENTIMENT_CHANGE, 0.3)
     assert not check(db, a, 0.9, 5)  # no history yet: nothing to compare with
-    history(db, 1, avg=0.5)
+    history(db, 1, avg=0.9)
+    assert not check(db, a, 0.1, 5)  # yesterday is part of the current figure, not something to compare with
+    history(db, 6, avg=-1.0)         # older than the row below, so not used
+    history(db, 3, avg=0.5)
     assert check(db, a, 0.85, 5)     # +0.35
     assert check(db, a, 0.15, 5)     # -0.35: a drop counts too
     assert not check(db, a, 0.6, 5)  # +0.1
@@ -54,7 +57,7 @@ def test_sentiment_change_compares_with_yesterday_in_either_direction(db):
 
 def test_sentiment_change_ignores_a_day_with_no_average(db):
     a = alert(db, AlertCondition.SENTIMENT_CHANGE, 0.3)
-    history(db, 1, avg=None)
+    history(db, 3, avg=None)
     assert not check(db, a, 0.9, 5)
 
 
@@ -64,8 +67,8 @@ def test_volume_spike_needs_three_days_of_baseline(db):
     history(db, 2, total=10)
     assert not check(db, a, 100, 100)  # two days is not a baseline
     history(db, 3, total=10)
-    assert check(db, a, 20, 20)        # exactly 2x the 10 a day average
-    assert not check(db, a, 19, 19)
+    assert check(db, a, 40, 40)        # 40 in the two day window is exactly 2x the 10 a day average
+    assert not check(db, a, 39, 39)
 
 
 def test_volume_spike_ignores_days_older_than_a_week(db):
@@ -73,7 +76,7 @@ def test_volume_spike_ignores_days_older_than_a_week(db):
     for d in (1, 2, 3):
         history(db, d, total=10)
     history(db, 30, total=1000)  # too old to count
-    assert check(db, a, 20, 20)
+    assert check(db, a, 40, 40)
 
 
 def summary(avg, total):

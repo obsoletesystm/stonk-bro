@@ -5,6 +5,7 @@ from typing import List, Optional
 from app.celery_app import celery_app
 from app.core.config import settings
 from app.core.db import SessionLocal
+from app.services.content_processor import known_symbols
 from app.services.news_fetcher import NewsFetcher
 from app.services.data_fetcher import DataFetcher
 
@@ -98,7 +99,7 @@ def fetch_news_task(self, symbols: Optional[List[str]] = None, days: int = 1):
 @celery_app.task(bind=True)
 def update_sentiment_history_task(self):
     """
-    Update sentiment history for all portfolio holdings
+    Update sentiment history for held stocks and stocks with alerts
 
     This task aggregates sentiment data daily for historical tracking.
     """
@@ -107,16 +108,15 @@ def update_sentiment_history_task(self):
         logger.info("Starting sentiment history update task")
 
         fetcher = NewsFetcher(db)
-        data_fetcher = DataFetcher(db)
 
-        # Get all symbols from portfolios
-        symbols = data_fetcher.get_symbols_from_portfolios()
+        # Alerts too: "sentiment change" and "volume spike" read this history, held or not
+        symbols = sorted(known_symbols(db))
 
         if not symbols:
-            logger.warning("No symbols found in portfolios")
+            logger.warning("No held or alerted symbols")
             return {
                 'status': 'skipped',
-                'reason': 'No symbols in portfolios',
+                'reason': 'No held or alerted symbols',
                 'symbols_processed': 0
             }
 
