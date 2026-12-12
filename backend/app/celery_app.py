@@ -21,12 +21,13 @@ celery_app.conf.update(
     worker_max_tasks_per_child=1000,
 )
 
-# Tasks that wait on Ollama for minutes go to their own queue and worker (k8s/worker-slow-deployment.yaml),
+# Tasks that take minutes (waiting on Ollama, training models) go to their own queue and worker (k8s/worker-slow-deployment.yaml),
 # so they cannot fill the default worker and delay alert checks and price fetches.
 SLOW_TASKS = [
     'process_unprocessed_content',
     'app.tasks.news_tasks.score_news_task',
     'app.tasks.news_tasks.analyze_sentiment_batch_task',
+    'app.tasks.ml_tasks.train_model_task',
 ]
 celery_app.conf.task_routes = {name: {'queue': 'slow'} for name in SLOW_TASKS}
 
