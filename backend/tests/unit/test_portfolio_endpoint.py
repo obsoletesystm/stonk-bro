@@ -50,3 +50,13 @@ def test_add_holding_without_portfolio_id_in_body(client):
 def test_add_holding_to_missing_portfolio_is_404(client):
     r = client.post("/portfolio/99/holdings", json={"symbol": "AAPL", "shares": 1, "average_cost": 2})
     assert r.status_code == 404
+
+
+def test_listing_holdings_returns_them_without_asking_yahoo(client):
+    client.post("/portfolio/1/holdings", json={"symbol": "AAPL", "shares": 10, "average_cost": 150.5})
+    with patch("yfinance.Ticker", side_effect=AssertionError("must not call Yahoo")):
+        r = client.get("/portfolio/1/holdings")
+    assert r.status_code == 200
+    (row,) = r.json()
+    assert (row["symbol"], row["shares"], row["current_price"]) == ("AAPL", 10, None)  # prices come from /performance
+    assert client.get("/portfolio/99/holdings").status_code == 404

@@ -2,6 +2,7 @@
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -20,6 +21,12 @@ def ticker(closes, info=None):
         index=pd.date_range("2026-12-10", periods=len(closes)),
     ) if closes else pd.DataFrame()
     return t
+
+
+@pytest.fixture(autouse=True)
+def no_real_redis():
+    with patch.object(stocks, "_redis", return_value=FakeRedis()):
+        yield
 
 
 def test_quote_has_change_since_previous_close_and_metrics():
@@ -46,3 +53,50 @@ def test_search_maps_yahoo_quotes():
     with patch.object(stocks.yf, "Search", return_value=search):
         body = client.get("/stocks/search/apple").json()
     assert body == {"results": [{"symbol": "AAPL", "name": "Apple Inc.", "exchange": "NASDAQ", "type": "Equity"}]}
+
+
+class FakeRedis:
+    def __init__(self, broken=False):
+        self.stored, self.broken = {}, broken
+
+    def get(self, key):
+        if self.broken:
+            raise ConnectionError("redis down")
+        return self.stored.get(key)
+
+    def setex(self, key, ttl, value):
+        if self.broken:
+            raise ConnectionError("redis down")
+        self.stored[key] = value
+
+
+def test_a_quote_is_looked_up_once_per_cache_window():
+    t = ticker([100.0, 110.0], {"longName": "Acme"})
+    fake = FakeRedis()
+    with patch.object(stocks.yf, "Ticker", return_value=t) as make, patch.object(stocks, "_redis", return_value=fake):
+        first = client.get("/stocks/quote/acme").json()
+        again = client.get("/stocks/quote/ACME").json()
+    assert first == again and again["price"] == 110.0
+    assert make.call_count == 1 and list(fake.stored) == ["stock_page_quote:ACME"]
+
+
+def test_a_missing_symbol_is_not_cached():
+    fake = FakeRedis()
+    with patch.object(stocks.yf, "Ticker", return_value=ticker([])), patch.object(stocks, "_redis", return_value=fake):
+        assert client.get("/stocks/quote/nope").status_code == 404
+    assert fake.stored == {}
+
+
+def test_a_quote_still_works_with_the_cache_down():
+    t = ticker([100.0, 110.0], {"longName": "Acme"})
+    with patch.object(stocks.yf, "Ticker", return_value=t), patch.object(stocks, "_redis", return_value=FakeRedis(broken=True)):
+        assert client.get("/stocks/quote/acme").json()["price"] == 110.0
+
+
+def test_history_rejects_a_period_or_interval_yahoo_does_not_know():
+    with patch.object(stocks.yf, "Ticker") as make:
+        assert client.get("/stocks/history/acme?period=forever").status_code == 400
+        assert client.get("/stocks/history/acme?interval=2d").status_code == 400
+    make.assert_not_called()
+    with patch.object(stocks.yf, "Ticker", return_value=ticker([100.0, 101.0])):
+        assert client.get("/stocks/history/acme?period=5d&interval=30m").status_code == 200
