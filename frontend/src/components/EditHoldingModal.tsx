@@ -48,13 +48,13 @@ export default function EditHoldingModal({ holding, onClose }: Props) {
           <label htmlFor="edit-shares" className="block text-sm font-medium text-gray-700 mb-1">
             Number of Shares
           </label>
-          <input id="edit-shares" type="number" step="0.001" min="0" required value={shares} onChange={(e) => setShares(e.target.value)} className={input} />
+          <input id="edit-shares" type="number" step="any" min="0" required value={shares} onChange={(e) => setShares(e.target.value)} className={input} />
         </div>
         <div>
           <label htmlFor="edit-cost" className="block text-sm font-medium text-gray-700 mb-1">
             Average Cost per Share
           </label>
-          <input id="edit-cost" type="number" step="0.01" min="0" required value={cost} onChange={(e) => setCost(e.target.value)} className={input} />
+          <input id="edit-cost" type="number" step="any" min="0" required value={cost} onChange={(e) => setCost(e.target.value)} className={input} />
         </div>
         {save.error && (
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
