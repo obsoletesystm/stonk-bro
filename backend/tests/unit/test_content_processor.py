@@ -188,3 +188,12 @@ def test_ticker_base_is_the_news_name_of_a_suffixed_listing_of_four_or_more_lett
     from app.services.company_linker import ticker_base
     assert ticker_base("xeqt.to") == "XEQT"
     assert [ticker_base(s) for s in ("AAPL", "T.TO", "RY.TO", "BRK.B")] == [None, None, None, None]
+
+
+def test_a_cashtag_in_one_row_does_not_turn_a_plain_word_in_a_later_row_into_a_stock(db):
+    add_row(db, "AI chip stocks surge")   # older, processed second
+    add_row(db, "$AI is a meme")          # newest first: processed first, in the same batch
+    a = analyzer(GOOD)
+    process_unprocessed(db, a)
+    assert a.analyze_text.call_count == 1  # only the cashtag row was scored
+    assert db.query(ContentStockMention).count() == 1

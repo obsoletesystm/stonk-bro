@@ -8,7 +8,7 @@ import yfinance as yf
 import json
 
 from app.models.alert import Alert, AlertHistory, AlertCondition, AlertStatus
-from app.schemas.alert import AlertCreate, AlertUpdate
+from app.schemas.alert import AlertCreate, AlertUpdate, check_threshold
 from app.services.news_alert_service import NewsAlertService
 
 logger = logging.getLogger(__name__)
@@ -63,12 +63,19 @@ class AlertService:
 
     @staticmethod
     def update_alert(db: Session, alert_id: int, alert_update: AlertUpdate) -> Optional[Alert]:
-        """Update an alert"""
+        """Update an alert. Raises ValueError if the threshold does not fit the condition."""
         db_alert = AlertService.get_alert(db, alert_id)
         if not db_alert:
             return None
 
         update_data = alert_update.model_dump(exclude_unset=True)
+        # The new threshold must fit the condition the alert will have after this update
+        condition = update_data.get('condition', db_alert.condition)
+        threshold = update_data.get('threshold_value', db_alert.threshold_value)
+        if condition is None or threshold is None:
+            raise ValueError("condition and threshold_value cannot be empty")
+        check_threshold(condition, threshold)
+
         for field, value in update_data.items():
             setattr(db_alert, field, value)
 

@@ -6,8 +6,9 @@ Room = every annual limit since you were first eligible
        + withdrawals made in earlier calendar years (they come back each January 1).
 A withdrawal this year does NOT restore room yet.
 """
-from datetime import date
-from typing import Dict, Iterable, List, Tuple
+from datetime import date, datetime, timezone
+from typing import Dict, Iterable, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 # CRA annual TFSA dollar limits. https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/tax-free-savings-account/contributions.html
 # Add the new year each January. Years missing here are never guessed: see `limits_through`.
@@ -21,6 +22,12 @@ TFSA_ANNUAL_LIMITS: Dict[int, int] = {
 
 # (kind, amount, date)
 Movement = Tuple[str, float, date]
+
+
+def today_in_toronto(now: Optional[datetime] = None) -> date:
+    """Today's date in Toronto. The server clock is UTC, which is already the next day from 7 pm
+    Toronto time, and the TFSA year turns over at midnight there."""
+    return (now or datetime.now(timezone.utc)).astimezone(ZoneInfo("America/Toronto")).date()
 
 
 def contribution_room(birth_year: int, today: date, movements: Iterable[Movement], other_used: float = 0.0) -> Dict:

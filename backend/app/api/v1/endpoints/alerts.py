@@ -107,7 +107,10 @@ def update_alert(
     - **status**: New status (optional)
     - **message**: New custom message (optional)
     """
-    alert = AlertService.update_alert(db, alert_id, alert_update)
+    try:
+        alert = AlertService.update_alert(db, alert_id, alert_update)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
     return alert
