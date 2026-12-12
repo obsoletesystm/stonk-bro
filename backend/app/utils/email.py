@@ -1,9 +1,12 @@
 """Email utility functions"""
+import logging
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from typing import Optional
 import os
+
+logger = logging.getLogger(__name__)
 
 
 def send_email(
@@ -31,7 +34,7 @@ def send_email(
 
     # Check if email is configured
     if not all([smtp_host, smtp_user, smtp_password]):
-        print("Email not configured. Set SMTP_HOST, SMTP_USER, and SMTP_PASSWORD in .env")
+        logger.warning("Email not configured. Set SMTP_HOST, SMTP_USER, and SMTP_PASSWORD in .env")
         return False
 
     try:
@@ -56,11 +59,11 @@ def send_email(
             server.login(smtp_user, smtp_password)
             server.send_message(msg)
 
-        print(f"Email sent successfully to {to_email}")
+        logger.info(f"Email sent successfully to {to_email}")
         return True
 
     except Exception as e:
-        print(f"Failed to send email: {e}")
+        logger.exception(f"Failed to send email: {e}")
         return False
 
 
@@ -94,7 +97,7 @@ def send_alert_notification(
     """
     alert_email = os.getenv("ALERT_EMAIL")
     if not alert_email:
-        print("ALERT_EMAIL not configured in .env")
+        logger.warning("ALERT_EMAIL not configured in .env")
         return False
 
     # Normalize condition to lowercase for lookup

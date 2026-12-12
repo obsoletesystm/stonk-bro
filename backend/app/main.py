@@ -1,9 +1,13 @@
 """Main FastAPI application"""
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.v1.endpoints.health import readiness_check
 from app.api.v1.api import api_router
+
+# uvicorn only sets up its own loggers: without this, app loggers drop everything below WARNING
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 # Create FastAPI app
 app = FastAPI(

@@ -1,4 +1,5 @@
 """News and sentiment tasks for Celery"""
+from celery.exceptions import SoftTimeLimitExceeded
 import logging
 from typing import List, Optional
 from app.celery_app import celery_app
@@ -20,6 +21,8 @@ def score_news_task(self, symbols: Optional[List[str]] = None):
         for symbol in symbols or []:
             try:
                 fetcher.update_sentiment_history(symbol.upper())
+            except SoftTimeLimitExceeded:  # the time limit must stop the task, not be reported as an ordinary error
+                raise
             except Exception as e:
                 logger.error(f"Error updating sentiment history for {symbol}: {e}")
         return {'status': 'success', 'articles_scored': scored}
@@ -80,6 +83,8 @@ def fetch_news_task(self, symbols: Optional[List[str]] = None, days: int = 1):
             'symbols_processed': len(symbols)
         }
 
+    except SoftTimeLimitExceeded:  # the time limit must stop the task, not be reported as an ordinary error
+        raise
     except Exception as e:
         logger.error(f"Error in news fetch task: {e}")
         return {

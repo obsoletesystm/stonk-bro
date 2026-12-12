@@ -1,4 +1,5 @@
 """Data fetching tasks for Celery"""
+from celery.exceptions import SoftTimeLimitExceeded
 import logging
 from app.celery_app import celery_app
 from app.core.db import SessionLocal
@@ -51,6 +52,8 @@ def fetch_daily_data_task(self):
                 results['symbols_processed'] += 1
                 logger.info(f"Successfully fetched data for {symbol}")
 
+            except SoftTimeLimitExceeded:  # the time limit must stop the task, not be reported as an ordinary error
+                raise
             except Exception as e:
                 results['symbols_failed'] += 1
                 results['failed_symbols'].append(symbol)
@@ -100,6 +103,8 @@ def fetch_stock_data_task(self, symbol: str, period: str = '1mo'):
             'rows_saved': saved
         }
 
+    except SoftTimeLimitExceeded:  # the time limit must stop the task, not be reported as an ordinary error
+        raise
     except Exception as e:
         logger.error(f"Error fetching data for {symbol}: {e}")
         return {

@@ -1,4 +1,5 @@
 """Data fetching service with rate limiting and caching"""
+import logging
 import yfinance as yf
 import requests
 from typing import Optional, Dict, List
@@ -10,6 +11,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.stock import StockQuote
+
+logger = logging.getLogger(__name__)
 
 
 class DataFetcher:
@@ -32,7 +35,7 @@ class DataFetcher:
             elapsed = time.time() - self.last_request_time[source]
             if elapsed < min_interval:
                 sleep_time = min_interval - elapsed
-                print(f"Rate limiting {source}: sleeping {sleep_time:.2f}s")
+                logger.debug(f"Rate limiting {source}: sleeping {sleep_time:.2f}s")
                 time.sleep(sleep_time)
 
         self.last_request_time[source] = time.time()
@@ -48,7 +51,7 @@ class DataFetcher:
             if data:
                 return json.loads(data)
         except Exception as e:
-            print(f"Cache error: {e}")
+            logger.warning(f"Cache error: {e}")
         return None
 
     def _set_cached(self, key: str, data: Dict, ttl: int):
@@ -56,7 +59,7 @@ class DataFetcher:
         try:
             self.cache.setex(key, ttl, json.dumps(data))
         except Exception as e:
-            print(f"Cache error: {e}")
+            logger.warning(f"Cache error: {e}")
 
     def fetch_historical_yfinance(
         self,
@@ -82,10 +85,10 @@ class DataFetcher:
         cache_key = self._get_cache_key(symbol, f"history_{period}_{interval}")
         cached = self._get_cached(cache_key) if use_cache else None
         if cached:
-            print(f"Cache hit for {symbol} {period}")
+            logger.debug(f"Cache hit for {symbol} {period}")
             return cached
 
-        print(f"Fetching {symbol} from yfinance (period={period}, interval={interval})")
+        logger.info(f"Fetching {symbol} from yfinance (period={period}, interval={interval})")
 
         # Rate limit (be nice to yfinance)
         self._rate_limit("yfinance", min_interval=1.0)
@@ -95,7 +98,7 @@ class DataFetcher:
             hist = ticker.history(period=period, interval=interval)
 
             if hist.empty:
-                print(f"No data returned for {symbol}")
+                logger.warning(f"No data returned for {symbol}")
                 return []
 
             data = []
@@ -114,11 +117,11 @@ class DataFetcher:
             # Cache the data
             self._set_cached(cache_key, data, settings.CACHE_TTL_HISTORICAL)
 
-            print(f"Fetched {len(data)} records for {symbol}")
+            logger.info(f"Fetched {len(data)} records for {symbol}")
             return data
 
         except Exception as e:
-            print(f"Error fetching {symbol} from yfinance: {e}")
+            logger.warning(f"Error fetching {symbol} from yfinance: {e}")
             return []
 
     def fetch_quote_yfinance(self, symbol: str) -> Optional[Dict]:
@@ -134,7 +137,7 @@ class DataFetcher:
         if cached:
             return cached
 
-        print(f"Fetching quote for {symbol} from yfinance")
+        logger.info(f"Fetching quote for {symbol} from yfinance")
 
         # Rate limit
         self._rate_limit("yfinance", min_interval=1.0)
@@ -164,7 +167,7 @@ class DataFetcher:
             return quote
 
         except Exception as e:
-            print(f"Error fetching quote for {symbol}: {e}")
+            logger.warning(f"Error fetching quote for {symbol}: {e}")
             return None
 
     def fetch_historical_alpha_vantage(
@@ -183,17 +186,17 @@ class DataFetcher:
             List of price data dictionaries
         """
         if not self.alpha_vantage_key:
-            print("Alpha Vantage API key not configured")
+            logger.warning("Alpha Vantage API key not configured")
             return []
 
         # Check cache first
         cache_key = self._get_cache_key(symbol, f"av_history_{outputsize}")
         cached = self._get_cached(cache_key)
         if cached:
-            print(f"Cache hit for {symbol} (Alpha Vantage)")
+            logger.debug(f"Cache hit for {symbol} (Alpha Vantage)")
             return cached
 
-        print(f"Fetching {symbol} from Alpha Vantage (outputsize={outputsize})")
+        logger.info(f"Fetching {symbol} from Alpha Vantage (outputsize={outputsize})")
 
         # Rate limit (5 calls/minute)
         self._rate_limit("alpha_vantage", min_interval=12.0)
@@ -213,11 +216,11 @@ class DataFetcher:
             result = response.json()
 
             if "Error Message" in result:
-                print(f"Alpha Vantage error: {result['Error Message']}")
+                logger.warning(f"Alpha Vantage error: {result['Error Message']}")
                 return []
 
             if "Note" in result:
-                print(f"Alpha Vantage rate limit: {result['Note']}")
+                logger.warning(f"Alpha Vantage rate limit: {result['Note']}")
                 return []
 
             time_series = result.get("Time Series (Daily)", {})
@@ -238,11 +241,11 @@ class DataFetcher:
             # Cache the data
             self._set_cached(cache_key, data, settings.CACHE_TTL_HISTORICAL)
 
-            print(f"Fetched {len(data)} records for {symbol} from Alpha Vantage")
+            logger.info(f"Fetched {len(data)} records for {symbol} from Alpha Vantage")
             return data
 
         except Exception as e:
-            print(f"Error fetching {symbol} from Alpha Vantage: {e}")
+            logger.warning(f"Error fetching {symbol} from Alpha Vantage: {e}")
             return []
 
     # Rows per INSERT: 8 columns each keeps a statement well under the 32767 bind limit
@@ -273,7 +276,7 @@ class DataFetcher:
                     "adjusted_close": record.get("adjusted_close"),
                 }
             except Exception as e:
-                print(f"Skipping malformed price row: {e}")
+                logger.warning(f"Skipping malformed price row: {e}")
 
         if not rows:
             return 0
@@ -294,11 +297,11 @@ class DataFetcher:
                 self.db.execute(stmt)
             self.db.commit()
         except Exception as e:
-            print(f"Error saving price rows: {e}")
+            logger.exception(f"Error saving price rows: {e}")
             self.db.rollback()
             return 0
 
-        print(f"Saved {len(values)} records to database")
+        logger.info(f"Saved {len(values)} records to database")
         return len(values)
 
     def fetch_and_save(
@@ -325,7 +328,7 @@ class DataFetcher:
             outputsize = "full" if period in ["5y", "10y", "max"] else "compact"
             data = self.fetch_historical_alpha_vantage(symbol, outputsize=outputsize)
         else:
-            print(f"Unknown source: {source}")
+            logger.warning(f"Unknown source: {source}")
             return 0
 
         return self.save_to_database(data)
