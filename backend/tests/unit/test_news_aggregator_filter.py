@@ -47,7 +47,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.db import Base
-from app.models.alert import Alert
+from app.models.alert import Alert, AlertCondition
 from app.models.portfolio import Portfolio, PortfolioHolding
 from app.models.sentiment import CompanyAlias, ScrapedSource
 
@@ -93,21 +93,23 @@ def test_news_about_an_approved_company_or_a_holding_is_kept_without_a_finance_w
     assert saved == ["Nvidia CEO testifies on Capitol Hill", "XEQT fund hits a record"]  # a pending alias does not count yet
 
 
-# --- parse_multiple_feeds: each held symbol gets its own Yahoo feed ---
-def test_stored_sources_are_read_with_one_yahoo_feed_per_holding():
+# --- parse_multiple_feeds: each held or watched symbol gets its own Yahoo feed ---
+def test_stored_sources_are_read_with_one_yahoo_feed_per_followed_symbol():
     engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine, tables=[Portfolio.__table__, PortfolioHolding.__table__, ScrapedSource.__table__])
+    Base.metadata.create_all(engine, tables=[Portfolio.__table__, PortfolioHolding.__table__, ScrapedSource.__table__, Alert.__table__])
     db = sessionmaker(bind=engine)()
     db.add_all([Portfolio(id=1, name="a"), Portfolio(id=2, name="b"),
                 ScrapedSource(source_type="news", identifier="https://x/rss", name="X", is_active=True),
                 PortfolioHolding(portfolio_id=1, symbol="T.TO", shares=1, average_cost=1),
-                PortfolioHolding(portfolio_id=2, symbol="T.TO", shares=1, average_cost=1)])
+                PortfolioHolding(portfolio_id=2, symbol="T.TO", shares=1, average_cost=1),
+                Alert(symbol="SHOP.TO", condition=AlertCondition.PRICE_ABOVE, threshold_value=1)])
     db.commit()
     aggregator = NewsAggregatorService()
     with patch.object(aggregator, "parse_feed", return_value={}) as parse:
         aggregator.parse_multiple_feeds(db)
         assert [c.kwargs["feed_url"] for c in parse.call_args_list] == [
-            "https://x/rss", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=T.TO&region=CA&lang=en-CA"]
+            "https://x/rss", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=SHOP.TO&region=CA&lang=en-CA",
+            "https://feeds.finance.yahoo.com/rss/2.0/headline?s=T.TO&region=CA&lang=en-CA"]
         parse.reset_mock()
         aggregator.parse_multiple_feeds(db, feeds=[{"url": "https://y/rss", "name": "Y"}])  # asked for: nothing added
         assert [c.kwargs["feed_url"] for c in parse.call_args_list] == ["https://y/rss"]

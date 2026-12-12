@@ -60,7 +60,7 @@ function NewsSources() {
           </ul>
           {toggle.error && <p className="text-red-600 text-sm mt-3">{errorDetail(toggle.error, 'Could not change that feed.')}</p>}
           <p className="text-gray-700 mt-4">
-            NewsAPI (searches for your holdings): {sources.data.newsapi_key_set ? 'key set' : 'no key set'}. The key is set on the server
+            NewsAPI (searches for stocks you hold or have alerts on): {sources.data.newsapi_key_set ? 'key set' : 'no key set'}. The key is set on the server
             as <code className="bg-gray-100 px-1 rounded">NEWS_API_KEY</code>.
           </p>
         </>
