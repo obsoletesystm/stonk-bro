@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.models.portfolio import CashMovement, Portfolio, PortfolioHolding, Transaction, TransactionType
 from app.schemas.portfolio import TransactionCreate
-from app.services.portfolio_service import PortfolioService
+from app.services.portfolio_service import CAD_SUFFIXES, PortfolioService
 
 TZ = ZoneInfo("America/Toronto")
 REQUIRED = {"effective_date", "effective_time", "account_id", "activity_type", "activity_sub_type",
@@ -22,11 +22,15 @@ PREFIX = "wealthsimple:"
 
 
 def _symbol(symbol: str, currency: str):
-    """The export has no exchange. CAD means a TSX name (Yahoo wants .TO), USD is a US listing."""
+    """The export has no exchange. CAD means a TSX name (Yahoo wants .TO), USD is a US listing.
+    Yahoo writes share classes and units with a dash: REI.UN is REI-UN.TO."""
     if currency == "CAD":
-        return symbol if "." in symbol else f"{symbol}.TO"
+        base, dot, last = symbol.rpartition(".")
+        if dot and f".{last}".upper() in CAD_SUFFIXES:
+            return f"{base.replace('.', '-')}.{last}"
+        return f"{symbol.replace('.', '-')}.TO"
     if currency == "USD":
-        return symbol
+        return symbol.replace(".", "-")
     return None
 
 

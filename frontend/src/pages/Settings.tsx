@@ -34,7 +34,7 @@ interface CashMovement {
 
 function TFSASettings() {
   const queryClient = useQueryClient()
-  const [form, setForm] = useState({ kind: 'deposit', amount: '', occurred_on: new Date().toISOString().slice(0, 10) })
+  const [form, setForm] = useState({ kind: 'deposit', amount: '', occurred_on: new Date().toLocaleDateString('en-CA') }) // local date: toISOString is UTC
 
   const portfoliosQuery = useQuery({
     queryKey: ['portfolios'],

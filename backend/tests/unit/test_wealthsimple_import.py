@@ -72,6 +72,12 @@ def test_usd_stays_bare_and_other_currencies_are_skipped(db):
     assert db.query(PortfolioHolding).one().symbol == "AAPL"
 
 
+def test_dotted_symbols_are_written_the_way_yahoo_wants_them(db):
+    r = run(db, row(symbol="REI.UN") + row(symbol="RCI.B") + row(symbol="ABC.TO") + row(symbol="BRK.B", cur="USD"),
+            dry_run=True)
+    assert sorted(t["symbol"] for t in r["to_import"]) == ["ABC.TO", "BRK-B", "RCI-B.TO", "REI-UN.TO"]
+
+
 def test_dry_run_saves_nothing_and_lists_what_would_be_added(db):
     r = run(db, row(), dry_run=True)
     assert r["to_import"] == [{"date": "2026-10-19", "symbol": "XEQT.TO", "type": "buy", "shares": 2.0, "price": 45.5}]
