@@ -21,6 +21,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.sentiment import RawContent, ScrapedSource, SourceType
+from app.services.company_linker import build_matcher, match_aliases
+from app.services.content_processor import extract_symbols, known_symbols
 from app.services.raw_content_store import save_raw_content
 
 logger = logging.getLogger(__name__)
@@ -34,7 +36,9 @@ class NewsAggregatorService:
     filters for stock-related content, and stores articles for analysis.
     """
 
-    # Stock-related keywords for filtering
+    # Stock-related words for filtering. Whole words only ("dow" must not match "window"),
+    # and a plural or past tense counts ("surges", "crashed"). A ticker-shaped word is not a
+    # keyword: with IGNORECASE it matched any word of 2 to 5 letters, so nothing was filtered.
     STOCK_KEYWORDS = [
         # General
         'stock', 'stocks', 'market', 'markets', 'trading', 'trader',
@@ -47,18 +51,20 @@ class NewsAggregatorService:
         'earnings', 'revenue', 'profit', 'loss', 'eps', 'pe ratio',
         'dividend', 'ipo', 'merger', 'acquisition',
 
-        # Symbols (pattern)
-        r'\$[A-Z]{1,5}',  # Cashtag like $AAPL
-        r'\b[A-Z]{2,5}\b',  # Ticker symbols
-
         # Market terms
-        'bull', 'bear', 'rally', 'selloff', 'crash', 'surge',
+        'bull', 'bullish', 'bear', 'bearish', 'rally', 'rallies', 'selloff', 'crash', 'surge',
         'price target', 'analyst', 'upgrade', 'downgrade',
         'buyback', 'stock split', 'reverse split'
     ]
 
     # Minimum article age to avoid scraping too frequently
     MIN_ARTICLE_AGE = timedelta(hours=1)
+
+    _STOCK_WORDS = re.compile(
+        r'(?<!\w)(?:' + '|'.join(re.escape(k) for k in STOCK_KEYWORDS) + r')(?:s|es|ed|d)?(?!\w)'
+        r'|\$[A-Za-z]{1,5}\b',  # a cashtag like $AAPL
+        re.IGNORECASE,
+    )
 
     def __init__(self):
         """Initialize news aggregator"""
@@ -80,20 +86,15 @@ class NewsAggregatorService:
         if not text:
             return False
 
-        text_lower = text.lower()
+        return bool(self._STOCK_WORDS.search(text))
 
-        # Check each keyword
-        for keyword in self.STOCK_KEYWORDS:
-            if keyword.startswith(r'\$') or keyword.startswith(r'\b'):
-                # Regex pattern
-                if re.search(keyword, text, re.IGNORECASE):
-                    return True
-            else:
-                # Simple substring match
-                if keyword in text_lower:
-                    return True
+    @staticmethod
+    def _mentions_followed(text: str, known, matcher) -> bool:
+        """True if text names a stock you follow (holding or alert symbol) or an approved company.
 
-        return False
+        Such news has to be kept even with no finance word in it: "Nvidia delays 10-Q" is news about NVDA.
+        """
+        return bool(extract_symbols(text, known) or (matcher and match_aliases(text, matcher)))
 
     def _parse_entry_date(self, entry) -> Optional[datetime]:
         """
@@ -233,6 +234,8 @@ class NewsAggregatorService:
 
             logger.info(f"Found {len(feed.entries)} entries in {source_name}")
 
+            known, matcher = (known_symbols(db), build_matcher(db)) if filter_stocks else (set(), None)
+
             for entry in feed.entries:
                 try:
                     # Extract article ID
@@ -248,7 +251,7 @@ class NewsAggregatorService:
                     # Filter for stock content if enabled
                     if filter_stocks:
                         combined_text = f"{title} {description}"
-                        if not self._is_stock_related(combined_text):
+                        if not (self._is_stock_related(combined_text) or self._mentions_followed(combined_text, known, matcher)):
                             stats['articles_filtered'] += 1
                             continue
 
