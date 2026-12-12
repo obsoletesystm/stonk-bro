@@ -1,12 +1,8 @@
 """Backtesting framework for evaluating trading strategies based on ML predictions"""
 import numpy as np
 import pandas as pd
-from typing import Dict, Any, Optional, List
-from datetime import datetime, timedelta
+from typing import Dict, Any
 import logging
-from sqlalchemy.orm import Session
-
-from app.ml.features import FeatureEngineering
 
 logger = logging.getLogger(__name__)
 
@@ -160,10 +156,11 @@ class Backtester:
         drawdown = (cumulative - running_max) / running_max
         max_drawdown = drawdown.min()
 
-        # Win rate
-        winning_trades = np.sum(strategy_returns > 0)
+        # Win rate: of the days spent in a position, how many made money. Days in cash are not losses.
+        winning_days = np.sum(strategy_returns > 0)
+        days_in_position = np.sum(returns_df['position'].values != 0)
         total_trades = np.sum(np.diff(returns_df['position'].values, prepend=0) != 0) / 2
-        win_rate = winning_trades / len(strategy_returns) if len(strategy_returns) > 0 else 0
+        win_rate = winning_days / days_in_position if days_in_position > 0 else 0
 
         # Average win/loss
         wins = strategy_returns[strategy_returns > 0]
@@ -248,103 +245,4 @@ class Backtester:
             'strategy_params': strategy_params,
             'metrics': metrics,
             'returns_df': returns_df.to_dict('records')
-        }
-
-    def walk_forward_validation(
-        self,
-        db: Session,
-        symbol: str,
-        model,
-        feature_cols: List[str],
-        train_window: int = 252,
-        test_window: int = 63,
-        horizon: int = 1
-    ) -> Dict[str, Any]:
-        """
-        Walk-forward validation
-
-        Args:
-            db: Database session
-            symbol: Stock symbol
-            model: Trained model object
-            feature_cols: List of feature columns
-            train_window: Training window size (days)
-            test_window: Test window size (days)
-            horizon: Prediction horizon
-
-        Returns:
-            Dictionary with walk-forward results
-        """
-        logger.info(f"Running walk-forward validation for {symbol}")
-
-        # Get data
-        days = train_window + test_window * 5  # Get extra data for multiple windows
-        df = FeatureEngineering.create_all_features(
-            db, symbol, days, horizon, 'returns'
-        )
-
-        if df.empty or len(df) < train_window + test_window:
-            raise ValueError(f"Insufficient data for walk-forward validation")
-
-        all_predictions = []
-        all_actuals = []
-        all_prices = []
-        window_metrics = []
-
-        start_idx = train_window
-        while start_idx + test_window <= len(df):
-            # Get train and test data
-            train_df = df.iloc[start_idx - train_window:start_idx]
-            test_df = df.iloc[start_idx:start_idx + test_window]
-
-            # Prepare features
-            X_train = train_df[feature_cols].values
-            y_train = train_df['target'].values
-            X_test = test_df[feature_cols].values
-            y_test = test_df['target'].values
-
-            # Scale
-            X_train_scaled, X_test_scaled, _ = FeatureEngineering.scale_features(
-                pd.DataFrame(X_train, columns=feature_cols),
-                pd.DataFrame(X_test, columns=feature_cols),
-                feature_cols
-            )
-
-            X_train_scaled = X_train_scaled[feature_cols].values
-            X_test_scaled = X_test_scaled[feature_cols].values
-
-            # Retrain model on rolling window
-            model.train(X_train_scaled, y_train, verbose=False)
-
-            # Predict
-            predictions = model.predict(X_test_scaled)
-
-            # Store results
-            all_predictions.extend(predictions)
-            all_actuals.extend(y_test)
-            all_prices.extend(test_df['close'].values)
-
-            # Calculate window metrics
-            metrics = model.evaluate(X_test_scaled, y_test)
-            window_metrics.append(metrics)
-
-            # Move window
-            start_idx += test_window
-
-        # Run backtest on combined predictions
-        backtest_result = self.run_backtest(
-            np.array(all_predictions),
-            np.array(all_actuals),
-            np.array(all_prices),
-            strategy='simple',
-            threshold=0.0
-        )
-
-        return {
-            'symbol': symbol,
-            'n_windows': len(window_metrics),
-            'avg_window_rmse': float(np.mean([m['rmse'] for m in window_metrics])),
-            'avg_window_r2': float(np.mean([m['r2'] for m in window_metrics])),
-            'backtest_metrics': backtest_result['metrics'],
-            'window_metrics': window_metrics
         }

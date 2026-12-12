@@ -274,6 +274,7 @@ class ModelTrainer:
                 'train_samples': len(X_train),
                 'val_samples': len(X_val),
                 'test_samples': len(X_test),
+                'test_start': df.index[len(X_train) + len(X_val)].isoformat(),  # a backtest must start here: earlier days were trained on
                 'test_metrics': test_metrics,
                 'timestamp': timestamp,
                 'model_path': model_path,

@@ -103,6 +103,14 @@ def test_a_year_of_history_is_refused_not_trained_on(db, tmp_path):
     assert not list(tmp_path.glob("*"))  # nothing saved
 
 
+def test_the_metadata_records_the_first_day_of_the_test_set(db, tmp_path):
+    """A backtest starts here, because every earlier day was trained on."""
+    trainer, _ = train(db, tmp_path)
+    df = FeatureEngineering.create_all_features(db, "T.TO", 500, 1, "returns")
+    X_train, X_val = trainer.prepare_data(df)[:2]
+    assert metadata(tmp_path)["test_start"] == df.index[len(X_train) + len(X_val)].isoformat()
+
+
 def test_the_baseline_is_a_forecast_of_zero_and_always_up():
     base = trainer_mod.baseline_metrics(np.array([0.1, 0.1, 0.2, -0.2]), "returns")
     assert base["baseline_rmse"] == pytest.approx(np.sqrt(0.025))
