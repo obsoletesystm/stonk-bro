@@ -107,7 +107,7 @@ export default function AddHoldingModal({ isOpen, onClose, portfolioId, portfoli
             value={formData.shares}
             onChange={handleChange}
             placeholder="e.g., 100"
-            step="0.001"
+            step="any"
             min="0"
             required
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -125,7 +125,7 @@ export default function AddHoldingModal({ isOpen, onClose, portfolioId, portfoli
             value={formData.average_cost}
             onChange={handleChange}
             placeholder="e.g., 150.50"
-            step="0.01"
+            step="any"
             min="0"
             required
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"

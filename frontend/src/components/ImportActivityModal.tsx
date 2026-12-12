@@ -35,7 +35,9 @@ export default function ImportActivityModal({ isOpen, onClose, portfolioId }: Pr
       (await importWealthsimple(portfolioId, text, dryRun)).data as ImportResult,
     onSuccess: (data) => {
       setResult(data)
-      if (!data.dry_run) queryClient.invalidateQueries({ queryKey: ['portfolio-performance'] })
+      if (!data.dry_run) {
+        for (const key of ['portfolio-performance', 'cash-movements', 'tfsa-room']) queryClient.invalidateQueries({ queryKey: [key] })
+      }
     },
   })
 
@@ -57,6 +59,11 @@ export default function ImportActivityModal({ isOpen, onClose, portfolioId }: Pr
 
   const done = result && !result.dry_run
   const skipped = result ? Object.entries(result.skipped) : []
+  const trades = result?.to_import.length ?? 0
+  const deposits = result?.deposits_to_import.length ?? 0
+  const toImport = [trades && `${trades} trade${trades === 1 ? '' : 's'}`, deposits && `${deposits} deposit${deposits === 1 ? '' : 's'}`]
+    .filter(Boolean)
+    .join(' and ')
 
   return (
     <Modal isOpen={isOpen} onClose={close} title="Import Wealthsimple activity" size="lg">
@@ -91,7 +98,7 @@ export default function ImportActivityModal({ isOpen, onClose, portfolioId }: Pr
             ) : (
               <p className="font-medium text-gray-900">
                 {result.to_import.length === 0
-                  ? 'Nothing new to import.'
+                  ? deposits > 0 ? 'No new trades.' : 'Nothing new to import.'
                   : `${result.to_import.length} new transaction${result.to_import.length === 1 ? '' : 's'} to import:`}
               </p>
             )}
@@ -171,14 +178,14 @@ export default function ImportActivityModal({ isOpen, onClose, portfolioId }: Pr
           >
             {done ? 'Close' : 'Cancel'}
           </button>
-          {result && !done && result.to_import.length > 0 && (
+          {result && !done && toImport && (
             <button
               type="button"
               disabled={run.isPending}
               onClick={() => run.mutate({ text: csv, dryRun: false })}
               className="px-6 py-2 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
             >
-              Import {result.to_import.length}
+              Import {toImport}
             </button>
           )}
         </div>
