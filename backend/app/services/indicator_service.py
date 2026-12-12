@@ -25,7 +25,7 @@ class IndicatorService:
         Args:
             db: Database session
             symbol: Stock symbol
-            days: Number of days of historical data
+            days: Calendar days to look back (about 250 trading days a year, not that many rows)
             end_date: End date (defaults to now)
 
         Returns:
@@ -63,6 +63,30 @@ class IndicatorService:
         return df
 
     @staticmethod
+    def _wilder(series: pd.Series, period: int) -> pd.Series:
+        """Wilder's smoothing, the average RSI, ATR and ADX are defined with and chart sites use.
+
+        The first value is the plain average of the first `period` values; after that each value is
+        (previous * (period - 1) + new) / period. Values before the first full window are NaN.
+        """
+        valid = series.dropna()
+        out = pd.Series(np.nan, index=series.index)
+        if len(valid) < period:
+            return out
+        seeded = valid.copy()
+        seeded.iloc[:period - 1] = np.nan
+        seeded.iloc[period - 1] = valid.iloc[:period].mean()
+        out.loc[valid.index] = seeded.ewm(alpha=1 / period, adjust=False).mean()
+        return out
+
+    @staticmethod
+    def _true_range(df: pd.DataFrame) -> pd.Series:
+        high_low = df['high'] - df['low']
+        high_close = np.abs(df['high'] - df['close'].shift())
+        low_close = np.abs(df['low'] - df['close'].shift())
+        return pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
+
+    @staticmethod
     def calculate_sma(df: pd.DataFrame, period: int = 20) -> pd.Series:
         """Calculate Simple Moving Average"""
         if df.empty or len(df) < period:
@@ -83,8 +107,8 @@ class IndicatorService:
             return pd.Series()
 
         delta = df['close'].diff()
-        gain = (delta.where(delta > 0, 0)).rolling(window=period).mean()
-        loss = (-delta.where(delta < 0, 0)).rolling(window=period).mean()
+        gain = IndicatorService._wilder(delta.where(delta > 0, 0).where(delta.notna()), period)
+        loss = IndicatorService._wilder((-delta.where(delta < 0, 0)).where(delta.notna()), period)
 
         rs = gain / loss
         rsi = 100 - (100 / (1 + rs))
@@ -165,14 +189,7 @@ class IndicatorService:
         if df.empty or len(df) < period + 1:
             return pd.Series()
 
-        high_low = df['high'] - df['low']
-        high_close = np.abs(df['high'] - df['close'].shift())
-        low_close = np.abs(df['low'] - df['close'].shift())
-
-        true_range = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
-        atr = true_range.rolling(window=period).mean()
-
-        return atr
+        return IndicatorService._wilder(IndicatorService._true_range(df), period)
 
     @staticmethod
     def calculate_adx(df: pd.DataFrame, period: int = 14) -> pd.Series:
@@ -187,18 +204,14 @@ class IndicatorService:
         plus_dm = high_diff.where((high_diff > low_diff) & (high_diff > 0), 0)
         minus_dm = low_diff.where((low_diff > high_diff) & (low_diff > 0), 0)
 
-        # Calculate ATR
-        atr = IndicatorService.calculate_atr(df, period)
+        # The first row has no previous day, so the directional moves start on the second row
+        plus_dm.iloc[0] = minus_dm.iloc[0] = np.nan
 
-        # Calculate +DI and -DI
-        plus_di = 100 * (plus_dm.rolling(window=period).mean() / atr)
-        minus_di = 100 * (minus_dm.rolling(window=period).mean() / atr)
-
-        # Calculate DX and ADX
-        dx = 100 * np.abs(plus_di - minus_di) / (plus_di + minus_di)
-        adx = dx.rolling(window=period).mean()
-
-        return adx
+        wilder = IndicatorService._wilder
+        plus, minus = wilder(plus_dm, period), wilder(minus_dm, period)
+        # +DI and -DI are these two divided by the same ATR, which cancels out of DX
+        dx = 100 * np.abs(plus - minus) / (plus + minus)
+        return wilder(dx, period)
 
     @staticmethod
     def calculate_obv(df: pd.DataFrame) -> pd.Series:
@@ -223,7 +236,7 @@ class IndicatorService:
     def calculate_all_indicators(
         db: Session,
         symbol: str,
-        days: int = 100
+        days: int
     ) -> Dict[str, Any]:
         """
         Calculate all technical indicators for a symbol
