@@ -33,7 +33,7 @@ export default function Alerts() {
   })
 
   const toggleMutation = useMutation({
-    mutationFn: (a: Alert) => updateAlert(a.id, { status: a.status === 'disabled' ? 'active' : 'disabled' }),
+    mutationFn: (a: Alert) => updateAlert(a.id, { status: a.status === 'active' ? 'disabled' : 'active' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['alerts'] }),
   })
 
@@ -214,16 +214,14 @@ export default function Alerts() {
                         >
                           <History className="w-4 h-4" />
                         </button>
-                        {(alert.status === 'active' || alert.status === 'disabled') && (
-                          <button
-                            onClick={() => toggleMutation.mutate(alert)}
-                            disabled={toggleMutation.isPending && toggleMutation.variables?.id === alert.id}
-                            className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors disabled:opacity-50"
-                            title={alert.status === 'disabled' ? 'Enable alert' : 'Disable alert'}
-                          >
-                            {alert.status === 'disabled' ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
-                          </button>
-                        )}
+                        <button
+                          onClick={() => toggleMutation.mutate(alert)}
+                          disabled={toggleMutation.isPending && toggleMutation.variables?.id === alert.id}
+                          className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors disabled:opacity-50"
+                          title={alert.status === 'active' ? 'Disable alert' : 'Enable alert'}
+                        >
+                          {alert.status === 'active' ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+                        </button>
                         <button
                           onClick={() => handleDelete(alert.id, alert.symbol)}
                           className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"

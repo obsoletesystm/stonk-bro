@@ -1,7 +1,7 @@
 """Pydantic schemas for news and sentiment"""
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 class SentimentDetails(BaseModel):
@@ -29,6 +29,12 @@ class NewsArticleResponse(BaseModel):
     sentiment_confidence: Optional[float] = None
     category: Optional[str] = None
     created_at: datetime
+
+    @field_validator("published_at", "created_at")
+    @classmethod
+    def _utc(cls, v: datetime) -> datetime:
+        # The columns have no time zone but hold UTC; unmarked, the browser reads them as local time
+        return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
 
     class Config:
         from_attributes = True
