@@ -277,6 +277,11 @@ export default function StockDetails() {
               <div className="py-12">
                 <Loader />
               </div>
+            ) : prediction && prediction.model_metadata?.beats_baseline !== true ? (
+              <p className="py-6 text-sm text-gray-600">
+                The {prediction.model_type} model for this stock is not clearly better than guessing that the price
+                will not change, so its prediction is not shown.
+              </p>
             ) : prediction ? (
               <div className="space-y-4">
                 <div className="text-center p-6 bg-gradient-to-br from-primary-50 to-primary-100 rounded-lg">

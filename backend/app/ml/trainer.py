@@ -9,6 +9,7 @@ import json
 import joblib
 from sqlalchemy.orm import Session
 
+from app.ml.baseline import beats_baseline, improvement_over_baseline
 from app.ml.features import FeatureEngineering
 from app.ml.models.lstm_model import LSTMPredictor
 from app.ml.models.xgboost_model import XGBoostPredictor
@@ -255,9 +256,10 @@ class ModelTrainer:
         test_metrics = model.evaluate(X_eval, y_eval)
         test_metrics.update(baseline_metrics(y_test, target_type))
         if 'baseline_rmse' in test_metrics:
-            test_metrics['beats_baseline'] = test_metrics['rmse'] < test_metrics['baseline_rmse']
+            test_metrics['baseline_improvement'] = improvement_over_baseline(test_metrics)
+            test_metrics['beats_baseline'] = beats_baseline(test_metrics)
             if not test_metrics['beats_baseline']:
-                logger.warning(f"{symbol} {model_type}: rmse {test_metrics['rmse']:.6f} is no better than "
+                logger.warning(f"{symbol} {model_type}: rmse {test_metrics['rmse']:.6f} is not clearly better than "
                                f"predicting zero ({test_metrics['baseline_rmse']:.6f})")
         logger.info(f"Test metrics: {test_metrics}")
 

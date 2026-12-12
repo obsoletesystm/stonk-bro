@@ -10,7 +10,8 @@ class ModelMetadata(BaseModel):
     test_rmse: Optional[float] = None
     test_r2: Optional[float] = None
     test_baseline_rmse: Optional[float] = None  # rmse of predicting a return of zero, for a returns model
-    beats_baseline: Optional[bool] = None  # None when there is no baseline (price and direction targets, older models)
+    baseline_improvement: Optional[float] = None  # how far the model's rmse is below that, as a fraction
+    beats_baseline: Optional[bool] = None  # True from a 2% improvement. None when there is no baseline (price and direction targets, older models)
 
 
 class PredictionResponse(BaseModel):
@@ -47,7 +48,8 @@ class ModelInfo(BaseModel):
     test_rmse: Optional[float] = None
     test_r2: Optional[float] = None
     test_baseline_rmse: Optional[float] = None  # rmse of predicting a return of zero, for a returns model
-    beats_baseline: Optional[bool] = None  # None when there is no baseline (price and direction targets, older models)
+    baseline_improvement: Optional[float] = None  # how far the model's rmse is below that, as a fraction
+    beats_baseline: Optional[bool] = None  # True from a 2% improvement. None when there is no baseline (price and direction targets, older models)
     n_features: int
 
 
