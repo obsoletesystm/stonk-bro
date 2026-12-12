@@ -39,3 +39,14 @@ def test_cronjobs_name_their_time_zone_and_market_jobs_follow_new_york():
     # The US market hours move against UTC with daylight saving
     for name in ("fetch-daily-data", "check-alerts", "fetch-news"):
         assert zones[name] == "America/New_York", name
+
+
+@pytest.mark.skipif(not K8S.is_dir(), reason="k8s/ is not in this checkout (e.g. inside the image)")
+def test_every_worker_mounts_the_model_volume():
+    # Training runs on a worker and saves to /app/ml/artifacts; the api reads models from the same volume.
+    # A worker without the mount saves them on its own disk, where the api cannot see them.
+    workers = list(K8S.glob("worker*-deployment.yaml"))
+    assert len(workers) >= 2, "found no worker manifests: did the file names change?"
+    for path in workers:
+        text = path.read_text()
+        assert "mountPath: /app/ml/artifacts" in text and "claimName: ml-models" in text, path.name
