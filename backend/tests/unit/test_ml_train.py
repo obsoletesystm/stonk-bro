@@ -11,10 +11,9 @@ from app.tasks import ml_tasks
 
 try:
     from app.api.v1.endpoints import ml
-except ImportError:  # no torch outside the image: stub the model code, which these tests never run
-    for name in ("app.ml.prediction_service", "app.ml.backtest", "app.ml.features"):
-        sys.modules.setdefault(name, MagicMock())
-    from app.api.v1.endpoints import ml
+except ImportError:  # no torch outside the image: stub the model code while importing, which these tests never run
+    with patch.dict(sys.modules, {n: MagicMock() for n in ("app.ml.prediction_service", "app.ml.backtest", "app.ml.features")}):
+        from app.api.v1.endpoints import ml
 
 
 @pytest.fixture

@@ -1,0 +1,147 @@
+"""ML pipeline: the newest day is predicted from, the test set and predictions are scaled like training."""
+import json
+import sys
+from datetime import datetime, timedelta
+from unittest.mock import MagicMock, patch
+
+import joblib
+import numpy as np
+import pandas as pd
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.ml.features import FeatureEngineering
+from app.models.stock import StockQuote
+
+try:
+    from app.ml import prediction_service as ps, trainer as trainer_mod
+except ImportError:  # no torch or xgboost outside the image: stub the two model files, which these tests never run
+    with patch.dict(sys.modules, {n: MagicMock() for n in ("app.ml.models.lstm_model", "app.ml.models.xgboost_model")}):
+        from app.ml import prediction_service as ps, trainer as trainer_mod
+
+DAYS = 400
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    StockQuote.__table__.create(engine)
+    session = sessionmaker(bind=engine)()
+    rng = np.random.default_rng(1)
+    price, today = 40.0, datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
+    for i in range(DAYS):
+        price *= 1 + rng.normal(0, 0.01)
+        session.add(StockQuote(symbol="T.TO", timestamp=today - timedelta(days=DAYS - 1 - i), open=price, high=price * 1.01,
+                               low=price * 0.99, close=price, volume=int(rng.integers(1000, 5000))))
+    session.commit()
+    yield session
+    session.close()
+
+
+def newest_close(db):
+    return db.query(StockQuote).order_by(StockQuote.timestamp.desc()).first().close
+
+
+def test_a_prediction_keeps_the_newest_rows_that_training_drops(db):
+    train = FeatureEngineering.create_all_features(db, "T.TO", 500, 5, "returns")
+    predict = FeatureEngineering.create_all_features(db, "T.TO", 500, 5, "returns", for_prediction=True)
+    assert len(predict) - len(train) == 5  # no future price yet for the newest 5 days
+    assert predict["target"].iloc[-5:].isna().all() and predict["target"].iloc[:-5].notna().all()
+    assert predict["close"].iloc[-1] == newest_close(db)
+    assert train["close"].iloc[-1] != newest_close(db)
+
+
+def test_direction_has_no_label_where_the_future_price_is_unknown(db):
+    train = FeatureEngineering.create_all_features(db, "T.TO", 500, 3, "direction")
+    predict = FeatureEngineering.create_all_features(db, "T.TO", 500, 3, "direction", for_prediction=True)
+    assert predict["target"].iloc[-3:].isna().all()  # not labelled "down"
+    assert len(predict) - len(train) == 3
+    assert set(train["target"].unique()) <= {0.0, 1.0}
+
+
+class FakeModel:
+    """Stands in for XGBoost: records what it is given."""
+    def __init__(self):
+        self.evaluated_on = None
+        self.predicted_on = None
+
+    def evaluate(self, X, y):
+        self.evaluated_on = X
+        return {"rmse": 0.01, "r2": 0.0}
+
+    def predict(self, X):
+        self.predicted_on = X
+        return np.full(len(X), 0.01)
+
+    def save_model(self, path):
+        open(path, "wb").write(b"x")
+
+    def get_feature_importance(self, cols, top_n=20):
+        return pd.DataFrame({"feature": cols[:2], "importance": [1.0, 0.5]})
+
+
+def train(db, tmp_path, horizon=1):
+    fake = FakeModel()
+    trainer = trainer_mod.ModelTrainer(model_dir=str(tmp_path))
+    with patch.object(trainer, "train_xgboost", return_value=fake):
+        trainer.train_model(db, "T.TO", model_type="xgboost", days=500, horizon=horizon, target_type="returns")
+    return trainer, fake
+
+
+def metadata(tmp_path):
+    (path,) = tmp_path.glob("*_metadata.json")
+    return json.loads(path.read_text())
+
+
+def test_the_test_set_is_scaled_with_the_training_scaler_and_the_scaler_is_saved(db, tmp_path):
+    trainer, fake = train(db, tmp_path)
+    meta = metadata(tmp_path)
+    scaler = joblib.load(meta["scaler_path"])
+
+    df = FeatureEngineering.create_all_features(db, "T.TO", 500, 1, "returns")
+    splits = trainer.prepare_data(df)
+    X_test, cols = splits[2], splits[6]
+    expected = scaler.transform(pd.DataFrame(X_test, columns=cols))
+    assert np.allclose(fake.evaluated_on, expected)
+    assert not np.allclose(fake.evaluated_on.mean(axis=0), 0, atol=1e-6)  # a scaler fitted on the test set would centre it
+
+
+def test_a_prediction_uses_the_saved_scaler_and_the_newest_day(db, tmp_path):
+    train(db, tmp_path)
+    meta = metadata(tmp_path)
+    scaler = joblib.load(meta["scaler_path"])
+    service = ps.PredictionService(model_dir=str(tmp_path))
+    served = FakeModel()
+    with patch.object(service.registry, "load_model", return_value=served):
+        result = service.predict(db, "T.TO", "xgboost", "returns", 1)
+
+    assert result["current_price"] == pytest.approx(newest_close(db))
+    last = FeatureEngineering.create_all_features(db, "T.TO", 500, 1, "returns", for_prediction=True)[meta["features"]].iloc[[-1]]
+    assert np.allclose(served.predicted_on, scaler.transform(pd.DataFrame(last.values, columns=meta["features"])))
+
+
+def test_a_model_saved_without_a_scaler_asks_to_be_trained_again(db, tmp_path):
+    train(db, tmp_path)
+    (path,) = tmp_path.glob("*_metadata.json")
+    meta = json.loads(path.read_text())
+    del meta["scaler_path"]
+    path.write_text(json.dumps(meta))
+    with patch.object(ps.ModelRegistry, "load_model", return_value=FakeModel()), pytest.raises(ValueError, match="Train it again"):
+        ps.PredictionService(model_dir=str(tmp_path)).predict(db, "T.TO", "xgboost", "returns", 1)
+
+
+def test_a_retrained_model_is_used_instead_of_the_cached_one(db, tmp_path):
+    train(db, tmp_path)
+    (path,) = tmp_path.glob("*_metadata.json")
+    first = json.loads(path.read_text())
+    newer = {**first, "timestamp": "29991231_000000", "model_path": str(tmp_path / "newer.pkl")}
+    served = {first["model_path"]: FakeModel(), newer["model_path"]: FakeModel()}
+    service = ps.PredictionService(model_dir=str(tmp_path))
+    with patch.object(service.registry, "load_model", side_effect=lambda p, t: served[p]):
+        service.predict(db, "T.TO", "xgboost", "returns", 1)
+        (tmp_path / "T.TO_xgboost_returns_29991231_000000_metadata.json").write_text(json.dumps(newer))
+        service.predict(db, "T.TO", "xgboost", "returns", 1)
+    assert served[first["model_path"]].predicted_on is not None
+    assert served[newer["model_path"]].predicted_on is not None  # the second call did not reuse the first model

@@ -2,6 +2,7 @@
 import os
 import json
 import glob
+import joblib
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 import logging
@@ -79,6 +80,13 @@ class ModelRegistry:
 
         return models[0] if models else None
 
+    def load_scaler(self, metadata: Dict[str, Any]):
+        """The scaler fitted on the model's training data. Predictions must scale features the same way."""
+        path = metadata.get('scaler_path')
+        if not path or not os.path.exists(path):
+            raise ValueError("This model has no saved scaler (it was trained before scalers were saved). Train it again.")
+        return joblib.load(path)
+
     def load_model(self, model_path: str, model_type: str):
         """
         Load a model from file
@@ -135,8 +143,9 @@ class PredictionService:
         Returns:
             DataFrame with features
         """
+        # for_prediction keeps the newest rows: they have no target yet, and they are the ones to predict from
         df = FeatureEngineering.create_all_features(
-            db, symbol, days, horizon, target_type
+            db, symbol, days, horizon, target_type, for_prediction=True
         )
 
         if df.empty:
@@ -180,8 +189,8 @@ class PredictionService:
 
         model_path = model_metadata['model_path']
 
-        # Load model (use cache if available)
-        cache_key = f"{symbol}_{model_type}_{target_type}"
+        # Load model (use cache if available). The path is in the key, so a retrained model is not shadowed
+        cache_key = f"{symbol}_{model_type}_{target_type}_{model_path}"
         if cache_key not in self.model_cache:
             model = self.registry.load_model(model_path, model_type)
             self.model_cache[cache_key] = model
@@ -195,12 +204,8 @@ class PredictionService:
         feature_cols = model_metadata['features']
 
         # Scale features
-        X = df[feature_cols].values
-        X_scaled, scaler = FeatureEngineering.scale_features(
-            pd.DataFrame(X, columns=feature_cols),
-            feature_cols=feature_cols
-        )
-        X_scaled = X_scaled[feature_cols].values
+        scaler = self.registry.load_scaler(model_metadata)
+        X_scaled = scaler.transform(pd.DataFrame(df[feature_cols].values, columns=feature_cols))
 
         # Make prediction on the most recent data
         if model_type.lower() == 'lstm':

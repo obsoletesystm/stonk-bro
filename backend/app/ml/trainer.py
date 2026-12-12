@@ -6,6 +6,7 @@ from datetime import datetime
 import logging
 import os
 import json
+import joblib
 from sqlalchemy.orm import Session
 
 from app.ml.features import FeatureEngineering
@@ -189,16 +190,12 @@ class ModelTrainer:
             pd.DataFrame(X_val, columns=feature_cols),
             feature_cols
         )
-        X_test_scaled, _ = FeatureEngineering.scale_features(
-            pd.DataFrame(X_test, columns=feature_cols),
-            test_df=None,
-            feature_cols=feature_cols
-        )
+        # The test set is scaled with the training scaler, as the model will see new data at prediction time
+        X_test_scaled = scaler.transform(pd.DataFrame(X_test, columns=feature_cols))
 
         # Convert back to arrays
         X_train_scaled = X_train_scaled[feature_cols].values
         X_val_scaled = X_val_scaled[feature_cols].values
-        X_test_scaled = X_test_scaled[feature_cols].values
 
         # Train model
         if model_type.lower() == 'xgboost':
@@ -229,6 +226,10 @@ class ModelTrainer:
 
             model.save_model(model_path)
 
+            # Predictions must scale features exactly as training did
+            scaler_path = model_path.replace('.pkl', '_scaler.pkl')
+            joblib.dump(scaler, scaler_path)
+
             # Save metadata
             metadata = {
                 'symbol': symbol,
@@ -243,7 +244,8 @@ class ModelTrainer:
                 'test_samples': len(X_test),
                 'test_metrics': test_metrics,
                 'timestamp': timestamp,
-                'model_path': model_path
+                'model_path': model_path,
+                'scaler_path': scaler_path
             }
 
             metadata_path = model_path.replace('.pkl', '_metadata.json')
