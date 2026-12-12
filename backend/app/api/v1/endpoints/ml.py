@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+MIN_BACKTEST_DAYS = 20  # fewer days than this say nothing about a strategy
+
 # Initialize services
 prediction_service = PredictionService()
 
@@ -132,7 +134,6 @@ def run_backtest(
     symbol: str,
     model_type: str = 'xgboost',
     target_type: str = 'returns',
-    horizon: int = 1,
     strategy: str = 'simple',
     threshold: float = 0.0,
     db: Session = Depends(get_db)
@@ -140,11 +141,14 @@ def run_backtest(
     """
     Run backtest for a trained model
 
+    The backtest covers only the days after the model's training data: from the first day of its
+    test set to today. Days it trained on would make any model look good. It holds one day at a time:
+    a day's position comes from that day's prediction and earns the next day's price change.
+
     Args:
         symbol: Stock symbol
         model_type: Type of model
-        target_type: Type of prediction
-        horizon: Prediction horizon
+        target_type: Must be 'returns'. A price or direction model predicts something that is not a return.
         strategy: Trading strategy
         threshold: Strategy threshold
         db: Database session
@@ -152,6 +156,8 @@ def run_backtest(
     Returns:
         Backtest results
     """
+    if target_type != 'returns':
+        raise HTTPException(status_code=422, detail="A backtest needs a returns model (target_type=returns)")
     try:
         # Get model
         model_metadata = prediction_service.registry.get_latest_model(
@@ -163,6 +169,12 @@ def run_backtest(
                 status_code=404,
                 detail=f"No model found for {symbol}"
             )
+        test_start = model_metadata.get('test_start')
+        if not test_start:
+            raise HTTPException(
+                status_code=404,
+                detail="This model does not record where its test set starts, so a backtest cannot tell which days it trained on. Train it again."
+            )
 
         # Load model
         model = prediction_service.registry.load_model(
@@ -170,18 +182,17 @@ def run_backtest(
             model_type
         )
 
-        # Prepare data
-        df = FeatureEngineering.create_all_features(
-            db, symbol, 500, horizon, target_type
-        )
-
+        # The newest 2000 days, then only those the model did not train on
+        df = FeatureEngineering.create_all_features(db, symbol, 2000, 1, 'returns')
         if df.empty:
             raise HTTPException(status_code=404, detail=f"No data for {symbol}")
+        df['next_day_return'] = df['close'].pct_change().shift(-1)
+        df = df[df.index >= pd.Timestamp(test_start)].dropna(subset=['next_day_return'])
 
         # Get features
         feature_cols = model_metadata['features']
         X = df[feature_cols].values
-        y = df['target'].values
+        y = df['next_day_return'].values
         prices = df['close'].values
 
         # Scale features the way the model was trained
@@ -202,6 +213,12 @@ def run_backtest(
             y_aligned = y
             prices_aligned = prices
 
+        if len(y_aligned) < MIN_BACKTEST_DAYS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Only {len(y_aligned)} days after the model's training data, need at least {MIN_BACKTEST_DAYS}. Try again when more days have passed."
+            )
+
         # Run backtest
         backtester = Backtester()
         result = backtester.run_backtest(
@@ -217,7 +234,8 @@ def run_backtest(
             'symbol': symbol,
             'strategy': result['strategy'],
             'strategy_params': result['strategy_params'],
-            'metrics': result['metrics']
+            'metrics': result['metrics'],
+            'out_of_sample_from': test_start
         }
 
         return result_clean

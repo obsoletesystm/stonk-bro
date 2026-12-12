@@ -107,6 +107,7 @@ class BacktestResponse(BaseModel):
     strategy: str
     strategy_params: Dict[str, Any]
     metrics: BacktestMetrics
+    out_of_sample_from: str  # the first day of the model's test set: the backtest covers only days from here on
     message: str = "Backtest completed successfully"
 
 

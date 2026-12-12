@@ -219,15 +219,14 @@ curl -X POST "http://localhost:8000/api/v1/ml/AAPL/train" \
 
 ### 5. Backtest Model
 
-Run backtesting on trained model predictions.
+Run backtesting on trained model predictions. It covers only the days after the model's training data, from the first day of its test set to today (`out_of_sample_from` in the response), because days the model trained on would make any model look good. It needs a returns model trained after this was added (older ones answer 404: train again) and at least 20 such days (400 otherwise). It holds one day at a time: a day's position comes from that day's prediction and earns the next day's price change.
 
 **Endpoint:** `POST /api/v1/ml/{symbol}/backtest`
 
 **Parameters:**
 - `symbol` (path, required): Stock symbol
 - `model_type` (query): Model type (default: 'xgboost')
-- `target_type` (query): Target type (default: 'returns')
-- `horizon` (query): Prediction horizon (default: 1)
+- `target_type` (query): Must be 'returns' (default). Anything else is a 422.
 - `strategy` (query): Trading strategy - 'simple' or 'threshold' (default: 'simple')
 - `threshold` (query): Strategy threshold (default: 0.0)
 
@@ -244,6 +243,7 @@ curl -X POST "http://localhost:8000/api/v1/ml/AAPL/backtest?strategy=simple&thre
   "strategy_params": {
     "threshold": 0.0
   },
+  "out_of_sample_from": "2026-09-14T00:00:00+00:00",
   "metrics": {
     "total_return": 0.0523,
     "buy_hold_return": 0.0412,
