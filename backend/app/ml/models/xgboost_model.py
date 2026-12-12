@@ -236,27 +236,3 @@ class XGBoostPredictor:
         self.random_state = params['random_state']
 
         logger.info(f"Model loaded from {path}")
-
-    def predict_with_uncertainty(
-        self,
-        X: np.ndarray,
-        n_iterations: int = 100
-    ) -> tuple:
-        """
-        Predict with uncertainty estimation using bootstrapping
-
-        Args:
-            X: Input features
-            n_iterations: Number of bootstrap iterations
-
-        Returns:
-            Tuple of (predictions, std_dev)
-        """
-        # Use built-in prediction intervals if available
-        predictions = self.predict(X)
-
-        # For uncertainty, we can use the leaf predictions variance
-        # This is a simplified approach
-        std_dev = np.ones_like(predictions) * np.std(predictions) * 0.1
-
-        return predictions, std_dev
