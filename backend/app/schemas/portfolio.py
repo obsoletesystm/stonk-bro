@@ -76,6 +76,7 @@ class HoldingResponse(HoldingBase):
     """Schema for holding response"""
     id: int
     portfolio_id: int
+    currency: str = "CAD"  # the currency of this row's own prices and values, from the symbol
     current_price: Optional[float] = None
     current_value: Optional[float] = None
     total_cost: Optional[float] = None
@@ -124,4 +125,7 @@ class PortfolioPerformance(BaseModel):
     total_gain_loss: float
     total_gain_loss_percent: float
     holdings_count: int
+    currency: str = "CAD"  # the totals are in this currency: USD holdings are converted into it
+    usd_cad_rate: Optional[float] = None  # set when the portfolio has USD holdings and the rate was found
+    unconverted_symbols: List[str] = []  # USD holdings left out of the totals because no rate was found
     holdings: List[HoldingResponse] = []

@@ -13,7 +13,7 @@ from app.core.db import Base
 from app.models.portfolio import Portfolio, PortfolioHolding, Transaction, TransactionType
 from app.schemas.portfolio import TransactionCreate
 from app.services.data_fetcher import DataFetcher
-from app.services.portfolio_service import PortfolioService
+from app.services.portfolio_service import PortfolioService, currency_of
 from tests.unit.test_data_tasks import FakeCache
 
 
@@ -95,13 +95,13 @@ def test_unpriced_holding_counts_at_cost_but_shows_no_price(db):
     import pandas as pd
 
     db.add_all([
-        PortfolioHolding(portfolio_id=1, symbol="UP", shares=10, average_cost=100),    # priced at 120
-        PortfolioHolding(portfolio_id=1, symbol="DOWN", shares=5, average_cost=40),    # lookup fails
+        PortfolioHolding(portfolio_id=1, symbol="UP.TO", shares=10, average_cost=100),    # priced at 120
+        PortfolioHolding(portfolio_id=1, symbol="DOWN.TO", shares=5, average_cost=40),    # lookup fails
     ])
     db.commit()
 
     def ticker(symbol):
-        if symbol == "DOWN":
+        if symbol == "DOWN.TO":
             raise RuntimeError("yahoo is down")
         t = MagicMock()
         t.history.return_value = priced(120.0)
@@ -111,8 +111,8 @@ def test_unpriced_holding_counts_at_cost_but_shows_no_price(db):
         perf = PortfolioService.get_portfolio_performance(db, 1, cache=FakeCache())
 
     rows = {h.symbol: h for h in perf.holdings}
-    assert (rows["UP"].current_price, rows["UP"].gain_loss) == (120.0, 200.0)
-    down = rows["DOWN"]
+    assert (rows["UP.TO"].current_price, rows["UP.TO"].gain_loss) == (120.0, 200.0)
+    down = rows["DOWN.TO"]
     assert (down.current_price, down.current_value, down.gain_loss, down.gain_loss_percent) == (None, None, None, None)
     # DOWN is in the totals at its cost (5 * 40), so it is neither a gain nor a loss
     assert perf.total_value == 1200.0 + 200.0
@@ -121,7 +121,7 @@ def test_unpriced_holding_counts_at_cost_but_shows_no_price(db):
 
 
 def test_prices_are_fetched_once_per_cache_window_not_once_per_request(db):
-    db.add(PortfolioHolding(portfolio_id=1, symbol="UP", shares=10, average_cost=100))
+    db.add(PortfolioHolding(portfolio_id=1, symbol="UP.TO", shares=10, average_cost=100))
     db.commit()
     t = MagicMock()
     t.history.return_value = priced(120.0)
@@ -134,7 +134,7 @@ def test_prices_are_fetched_once_per_cache_window_not_once_per_request(db):
 
 
 def test_a_failed_lookup_is_not_cached_so_the_next_request_tries_again(db):
-    db.add(PortfolioHolding(portfolio_id=1, symbol="DOWN", shares=1, average_cost=10))
+    db.add(PortfolioHolding(portfolio_id=1, symbol="DOWN.TO", shares=1, average_cost=10))
     db.commit()
     cache = FakeCache()
     with patch("app.services.data_fetcher.yf.Ticker", side_effect=RuntimeError("down")) as ticker, patch.object(DataFetcher, "_rate_limit"):
@@ -144,8 +144,8 @@ def test_a_failed_lookup_is_not_cached_so_the_next_request_tries_again(db):
 
 
 def test_a_portfolio_request_does_not_sleep_between_holdings(db):
-    db.add_all([PortfolioHolding(portfolio_id=1, symbol="A", shares=1, average_cost=10),
-                PortfolioHolding(portfolio_id=1, symbol="B", shares=1, average_cost=10)])
+    db.add_all([PortfolioHolding(portfolio_id=1, symbol="A.TO", shares=1, average_cost=10),
+                PortfolioHolding(portfolio_id=1, symbol="B.TO", shares=1, average_cost=10)])
     db.commit()
     t = MagicMock()
     t.history.return_value = priced(12.0)
@@ -162,3 +162,72 @@ def test_a_batch_of_quotes_still_rate_limits_by_default():
          patch.object(DataFetcher, "_rate_limit") as limit:
         DataFetcher(None, FakeCache()).fetch_quote_yfinance("A")
     limit.assert_called_once()
+
+
+# Currency: totals are in CAD
+
+@pytest.mark.parametrize("symbol, currency", [
+    ("XEQT.TO", "CAD"), ("ABC.V", "CAD"), ("ABC.CN", "CAD"), ("ABC.NE", "CAD"), ("xeqt.to", "CAD"),
+    ("NVDA", "USD"), ("BRK-B", "USD"), ("TO", "USD"),
+])
+def test_currency_comes_from_the_exchange_suffix(symbol, currency):
+    assert currency_of(symbol) == currency
+
+
+def performance(db, prices, cache=None):
+    """The portfolio's performance with Yahoo answering from `prices` (symbol: close; a missing symbol fails)."""
+    def ticker(symbol):
+        if symbol not in prices:
+            raise RuntimeError("yahoo is down")
+        t = MagicMock()
+        t.history.return_value = priced(prices[symbol])
+        return t
+
+    with patch("app.services.data_fetcher.yf.Ticker", side_effect=ticker) as yahoo, patch.object(DataFetcher, "_rate_limit"):
+        return PortfolioService.get_portfolio_performance(db, 1, cache=cache or FakeCache()), yahoo
+
+
+def test_a_usd_holding_is_converted_into_the_cad_totals(db):
+    db.add_all([
+        PortfolioHolding(portfolio_id=1, symbol="UP.TO", shares=10, average_cost=100),   # CAD: 1000 cost, 1200 value
+        PortfolioHolding(portfolio_id=1, symbol="NVDA", shares=10, average_cost=100),    # USD: 1000 cost, 1200 value
+    ])
+    db.commit()
+    perf, _ = performance(db, {"UP.TO": 120.0, "NVDA": 120.0, "USDCAD=X": 1.5})
+
+    assert perf.currency == "CAD" and perf.usd_cad_rate == 1.5 and perf.unconverted_symbols == []
+    assert perf.total_cost == 1000.0 + 1000.0 * 1.5
+    assert perf.total_value == 1200.0 + 1200.0 * 1.5
+    assert perf.total_gain_loss == 200.0 + 200.0 * 1.5
+    assert perf.total_gain_loss_percent == pytest.approx(perf.total_gain_loss / perf.total_cost * 100)
+    # A row stays in its own currency, and says which
+    rows = {h.symbol: h for h in perf.holdings}
+    assert (rows["NVDA"].currency, rows["NVDA"].current_value, rows["NVDA"].gain_loss) == ("USD", 1200.0, 200.0)
+    assert rows["UP.TO"].currency == "CAD"
+
+
+def test_an_unpriced_usd_holding_counts_at_its_cost_in_cad(db):
+    db.add(PortfolioHolding(portfolio_id=1, symbol="NVDA", shares=10, average_cost=100))
+    db.commit()
+    perf, _ = performance(db, {"USDCAD=X": 1.5})  # no NVDA price
+    assert (perf.total_cost, perf.total_value, perf.total_gain_loss) == (1500.0, 1500.0, 0.0)
+
+
+def test_without_a_rate_usd_holdings_are_left_out_of_the_totals_and_named(db):
+    db.add_all([
+        PortfolioHolding(portfolio_id=1, symbol="UP.TO", shares=10, average_cost=100),
+        PortfolioHolding(portfolio_id=1, symbol="NVDA", shares=10, average_cost=100),
+    ])
+    db.commit()
+    perf, _ = performance(db, {"UP.TO": 120.0, "NVDA": 120.0})  # the rate lookup fails
+    assert perf.usd_cad_rate is None and perf.unconverted_symbols == ["NVDA"]
+    assert (perf.total_cost, perf.total_value) == (1000.0, 1200.0)  # the CAD holding only
+    assert perf.holdings_count == 2 and len(perf.holdings) == 2  # the row is still shown
+
+
+def test_a_cad_only_portfolio_never_asks_for_a_rate(db):
+    db.add(PortfolioHolding(portfolio_id=1, symbol="UP.TO", shares=10, average_cost=100))
+    db.commit()
+    perf, yahoo = performance(db, {"UP.TO": 120.0})
+    assert [c.args[0] for c in yahoo.call_args_list] == ["UP.TO"]
+    assert perf.usd_cad_rate is None and perf.total_value == 1200.0

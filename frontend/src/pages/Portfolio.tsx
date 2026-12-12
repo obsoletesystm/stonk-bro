@@ -165,7 +165,7 @@ export default function Portfolio() {
         <>
         {/* Overview Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard label="Total Value" value={<>${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}</>} icon={DollarSign} />
+          <StatCard label={`Total Value (${perf?.currency ?? 'CAD'})`} value={<>${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}</>} icon={DollarSign} />
 
           <Card>
             <div className="flex items-center justify-between">
@@ -195,6 +195,17 @@ export default function Portfolio() {
                 </p>
           </StatCard>
         </div>
+
+        {perf?.usd_cad_rate != null && (
+          <p className="text-sm text-gray-500 -mt-4 mb-8">
+            USD holdings are converted at 1 USD = {perf.usd_cad_rate.toFixed(4)} {perf.currency}. A gain or loss from the exchange rate is not shown.
+          </p>
+        )}
+        {perf && perf.unconverted_symbols.length > 0 && (
+          <p className="text-sm text-red-600 -mt-4 mb-8">
+            Not in the totals, because the USD to {perf.currency} rate could not be loaded: {perf.unconverted_symbols.join(', ')}. Reload to try again.
+          </p>
+        )}
 
         {/* Holdings Table */}
         <Card title="Holdings" subtitle="Current portfolio positions">
@@ -234,6 +245,9 @@ export default function Portfolio() {
                         <button className="font-semibold text-primary-600 hover:text-primary-700">
                           {holding.symbol}
                         </button>
+                        {holding.currency && holding.currency !== perf?.currency && (
+                          <span className="ml-2 text-xs text-gray-500">{holding.currency}</span>
+                        )}
                       </td>
                       <td className="py-4 px-4 text-right text-gray-900">
                         {holding.shares.toLocaleString()}
