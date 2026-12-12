@@ -15,6 +15,16 @@ SYMBOL = re.compile(r'^[A-Z]{1,5}(\.[A-Z]{1,3})?$')  # AAPL, SHOP.TO
 Matcher = Tuple[Pattern, Dict[str, str]]
 
 
+def ticker_base(symbol: str) -> Optional[str]:
+    """The name news uses for a listing with an exchange suffix: XEQT for XEQT.TO.
+
+    None when the symbol has no suffix, or the base is under 4 letters: a short base such as the
+    "T" of T.TO would match every stray letter T.
+    """
+    base = symbol.upper().split('.')[0]
+    return base if base != symbol.upper() and len(base) >= 4 else None
+
+
 def build_matcher(db: Session) -> Optional[Matcher]:
     """Regex over every approved alias, built once per batch. None if nothing is approved."""
     by_alias = {a.alias: a.symbol for a in db.query(CompanyAlias).filter(CompanyAlias.status == 'approved')}

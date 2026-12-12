@@ -12,6 +12,7 @@ from sqlalchemy import cast, Text
 
 from app.models.news import NewsArticle, SentimentHistory
 from app.models.sentiment import CompanyAlias
+from app.services.company_linker import ticker_base
 from app.services.sentiment_service import get_sentiment_analyzer
 from app.core.config import settings
 from app.core.db import dialect_insert
@@ -80,9 +81,8 @@ class NewsFetcher:
                         logger.warning(f"No company name for {symbol}: {e}")
                 found = [name] if name else []
             # ETF coverage says "XEQT", not "iShares Core Equity ETF Portfolio" or "XEQT.TO".
-            # A short base like "T" would match everything, so only tickers of 4+ letters count.
-            base = symbol.upper().split('.')[0]
-            if base != symbol.upper() and len(base) >= 4 and base.lower() not in (n.lower() for n in found):
+            base = ticker_base(symbol)
+            if base and base.lower() not in (n.lower() for n in found):
                 found = found + [base]
             names[symbol.upper()] = found
         return names
