@@ -16,6 +16,11 @@ from app.models.stock import StockQuote
 logger = logging.getLogger(__name__)
 
 
+def complete_rows(hist):
+    """Drop Yahoo rows with a blank value: one would fail the whole load, or be saved as NaN."""
+    return hist if hist.empty else hist.dropna(subset=["Open", "High", "Low", "Close", "Volume"])
+
+
 class DataFetcher:
     """Service for fetching stock data from various sources"""
 
@@ -96,7 +101,7 @@ class DataFetcher:
 
         try:
             ticker = yf.Ticker(symbol)
-            hist = ticker.history(period=period, interval=interval)
+            hist = complete_rows(ticker.history(period=period, interval=interval))
 
             if hist.empty:
                 logger.warning(f"No data returned for {symbol}")
@@ -146,7 +151,7 @@ class DataFetcher:
 
         try:
             ticker = yf.Ticker(symbol)
-            hist = ticker.history(period="1d")
+            hist = complete_rows(ticker.history(period="1d"))
 
             if hist.empty:
                 return None

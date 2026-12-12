@@ -9,6 +9,7 @@ import json
 
 from app.models.alert import Alert, AlertHistory, AlertCondition, AlertStatus
 from app.schemas.alert import AlertCreate, AlertUpdate, check_threshold
+from app.services.data_fetcher import complete_rows
 from app.services.news_alert_service import NewsAlertService
 
 logger = logging.getLogger(__name__)
@@ -222,7 +223,7 @@ class AlertService:
 
         for symbol, alerts in by_symbol.items():
             try:
-                hist = yf.Ticker(symbol).history(period="2d")
+                hist = complete_rows(yf.Ticker(symbol).history(period="2d"))
                 if hist.empty:
                     continue
                 current_price = float(hist['Close'].iloc[-1])

@@ -58,7 +58,9 @@ def test_symbol_is_fetched_once_and_alerts_fire_once(db):
     ])
     db.commit()
     ticker = MagicMock()
-    ticker.history.return_value = pd.DataFrame({"Close": [110.0 / 1.1, 110.0], "Volume": [5, 6]})
+    closes = [110.0 / 1.1, 110.0]
+    ticker.history.return_value = pd.DataFrame(
+        {"Open": closes, "High": closes, "Low": closes, "Close": closes, "Volume": [5, 6]})
     with patch("app.services.alert_service.yf.Ticker", return_value=ticker) as make_ticker:
         first = AlertService.check_all_active_alerts(db, include_news=False)
         second = AlertService.check_all_active_alerts(db, include_news=False)
