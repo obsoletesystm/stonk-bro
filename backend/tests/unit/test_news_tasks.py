@@ -68,16 +68,3 @@ def test_hourly_fetch_saves_unscored_then_hands_scoring_to_its_own_task():
     fetcher.save_articles_with_sentiment.assert_called_once_with([{"title": "real"}], analyze_sentiment=False)
     score.delay.assert_called_once_with(["T.TO"])
     assert result["articles_saved"] == 1
-
-
-def test_single_symbol_fetch_also_saves_unscored_and_queues_scoring():
-    fetcher = MagicMock()
-    fetcher.fetch_from_newsapi.return_value = []
-    fetcher.save_articles_with_sentiment.return_value = 0
-    with patch.object(news_tasks.settings, "NEWS_API_KEY", "key"), \
-         patch.object(news_tasks, "SessionLocal"), \
-         patch.object(news_tasks, "NewsFetcher", return_value=fetcher), \
-         patch.object(news_tasks, "score_news_task") as score:
-        news_tasks.fetch_news_for_symbol_task.run("T.TO")
-    fetcher.save_articles_with_sentiment.assert_called_once_with([], analyze_sentiment=False)
-    score.delay.assert_called_once_with(["T.TO"])

@@ -26,7 +26,6 @@ celery_app.conf.update(
 SLOW_TASKS = [
     'process_unprocessed_content',
     'app.tasks.news_tasks.score_news_task',
-    'app.tasks.news_tasks.analyze_sentiment_batch_task',
     'app.tasks.ml_tasks.train_model_task',
 ]
 celery_app.conf.task_routes = {name: {'queue': 'slow'} for name in SLOW_TASKS}

@@ -13,7 +13,7 @@ Complete price alert system for stock monitoring and notifications.
 ### ✅ Automatic Monitoring
 - Cron-based alert checking (every 15 minutes during market hours)
 - Manual trigger via API endpoint
-- Email notifications when alerts trigger
+- Discord notifications when alerts trigger
 - Full alert history tracking
 
 ### ✅ Smart Management
@@ -353,72 +353,44 @@ Triggers when trading volume exceeds threshold.
 
 ---
 
-## Email Notifications
+## Discord Notifications
+
+When an alert triggers, the worker posts a message to a Discord webhook.
 
 ### Setup
 
-Configure email settings in `.env`:
+Put the webhook URL in the `DISCORD_WEBHOOK_URL` key of the `stonk-bro-secrets` secret (`k8s/secret.yaml`). With no URL set, a triggered alert is still recorded in its history, but no message is sent (`notification_sent` stays false).
+
+To check the webhook works, send one test message:
 
 ```bash
-# Email Settings (for alerts)
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=your_email@gmail.com
-SMTP_PASSWORD=your_app_specific_password
-ALERT_EMAIL=your_email@gmail.com
+curl -X POST http://stonks.local/api/v1/alerts/test-notification
 ```
 
-### Gmail App Password
-
-For Gmail, create an app-specific password:
-1. Go to Google Account settings
-2. Security → 2-Step Verification
-3. App passwords → Generate password
-4. Use this password in `SMTP_PASSWORD`
+It returns 409 if the URL is not set, and 502 if Discord did not accept the message.
 
 ### Notification Format
 
-Alerts send both plain text and HTML emails:
-
-**Subject:** `🚨 Alert Triggered: AAPL - Price above $150.00`
-
-**Body includes:**
-- Symbol
-- Condition description
-- Current price
-- Alert ID
-- Custom message (if provided)
+The message is a Discord embed with the symbol, the condition, the threshold, the current price (or sentiment and article count for news alerts), the alert ID and the custom message if one was set.
 
 ---
 
 ## Automated Checking
 
-### Cron Script
-
-The system includes a script for automated alert checking:
-
-```bash
-# Check alerts and send notifications
-kubectl -n stonk-bro exec deploy/api -- python scripts/check_alerts.py
-
-# Dry run (check without sending emails)
-kubectl -n stonk-bro exec deploy/api -- python scripts/check_alerts.py --dry-run
-```
-
 ### Schedule
 
 In k8s the `check-alerts` CronJob (`k8s/scheduled-jobs.yaml`) queues the `check_alerts` Celery task every 15 minutes from 9:00 to 16:45 ET on weekdays (America/New_York, so it follows daylight saving).
 
-### Celery Task (Alternative)
+### Run a check now
 
-For asynchronous processing, use Celery:
+To run the same job the schedule runs, including the Discord notification:
 
-```python
-from app.tasks.alert_tasks import check_alerts_task
-
-# Trigger alert check
-check_alerts_task.delay()
+```bash
+kubectl -n stonk-bro create job --from=cronjob/check-alerts check-alerts-now
+kubectl -n stonk-bro delete job check-alerts-now   # when it has finished
 ```
+
+`POST /api/v1/alerts/check` checks every active alert (price and news) and marks the ones that meet their condition as triggered, but it does not send the notification. It is for testing.
 
 ---
 
@@ -555,7 +527,7 @@ curl -X DELETE http://localhost:8000/api/v1/alerts/$ALERT_ID
 | alert_id | INTEGER | Foreign key to alerts |
 | triggered_at | TIMESTAMP | Trigger timestamp |
 | price_at_trigger | FLOAT | Price when triggered |
-| notification_sent | BOOLEAN | Email sent flag |
+| notification_sent | BOOLEAN | Notification sent flag |
 
 ---
 
@@ -580,28 +552,14 @@ kubectl -n stonk-bro logs deploy/api --tail=50
 
 ---
 
-### Email Not Sending
+### Notification Not Arriving
 
-**Verify email configuration:**
+**Check the webhook works:**
 ```bash
-# Check .env has all settings
-grep SMTP .env
-grep ALERT_EMAIL .env
+curl -X POST http://stonks.local/api/v1/alerts/test-notification
 ```
 
-**Test email manually:**
-```python
-from app.utils.email import send_alert_notification
-
-send_alert_notification(
-    alert_id=1,
-    symbol="AAPL",
-    condition="price_above",
-    threshold=150.0,
-    current_price=152.5,
-    message="Test"
-)
-```
+409 means `DISCORD_WEBHOOK_URL` is not set in the secret. 502 means Discord rejected the message: check the URL. A triggered alert whose `notification_sent` is false in its history was not delivered.
 
 ---
 
@@ -622,7 +580,7 @@ Yahoo Finance may rate limit requests. Solutions:
 
 - Alert creation: < 10ms
 - Alert checking (per symbol): ~1-2 seconds (API call)
-- Email sending: ~500ms
+- Discord webhook: ~500ms
 - Database queries: < 5ms
 
 ### Scaling Recommendations
@@ -641,15 +599,15 @@ Yahoo Finance may rate limit requests. Solutions:
 
 1. **Validate thresholds** - Ensure positive values
 2. **Rate limit API** - Prevent abuse of alert creation
-3. **Sanitize messages** - Prevent XSS in email messages
-4. **Secure SMTP** - Use app-specific passwords, not main password
+3. **Sanitize messages** - Custom messages are shown in the UI and sent to Discord
+4. **Keep the webhook secret** - The URL lives in `k8s/secret.yaml`, which is git-ignored
 5. **Alert limits** - Set max alerts per user (when auth added)
 
 ---
 
 ## Next Steps
 
-- [ ] Add webhook notifications (Slack, Discord)
+- [ ] More notification channels (email, Slack)
 - [ ] SMS notifications via Twilio
 - [ ] Alert templates and presets
 - [ ] Multi-user support with alert ownership

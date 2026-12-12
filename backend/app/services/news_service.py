@@ -74,13 +74,6 @@ class NewsService:
         return articles, total
 
     @staticmethod
-    def get_article_by_id(db: Session, article_id: str) -> Optional[NewsArticle]:
-        """Get article by article_id"""
-        return db.query(NewsArticle).filter(
-            NewsArticle.article_id == article_id
-        ).first()
-
-    @staticmethod
     def get_recent_news(
         db: Session,
         symbols: Optional[List[str]] = None,

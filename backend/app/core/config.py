@@ -35,13 +35,6 @@ class Settings(BaseSettings):
     # qwen2.5:3b answers an empty list for company extraction; llama3.2:3b does not
     OLLAMA_EXTRACT_MODEL: str = "llama3.2:3b"
 
-    # Email/SMTP (for alerts)
-    SMTP_HOST: str = "smtp.gmail.com"
-    SMTP_PORT: int = 587
-    SMTP_USER: Optional[str] = None
-    SMTP_PASSWORD: Optional[str] = None
-    ALERT_EMAIL: Optional[str] = None
-
     # Caching
     CACHE_TTL_HISTORICAL: int = 86400  # 24 hours for historical data
     CACHE_TTL_REALTIME: int = 300  # 5 minutes for real-time quotes

@@ -11,7 +11,7 @@ This module handles:
 import logging
 import time
 import re
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import List, Dict, Optional
 from urllib.parse import urlparse
 
@@ -57,9 +57,6 @@ class NewsAggregatorService:
         'price target', 'analyst', 'upgrade', 'downgrade',
         'buyback', 'stock split', 'reverse split'
     ]
-
-    # Minimum article age to avoid scraping too frequently
-    MIN_ARTICLE_AGE = timedelta(hours=1)
 
     _STOCK_WORDS = re.compile(
         r'(?<!\w)(?:' + '|'.join(re.escape(k) for k in STOCK_KEYWORDS) + r')(?:s|es|ed|d)?(?!\w)'
