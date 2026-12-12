@@ -16,8 +16,8 @@ import {
 } from '../lib/api'
 import { usePreferences } from '../lib/preferences'
 import type { Portfolio } from '../types'
+import { money } from '../lib/format'
 
-const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const input = 'px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
 const button =
   'px-5 py-2 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors disabled:opacity-50'

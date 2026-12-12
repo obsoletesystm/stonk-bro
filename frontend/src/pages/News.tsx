@@ -4,7 +4,7 @@ import { Newspaper, Search, TrendingUp, TrendingDown, Activity, ExternalLink, Ca
 import Card from '../components/Card'
 import StatCard from '../components/StatCard'
 import Loader from '../components/Loader'
-import { getNews } from '../lib/api'
+import { getNews, getNewsStats } from '../lib/api'
 import type { NewsArticle } from '../types'
 import { format } from 'date-fns'
 import { sentimentKind } from '../lib/sentiment'
@@ -45,6 +45,12 @@ export default function News() {
     },
   })
 
+  // Every article (for this symbol), not only the page of 20 below
+  const { data: stats } = useQuery({
+    queryKey: ['news-stats', symbolFilter],
+    queryFn: async () => (await getNewsStats(symbolFilter.toUpperCase())).data,
+  })
+
   const articles: NewsArticle[] = newsData?.articles || []
   const total = newsData?.total || 0
 
@@ -58,10 +64,6 @@ export default function News() {
     setPage(1)
   }
 
-  const positiveCount = articles.filter(a => (a.sentiment_score || 0) >= 0.6).length
-  const neutralCount = articles.filter(a => (a.sentiment_score || 0) >= 0.4 && (a.sentiment_score || 0) < 0.6).length
-  const negativeCount = articles.filter(a => (a.sentiment_score || 0) < 0.4).length
-
   const totalPages = Math.ceil(total / limit)
 
   return (
@@ -74,13 +76,13 @@ export default function News() {
 
       {/* Stats Overview */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <StatCard label="Total Articles" value={total} icon={Newspaper} />
+        <StatCard label="Total Articles" value={stats?.total_articles ?? '-'} icon={Newspaper} />
 
-        <StatCard label="Positive" value={positiveCount} icon={TrendingUp} valueClassName="text-2xl font-bold text-green-600 mt-1" iconClassName="w-8 h-8 text-green-600" />
+        <StatCard label="Positive" value={stats ? stats.by_sentiment.positive ?? 0 : '-'} icon={TrendingUp} valueClassName="text-2xl font-bold text-green-600 mt-1" iconClassName="w-8 h-8 text-green-600" />
 
-        <StatCard label="Neutral" value={neutralCount} icon={Activity} valueClassName="text-2xl font-bold text-gray-600 mt-1" iconClassName="w-8 h-8 text-gray-600" />
+        <StatCard label="Neutral" value={stats ? stats.by_sentiment.neutral ?? 0 : '-'} icon={Activity} valueClassName="text-2xl font-bold text-gray-600 mt-1" iconClassName="w-8 h-8 text-gray-600" />
 
-        <StatCard label="Negative" value={negativeCount} icon={TrendingDown} valueClassName="text-2xl font-bold text-red-600 mt-1" iconClassName="w-8 h-8 text-red-600" />
+        <StatCard label="Negative" value={stats ? stats.by_sentiment.negative ?? 0 : '-'} icon={TrendingDown} valueClassName="text-2xl font-bold text-red-600 mt-1" iconClassName="w-8 h-8 text-red-600" />
       </div>
 
       {/* Filters */}

@@ -6,6 +6,7 @@ import Loader from '../components/Loader'
 import { getHealth, getPortfolios, getPortfolioPerformance, getAlerts, getNews } from '../lib/api'
 import type { Portfolio, PortfolioPerformance } from '../types'
 import { Link } from 'react-router-dom'
+import { money } from '../lib/format'
 
 export default function Dashboard() {
   const { data: healthData, isLoading: healthLoading } = useQuery({
@@ -70,14 +71,14 @@ export default function Dashboard() {
 
       {/* Overview Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <StatCard label="Total Value" value={<>${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })}</>} icon={DollarSign} />
+        <StatCard label="Total Value" value={money(totalValue)} icon={DollarSign} />
 
         <Card>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Total Gain/Loss</p>
               <p className={`text-2xl font-bold mt-1 ${totalGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {totalGain >= 0 ? '+' : ''}${totalGain.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                {totalGain >= 0 ? '+' : ''}{money(totalGain)}
               </p>
               <p className={`text-sm mt-1 ${totalGain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                 {totalGain >= 0 ? '+' : ''}{totalGainPercent.toFixed(2)}%
