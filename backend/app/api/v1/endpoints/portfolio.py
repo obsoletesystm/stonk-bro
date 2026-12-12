@@ -166,7 +166,8 @@ def get_holdings(
     db: Session = Depends(get_db)
 ):
     """
-    Get all holdings in a portfolio
+    Get all holdings in a portfolio, without prices. Use /performance for current prices:
+    it reads them through the quote cache.
     """
     # Verify portfolio exists
     portfolio = PortfolioService.get_portfolio(db, portfolio_id)
@@ -176,50 +177,7 @@ def get_holdings(
             detail=f"Portfolio {portfolio_id} not found"
         )
 
-    holdings = PortfolioService.get_holdings(db, portfolio_id)
-
-    # Enrich with current prices
-    enriched_holdings = []
-    for holding in holdings:
-        import yfinance as yf
-        try:
-            ticker = yf.Ticker(holding.symbol)
-            hist = ticker.history(period="1d")
-            if not hist.empty:
-                current_price = float(hist['Close'].iloc[-1])
-                current_value = holding.shares * current_price
-                total_cost = holding.shares * holding.average_cost
-                gain_loss = current_value - total_cost
-                gain_loss_percent = (gain_loss / total_cost * 100) if total_cost > 0 else 0.0
-            else:
-                current_price = None
-                current_value = None
-                total_cost = None
-                gain_loss = None
-                gain_loss_percent = None
-        except:
-            current_price = None
-            current_value = None
-            total_cost = None
-            gain_loss = None
-            gain_loss_percent = None
-
-        enriched_holdings.append(HoldingResponse(
-            id=holding.id,
-            portfolio_id=holding.portfolio_id,
-            symbol=holding.symbol,
-            shares=holding.shares,
-            average_cost=holding.average_cost,
-            current_price=current_price,
-            current_value=current_value,
-            total_cost=total_cost,
-            gain_loss=gain_loss,
-            gain_loss_percent=gain_loss_percent,
-            created_at=holding.created_at,
-            updated_at=holding.updated_at
-        ))
-
-    return enriched_holdings
+    return PortfolioService.get_holdings(db, portfolio_id)
 
 
 @router.post("/{portfolio_id}/holdings", response_model=HoldingResponse, status_code=status.HTTP_201_CREATED)

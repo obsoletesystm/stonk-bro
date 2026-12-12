@@ -134,3 +134,24 @@ def test_a_failed_lookup_is_not_cached_so_the_next_request_tries_again(db):
         PortfolioService.get_portfolio_performance(db, 1, cache=cache)
         PortfolioService.get_portfolio_performance(db, 1, cache=cache)
     assert ticker.call_count == 2 and cache.stored == {}
+
+
+def test_a_portfolio_request_does_not_sleep_between_holdings(db):
+    db.add_all([PortfolioHolding(portfolio_id=1, symbol="A", shares=1, average_cost=10),
+                PortfolioHolding(portfolio_id=1, symbol="B", shares=1, average_cost=10)])
+    db.commit()
+    t = MagicMock()
+    t.history.return_value = priced(12.0)
+    with patch("app.services.data_fetcher.yf.Ticker", return_value=t), \
+         patch.object(DataFetcher, "_rate_limit") as limit:
+        PortfolioService.get_portfolio_performance(db, 1, cache=FakeCache())
+    limit.assert_not_called()
+
+
+def test_a_batch_of_quotes_still_rate_limits_by_default():
+    t = MagicMock()
+    t.history.return_value = priced(12.0)
+    with patch("app.services.data_fetcher.yf.Ticker", return_value=t), \
+         patch.object(DataFetcher, "_rate_limit") as limit:
+        DataFetcher(None, FakeCache()).fetch_quote_yfinance("A")
+    limit.assert_called_once()

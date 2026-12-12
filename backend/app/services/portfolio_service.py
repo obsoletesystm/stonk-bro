@@ -256,7 +256,7 @@ class PortfolioService:
         for holding in holdings:
             current_price = None
             try:
-                quote = quotes.fetch_quote_yfinance(holding.symbol)
+                quote = quotes.fetch_quote_yfinance(holding.symbol, rate_limit=False)
                 if quote:
                     current_price = float(quote["close"])
             except Exception:

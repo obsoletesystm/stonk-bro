@@ -1,10 +1,25 @@
 """Stock data endpoints"""
+import json
+import logging
 from fastapi import APIRouter, HTTPException
 from typing import List, Optional
+import redis
 import yfinance as yf
 from datetime import datetime, timedelta
 
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
+
+# What Yahoo accepts. Anything else is a 400 here, not a 500 with Yahoo's error text.
+PERIODS = {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"}
+INTERVALS = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo", "3mo"}
+
+
+def _redis():
+    return redis.from_url(settings.REDIS_URL)
 
 
 @router.get("/quote/{symbol}")
@@ -14,9 +29,17 @@ def get_stock_quote(symbol: str):
 
     Example: /api/v1/stocks/quote/AAPL
     """
+    key = f"stock_page_quote:{symbol.upper()}"
+    try:
+        cached = _redis().get(key)
+        if cached:
+            return json.loads(cached)
+    except Exception as e:
+        logger.warning(f"Quote cache error: {e}")
+
     try:
         ticker = yf.Ticker(symbol.upper())
-        info = ticker.info
+        info = ticker.info  # slow: several Yahoo requests, which is why the answer is cached below
 
         # Two days, so the change since the previous close can be worked out
         hist = ticker.history(period="2d")
@@ -28,7 +51,7 @@ def get_stock_quote(symbol: str):
         prev_close = float(hist["Close"].iloc[-2]) if len(hist) > 1 else info.get("previousClose") or price
         change = price - prev_close
 
-        return {
+        quote = {
             "symbol": symbol.upper(),
             "name": info.get("longName", symbol),
             "price": price,
@@ -44,6 +67,11 @@ def get_stock_quote(symbol: str):
             "dividend_yield": info.get("trailingAnnualDividendYield"),
             "timestamp": latest.name.isoformat()
         }
+        try:
+            _redis().setex(key, settings.CACHE_TTL_REALTIME, json.dumps(quote))
+        except Exception as e:
+            logger.warning(f"Quote cache error: {e}")
+        return quote
     except HTTPException:
         raise
     except Exception as e:
@@ -65,6 +93,10 @@ def get_stock_history(
 
     Example: /api/v1/stocks/history/AAPL?period=1y&interval=1d
     """
+    if period not in PERIODS:
+        raise HTTPException(status_code=400, detail=f"period must be one of: {', '.join(sorted(PERIODS))}")
+    if interval not in INTERVALS:
+        raise HTTPException(status_code=400, detail=f"interval must be one of: {', '.join(sorted(INTERVALS))}")
     try:
         ticker = yf.Ticker(symbol.upper())
         hist = ticker.history(period=period, interval=interval)

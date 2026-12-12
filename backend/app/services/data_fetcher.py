@@ -125,9 +125,10 @@ class DataFetcher:
             logger.warning(f"Error fetching {symbol} from yfinance: {e}")
             return []
 
-    def fetch_quote_yfinance(self, symbol: str) -> Optional[Dict]:
+    def fetch_quote_yfinance(self, symbol: str, rate_limit: bool = True) -> Optional[Dict]:
         """
-        Fetch current quote from yfinance
+        Fetch current quote from yfinance. A web request passes rate_limit=False: the sleep exists for
+        loops over many symbols, and the 5 minute cache already keeps a page from asking often.
 
         Returns:
             Quote data dictionary or None
@@ -140,8 +141,8 @@ class DataFetcher:
 
         logger.info(f"Fetching quote for {symbol} from yfinance")
 
-        # Rate limit
-        self._rate_limit("yfinance", min_interval=1.0)
+        if rate_limit:
+            self._rate_limit("yfinance", min_interval=1.0)
 
         try:
             ticker = yf.Ticker(symbol)

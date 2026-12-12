@@ -19,7 +19,7 @@ Complete CRUD operations for managing portfolios, holdings, and transactions.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/v1/portfolio/{id}/holdings` | List holdings with current prices |
+| GET | `/api/v1/portfolio/{id}/holdings` | List holdings (no prices: use `/performance`) |
 | POST | `/api/v1/portfolio/{id}/holdings` | Manually create holding (not recommended) |
 | PUT | `/api/v1/portfolio/holdings/{id}` | Update holding |
 | DELETE | `/api/v1/portfolio/holdings/{id}` | Delete holding |
@@ -109,7 +109,7 @@ This will:
 1. Create a portfolio
 2. Buy 10 shares of AAPL @ $150
 3. Buy 5 shares of GOOGL @ $140
-4. Get holdings with current prices
+4. Get holdings
 5. Get portfolio performance
 6. Sell 3 shares of AAPL @ $160
 7. Show updated holdings and performance
