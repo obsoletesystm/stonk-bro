@@ -245,66 +245,61 @@ class DataFetcher:
             print(f"Error fetching {symbol} from Alpha Vantage: {e}")
             return []
 
+    # Rows per INSERT: 8 columns each keeps a statement well under the 32767 bind limit
+    _SAVE_CHUNK = 500
+
     def save_to_database(self, data: List[Dict]) -> int:
         """
-        Save price data to database (upsert)
+        Save price data to database (upsert) with one INSERT ... ON CONFLICT per chunk
+
+        A malformed row is skipped and the rest are kept. A symbol and timestamp that appears twice
+        keeps the last row, because PostgreSQL refuses to update the same row twice in one statement.
 
         Returns:
             Number of records saved
         """
-        if not data:
+        rows = {}
+        for record in data or []:
+            try:
+                timestamp = datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00"))
+                rows[(record["symbol"], timestamp)] = {
+                    "symbol": record["symbol"],
+                    "timestamp": timestamp,
+                    "open": record["open"],
+                    "high": record["high"],
+                    "low": record["low"],
+                    "close": record["close"],
+                    "volume": record["volume"],
+                    "adjusted_close": record.get("adjusted_close"),
+                }
+            except Exception as e:
+                print(f"Skipping malformed price row: {e}")
+
+        if not rows:
             return 0
 
-        saved_count = 0
+        if self.db.get_bind().dialect.name == "postgresql":
+            from sqlalchemy.dialects.postgresql import insert
+        else:  # SQLite in the tests has the same ON CONFLICT syntax
+            from sqlalchemy.dialects.sqlite import insert
 
-        for record in data:
-            try:
-                # Parse timestamp
-                timestamp = datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00"))
-
-                # Check if record exists
-                existing = self.db.query(StockQuote).filter(
-                    StockQuote.symbol == record["symbol"],
-                    StockQuote.timestamp == timestamp
-                ).first()
-
-                if existing:
-                    # Update existing record
-                    existing.open = record["open"]
-                    existing.high = record["high"]
-                    existing.low = record["low"]
-                    existing.close = record["close"]
-                    existing.volume = record["volume"]
-                    existing.adjusted_close = record.get("adjusted_close")
-                else:
-                    # Create new record
-                    quote = StockQuote(
-                        symbol=record["symbol"],
-                        timestamp=timestamp,
-                        open=record["open"],
-                        high=record["high"],
-                        low=record["low"],
-                        close=record["close"],
-                        volume=record["volume"],
-                        adjusted_close=record.get("adjusted_close")
-                    )
-                    self.db.add(quote)
-
-                saved_count += 1
-
-            except Exception as e:
-                print(f"Error saving record: {e}")
-                continue
-
+        values = list(rows.values())
         try:
+            for i in range(0, len(values), self._SAVE_CHUNK):
+                stmt = insert(StockQuote).values(values[i:i + self._SAVE_CHUNK])
+                stmt = stmt.on_conflict_do_update(
+                    index_elements=["symbol", "timestamp"],
+                    set_={c: stmt.excluded[c] for c in ("open", "high", "low", "close", "volume", "adjusted_close")},
+                )
+                self.db.execute(stmt)
             self.db.commit()
-            print(f"Saved {saved_count} records to database")
         except Exception as e:
-            print(f"Error committing to database: {e}")
+            print(f"Error saving price rows: {e}")
             self.db.rollback()
             return 0
 
-        return saved_count
+        print(f"Saved {len(values)} records to database")
+        return len(values)
 
     def fetch_and_save(
         self,

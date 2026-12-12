@@ -1,4 +1,5 @@
 """DataFetcher: price rows are upserted, one bad row does not lose the rest, and the cache is honoured."""
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
@@ -72,3 +73,32 @@ def test_an_empty_yahoo_answer_is_an_empty_list_and_is_not_cached(db):
     with patch("app.services.data_fetcher.yf.Ticker", return_value=empty), patch.object(DataFetcher, "_rate_limit"):
         assert DataFetcher(db, cache).fetch_historical_yfinance("ZZZ") == []
     assert cache.stored == {}
+
+
+def test_duplicate_rows_in_one_batch_keep_the_last_and_count_once(db):
+    saved = DataFetcher(db, FakeCache()).save_to_database([row(1, 10.0), row(1, 99.0), row(2, 11.0)])
+    assert saved == 2
+    assert {q.timestamp.day: q.close for q in db.query(StockQuote)} == {1: 99.0, 2: 11.0}
+
+
+def test_a_big_batch_is_saved_in_chunks(db):
+    fetcher = DataFetcher(db, FakeCache())
+    start = datetime(2020, 1, 1, 5, tzinfo=timezone.utc)
+    many = [{**row(1, float(i)), "timestamp": (start + timedelta(days=i)).isoformat()} for i in range(1300)]
+    with patch.object(DataFetcher, "_SAVE_CHUNK", 400):  # 4 statements: 400 + 400 + 400 + 100
+        assert fetcher.save_to_database(many) == 1300
+    assert db.query(StockQuote).count() == 1300
+
+
+def test_the_batch_is_one_statement_per_chunk_not_one_query_per_row(db):
+    fetcher = DataFetcher(db, FakeCache())
+    with patch.object(db, "execute", wraps=db.execute) as execute:
+        fetcher.save_to_database([row(d, float(d)) for d in range(1, 29)])
+    assert execute.call_count == 1
+
+
+def test_a_database_error_saves_nothing_and_reports_zero(db):
+    fetcher = DataFetcher(db, FakeCache())
+    with patch.object(db, "execute", side_effect=RuntimeError("db down")):
+        assert fetcher.save_to_database([row(1, 10.0)]) == 0
+    assert db.query(StockQuote).count() == 0

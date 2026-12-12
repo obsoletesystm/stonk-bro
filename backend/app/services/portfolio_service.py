@@ -3,7 +3,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from fastapi import HTTPException, status
-import yfinance as yf
+from app.services.data_fetcher import DataFetcher
 
 from app.models.portfolio import Portfolio, PortfolioHolding, Transaction, TransactionType
 from app.schemas.portfolio import (
@@ -235,8 +235,8 @@ class PortfolioService:
         ).order_by(Transaction.transaction_date.desc()).offset(skip).limit(limit).all()
 
     @staticmethod
-    def get_portfolio_performance(db: Session, portfolio_id: int) -> PortfolioPerformance:
-        """Calculate portfolio performance"""
+    def get_portfolio_performance(db: Session, portfolio_id: int, cache=None) -> PortfolioPerformance:
+        """Calculate portfolio performance. Prices come through the 5 minute quote cache."""
         portfolio = db.query(Portfolio).filter(Portfolio.id == portfolio_id).first()
         if not portfolio:
             raise HTTPException(
@@ -251,13 +251,14 @@ class PortfolioService:
         total_value = 0.0
         total_cost = 0.0
         holdings_response = []
+        quotes = DataFetcher(db, cache)
 
         for holding in holdings:
             current_price = None
             try:
-                hist = yf.Ticker(holding.symbol).history(period="1d")
-                if not hist.empty:
-                    current_price = float(hist['Close'].iloc[-1])
+                quote = quotes.fetch_quote_yfinance(holding.symbol)
+                if quote:
+                    current_price = float(quote["close"])
             except Exception:
                 pass  # no price: the holding is counted at cost below and shown without a price
 
