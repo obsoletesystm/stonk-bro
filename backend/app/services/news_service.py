@@ -1,5 +1,6 @@
 """News retrieval and query service"""
 import logging
+import statistics
 from typing import List, Optional, Tuple
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
@@ -175,7 +176,7 @@ class NewsService:
             NewsArticle.published_at >= start_date,
             NewsArticle.published_at <= end_date,
             NewsArticle.sentiment_score.isnot(None)
-        ).all()
+        ).order_by(NewsArticle.published_at).all()  # the trend below compares the older half with the newer half
 
         if not articles:
             return {
@@ -199,7 +200,7 @@ class NewsService:
         labels = [a.sentiment_label for a in articles]
 
         avg_sentiment = sum(scores) / len(scores)
-        median_sentiment = sorted(scores)[len(scores) // 2]
+        median_sentiment = statistics.median(scores)
         variance = sum((s - avg_sentiment) ** 2 for s in scores) / len(scores)
         std_sentiment = variance ** 0.5
 
