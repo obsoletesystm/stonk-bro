@@ -68,3 +68,14 @@ def test_hourly_fetch_saves_unscored_then_hands_scoring_to_its_own_task():
     fetcher.save_articles_with_sentiment.assert_called_once_with([{"title": "real"}], analyze_sentiment=False)
     score.delay.assert_called_once_with(["T.TO"])
     assert result["articles_saved"] == 1
+
+
+def test_hourly_fetch_searches_held_and_watched_stocks():
+    fetcher = MagicMock()
+    fetcher.fetch_from_newsapi.return_value = []
+    with patch.object(news_tasks.settings, "NEWS_API_KEY", "key"), \
+         patch.object(news_tasks, "SessionLocal"), \
+         patch.object(news_tasks, "NewsFetcher", return_value=fetcher), \
+         patch.object(news_tasks, "known_symbols", return_value={"T.TO", "SHOP.TO"}):
+        news_tasks.fetch_news_task.run(days=1)
+    fetcher.fetch_from_newsapi.assert_called_once_with(symbols=["SHOP.TO", "T.TO"], days=1)

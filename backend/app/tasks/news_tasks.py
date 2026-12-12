@@ -7,7 +7,6 @@ from app.core.config import settings
 from app.core.db import SessionLocal
 from app.services.content_processor import known_symbols
 from app.services.news_fetcher import NewsFetcher
-from app.services.data_fetcher import DataFetcher
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +36,7 @@ def fetch_news_task(self, symbols: Optional[List[str]] = None, days: int = 1):
     Fetch news articles and analyze sentiment
 
     Args:
-        symbols: List of symbols to fetch news for (defaults to portfolio holdings)
+        symbols: List of symbols to fetch news for (defaults to holdings and alerts)
         days: Number of days of news to fetch
 
     Returns:
@@ -53,10 +52,9 @@ def fetch_news_task(self, symbols: Optional[List[str]] = None, days: int = 1):
 
         fetcher = NewsFetcher(db)
 
-        # Get symbols from portfolios if not provided
+        # Get the followed symbols if not provided
         if not symbols:
-            data_fetcher = DataFetcher(db)
-            symbols = data_fetcher.get_symbols_from_portfolios()
+            symbols = sorted(known_symbols(db))  # holdings and alerts: a watched stock needs news too
 
         if not symbols:
             logger.warning("No symbols found")

@@ -25,6 +25,20 @@ logger = logging.getLogger(__name__)
 HISTORY_DAYS = 10
 
 
+NEWSAPI_QUERY_LIMIT = 500  # NewsAPI refuses a longer q
+
+
+def _or_queries(terms: List[str]) -> List[str]:
+    """Join the terms with OR into as few queries as fit NewsAPI's length limit."""
+    queries: List[str] = []
+    for term in terms:
+        if queries and len(queries[-1]) + len(' OR ') + len(term) <= NEWSAPI_QUERY_LIMIT:
+            queries[-1] += f' OR {term}'
+        else:
+            queries.append(term)
+    return queries
+
+
 class NewsFetcher:
     """Fetch news from multiple sources"""
 
@@ -125,43 +139,44 @@ class NewsFetcher:
         articles = []
         names = self.company_names(symbols) if symbols and not query else {}
 
+        if query:
+            queries = [query]
+        elif symbols:
+            terms = []
+            for symbol, found in names.items():
+                terms += [f'"{n}"' for n in found] or [symbol]
+            queries = _or_queries(terms)
+        else:
+            queries = ['stock market']
+
+        from_date = (datetime.now() - timedelta(days=days)).strftime('%Y-%m-%d')
+        found_articles = []
+        for search_query in queries:
+            try:
+                response = requests.get('https://newsapi.org/v2/everything', params={
+                    'q': search_query,
+                    'from': from_date,
+                    'language': language,
+                    'sortBy': 'publishedAt',
+                    'apiKey': api_key,
+                    'pageSize': 100
+                }, timeout=30)
+                response.raise_for_status()
+
+                data = response.json()
+
+                if data['status'] != 'ok':
+                    logger.error(f"NewsAPI error: {data.get('message')}")
+                    continue
+                found_articles += data.get('articles', [])
+            except requests.exceptions.RequestException as e:
+                logger.error(f"Error fetching from NewsAPI: {e}")
+            except Exception as e:
+                logger.error(f"Unexpected error in NewsAPI fetch: {e}")
+
         try:
-            # Build query
-            if query:
-                search_query = query
-            elif symbols:
-                terms = []
-                for symbol, found in names.items():
-                    terms += [f'"{n}"' for n in found] or [symbol]
-                search_query = ' OR '.join(terms)
-            else:
-                search_query = 'stock market'
-
-            # Date range
-            from_date = (datetime.now() - timedelta(days=days)).strftime('%Y-%m-%d')
-
-            # API request
-            url = 'https://newsapi.org/v2/everything'
-            params = {
-                'q': search_query,
-                'from': from_date,
-                'language': language,
-                'sortBy': 'publishedAt',
-                'apiKey': api_key,
-                'pageSize': 100
-            }
-
-            response = requests.get(url, params=params, timeout=30)
-            response.raise_for_status()
-
-            data = response.json()
-
-            if data['status'] != 'ok':
-                logger.error(f"NewsAPI error: {data.get('message')}")
-                return []
-
             # Process articles
-            for article in data.get('articles', []):
+            for article in found_articles:
                 try:
                     # Parse published date
                     published_at = datetime.fromisoformat(
@@ -206,8 +221,6 @@ class NewsFetcher:
 
             logger.info(f"Fetched {len(articles)} articles from NewsAPI")
 
-        except requests.exceptions.RequestException as e:
-            logger.error(f"Error fetching from NewsAPI: {e}")
         except Exception as e:
             logger.error(f"Unexpected error in NewsAPI fetch: {e}")
 

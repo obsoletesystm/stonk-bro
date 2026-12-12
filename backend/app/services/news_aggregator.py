@@ -20,7 +20,6 @@ import requests
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.portfolio import PortfolioHolding
 from app.models.sentiment import RawContent, ScrapedSource, SourceType
 from app.services.company_linker import build_matcher, match_aliases
 from app.services.content_processor import extract_symbols, known_symbols
@@ -310,7 +309,7 @@ class NewsAggregatorService:
         Args:
             db: Database session
             feeds: List of dicts with 'url' and 'name'. If None, uses active sources from DB
-                and one Yahoo feed per held symbol.
+                and one Yahoo feed per symbol you hold or have an alert on.
             filter_stocks: Whether to filter for stock-related content
 
         Returns:
@@ -328,7 +327,7 @@ class NewsAggregatorService:
             ]
             feeds += [
                 {'url': HOLDING_FEED.format(quote(symbol)), 'name': f'Yahoo Finance - {symbol}'}
-                for (symbol,) in db.query(PortfolioHolding.symbol).distinct()
+                for symbol in sorted(known_symbols(db))
             ]
 
         if not feeds:

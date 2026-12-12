@@ -72,6 +72,20 @@ def test_query_uses_quoted_names_and_the_ticker_when_no_name_is_known(db):
     assert q == '"Telus" OR ZZZ'
 
 
+def test_a_long_search_is_split_to_fit_newsapi(db):
+    names = {f"S{i}": [f"Company number {i:02d} with a long name"] for i in range(30)}
+    response = MagicMock()
+    response.json.side_effect = [{"status": "error"}] + [{"status": "ok", "articles": [article(f"a{i}")]} for i in range(9)]
+    with patch.object(news_fetcher.settings, "NEWS_API_KEY", "key", create=True), \
+         patch.object(news_fetcher.requests, "get", return_value=response) as get, \
+         patch.object(NewsFetcher, "company_names", return_value=names):
+        found = NewsFetcher(db, FakeCache()).fetch_from_newsapi(symbols=list(names))
+    queries = [c.kwargs["params"]["q"] for c in get.call_args_list]
+    assert len(queries) > 1 and all(len(q) <= 500 for q in queries)
+    assert " OR ".join(queries) == " OR ".join(f'"{n}"' for (n,) in names.values())
+    assert len(found) == len(queries) - 1  # one failed group does not lose the others
+
+
 def test_articles_are_linked_by_name_or_ticker(db):
     found, _ = search(db, ["T.TO", "XEQT.TO"], [article("Telus raises its dividend"), article("XEQT.TO hits a high"), article("Unrelated")],
                       {"T.TO": ["Telus"], "XEQT.TO": []})
