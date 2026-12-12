@@ -150,3 +150,9 @@ def test_a_cache_that_is_down_falls_back_to_yahoo(db):
     broken.setex.side_effect = ConnectionError("redis down")
     with yahoo("Telus Corp"):
         assert NewsFetcher(db, broken).company_names(["T.TO"]) == {"T.TO": ["Telus"]}
+
+
+def test_html_in_a_newsapi_description_is_stored_as_text(db):
+    html_article = {**article("Telus news"), "description": "<p>Telus <b>raises</b> its dividend &amp; more</p>", "content": "<i>full</i> text"}
+    found, _ = search(db, ["T.TO"], [html_article], {"T.TO": ["Telus"]})
+    assert (found[0]["description"], found[0]["content"]) == ("Telus raises its dividend & more", "full text")
