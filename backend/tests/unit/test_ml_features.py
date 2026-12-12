@@ -30,7 +30,8 @@ def db():
     StockQuote.__table__.create(engine)
     session = sessionmaker(bind=engine)()
     rng = np.random.default_rng(1)
-    price, today = 40.0, datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
+    # Midnight, like a real daily bar: a later hour would put today's row in the future for part of the day
+    price, today = 40.0, datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     for i in range(DAYS):
         price *= 1 + rng.normal(0, 0.01)
         session.add(StockQuote(symbol="T.TO", timestamp=today - timedelta(days=DAYS - 1 - i), open=price, high=price * 1.01,
