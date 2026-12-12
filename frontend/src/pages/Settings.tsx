@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, Calculator, Newspaper, SlidersHorizontal, Trash2 } from 'lucide-react'
 import Card from '../components/Card'
 import Loader from '../components/Loader'
+import LoadState from '../components/LoadState'
 import StatCard from '../components/StatCard'
 import {
   getTFSARoom,
@@ -35,10 +36,11 @@ function TFSASettings() {
   const queryClient = useQueryClient()
   const [form, setForm] = useState({ kind: 'deposit', amount: '', occurred_on: new Date().toISOString().slice(0, 10) })
 
-  const { data: portfolios } = useQuery({
+  const portfoliosQuery = useQuery({
     queryKey: ['portfolios'],
     queryFn: async () => (await getPortfolios()).data as Portfolio[],
   })
+  const portfolios = portfoliosQuery.data
   const tfsa = portfolios?.find((p) => p.is_tfsa) // birth year, earlier contributions and deposits are saved on this portfolio
 
   // Typing is kept here and saved with the button, so each keystroke is not a request
@@ -95,6 +97,8 @@ function TFSASettings() {
     },
   })
   const remove = useMutation({ mutationFn: (id: number) => deleteCashMovement(id), onSuccess: refresh })
+
+  if (!portfolios) return <LoadState query={portfoliosQuery} />
 
   const r = room.data
   return (
@@ -208,9 +212,9 @@ function TFSASettings() {
             <p className="text-xs text-gray-500 mb-3">
               Importing a Wealthsimple export on the Portfolio page adds its e-transfers here as deposits. One you entered by hand with the same date and amount is not added again.
             </p>
-            {movements.isLoading ? (
-              <Loader />
-            ) : !movements.data?.length ? (
+            {!movements.data ? (
+              <LoadState query={movements} />
+            ) : movements.data.length === 0 ? (
               <p className="text-gray-500">Nothing saved yet.</p>
             ) : (
               <table className="w-full">

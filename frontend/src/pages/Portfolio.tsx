@@ -5,6 +5,7 @@ import Card from '../components/Card'
 import StatCard from '../components/StatCard'
 import Term from '../components/Term'
 import Loader from '../components/Loader'
+import LoadState from '../components/LoadState'
 import AddHoldingModal from '../components/AddHoldingModal'
 import ImportActivityModal from '../components/ImportActivityModal'
 import EditHoldingModal from '../components/EditHoldingModal'
@@ -67,13 +68,14 @@ export default function Portfolio() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['portfolio-performance'] }),
   })
 
-  const { data: portfoliosData, isLoading } = useQuery({
+  const portfoliosQuery = useQuery({
     queryKey: ['portfolios'],
     queryFn: async () => {
       const res = await getPortfolios()
       return res.data
     },
   })
+  const portfoliosData = portfoliosQuery.data
 
   const portfolios: Portfolio[] = portfoliosData || []
   const portfolio = selectedPortfolio
@@ -90,7 +92,7 @@ export default function Portfolio() {
 
   const holdings: Holding[] = perf?.holdings ?? []
 
-  if (isLoading) return <Loader />
+  if (!portfoliosData) return <LoadState query={portfoliosQuery} />
 
   if (portfolios.length === 0) {
     return (
