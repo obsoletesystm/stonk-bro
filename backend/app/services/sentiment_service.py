@@ -3,7 +3,6 @@ import json
 import logging
 from typing import Dict, Any, Optional, List
 
-import numpy as np
 import requests
 
 from app.core.config import settings
@@ -192,49 +191,6 @@ class SentimentAnalyzer:
                 'description': sentiments[1] if len(sentiments) > 1 else None,
                 'content': sentiments[2] if len(sentiments) > 2 else None
             }
-        }
-
-    def get_sentiment_summary(self, sentiments: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """
-        Get summary statistics for a list of sentiments
-
-        Args:
-            sentiments: List of sentiment analysis results
-
-        Returns:
-            Summary statistics
-        """
-        if not sentiments:
-            return {
-                'avg_score': 0.0,
-                'median_score': 0.0,
-                'std_score': 0.0,
-                'positive_count': 0,
-                'neutral_count': 0,
-                'negative_count': 0,
-                'total_count': 0,
-                'positive_ratio': 0.0,
-                'negative_ratio': 0.0
-            }
-
-        scores = [s['normalized_score'] for s in sentiments]
-        labels = [s['label'] for s in sentiments]
-
-        positive_count = labels.count('positive')
-        neutral_count = labels.count('neutral')
-        negative_count = labels.count('negative')
-        total_count = len(sentiments)
-
-        return {
-            'avg_score': float(np.mean(scores)),
-            'median_score': float(np.median(scores)),
-            'std_score': float(np.std(scores)),
-            'positive_count': positive_count,
-            'neutral_count': neutral_count,
-            'negative_count': negative_count,
-            'total_count': total_count,
-            'positive_ratio': positive_count / total_count if total_count > 0 else 0.0,
-            'negative_ratio': negative_count / total_count if total_count > 0 else 0.0
         }
 
 

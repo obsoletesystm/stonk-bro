@@ -146,7 +146,7 @@ Stonk Bro Alert System
 
 ## Removed
 
-- Email notification system (`app/utils/email.py` - still exists but not used)
+- Email notification system (`app/utils/email.py`, deleted later along with its `SMTP_*` settings and `scripts/check_alerts.py`)
 - SMTP environment variables from .env.example
 - Email-related code from alert tasks
 

@@ -41,7 +41,7 @@ kubectl -n stonk-bro get pods
 kubectl -n stonk-bro logs -f deploy/api
 kubectl -n stonk-bro logs -f deploy/worker
 kubectl -n stonk-bro exec deploy/api -- alembic current
-kubectl -n stonk-bro exec deploy/api -- python scripts/check_alerts.py
+kubectl -n stonk-bro create job --from=cronjob/check-alerts check-alerts-now
 kubectl -n stonk-bro create job --from=cronjob/backup backup-now
 ```
 

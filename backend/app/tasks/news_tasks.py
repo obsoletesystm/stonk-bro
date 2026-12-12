@@ -96,53 +96,6 @@ def fetch_news_task(self, symbols: Optional[List[str]] = None, days: int = 1):
 
 
 @celery_app.task(bind=True)
-def fetch_news_for_symbol_task(self, symbol: str, days: int = 7):
-    """
-    Fetch news for a specific symbol
-
-    Args:
-        symbol: Stock symbol
-        days: Number of days of news to fetch
-
-    Returns:
-        Dict with fetch results
-    """
-    db = SessionLocal()
-    try:
-        if not settings.NEWS_API_KEY:
-            logger.warning("NEWS_API_KEY not set; skipping NewsAPI fetch")
-            return {'status': 'skipped', 'reason': 'no_api_key', 'symbol': symbol}
-
-        logger.info(f"Fetching {days} days of news for {symbol}")
-
-        fetcher = NewsFetcher(db)
-
-        articles = fetcher.fetch_from_newsapi(symbols=[symbol], days=days)
-
-        saved = fetcher.save_articles_with_sentiment(articles, analyze_sentiment=False)
-        score_news_task.delay([symbol])
-
-        logger.info(f"Fetched {len(articles)} articles for {symbol}, saved {saved}")
-
-        return {
-            'status': 'success',
-            'symbol': symbol,
-            'articles_fetched': len(articles),
-            'articles_saved': saved
-        }
-
-    except Exception as e:
-        logger.error(f"Error fetching news for {symbol}: {e}")
-        return {
-            'status': 'error',
-            'symbol': symbol,
-            'error': str(e)
-        }
-    finally:
-        db.close()
-
-
-@celery_app.task(bind=True)
 def update_sentiment_history_task(self):
     """
     Update sentiment history for all portfolio holdings
@@ -193,71 +146,6 @@ def update_sentiment_history_task(self):
 
     except Exception as e:
         logger.error(f"Error in sentiment history update task: {e}")
-        return {
-            'status': 'error',
-            'error': str(e)
-        }
-    finally:
-        db.close()
-
-
-@celery_app.task(bind=True)
-def analyze_sentiment_batch_task(self, article_ids: List[int]):
-    """
-    Analyze sentiment for a batch of articles
-
-    Args:
-        article_ids: List of article IDs to analyze
-
-    Returns:
-        Dict with analysis results
-    """
-    db = SessionLocal()
-    try:
-        logger.info(f"Analyzing sentiment for {len(article_ids)} articles")
-
-        from app.services.sentiment_service import get_sentiment_analyzer
-        from app.models.news import NewsArticle
-
-        analyzer = get_sentiment_analyzer()
-        analyzed_count = 0
-
-        for article_id in article_ids:
-            try:
-                article = db.query(NewsArticle).filter(NewsArticle.id == article_id).first()
-
-                if not article:
-                    continue
-
-                # Analyze sentiment
-                sentiment = analyzer.analyze_article(
-                    title=article.title,
-                    description=article.description,
-                    content=article.content
-                )
-
-                # Update article
-                article.sentiment_score = sentiment['normalized_score']
-                article.sentiment_label = sentiment['label']
-                article.sentiment_confidence = sentiment['confidence']
-
-                analyzed_count += 1
-
-            except Exception as e:
-                logger.error(f"Error analyzing article {article_id}: {e}")
-
-        db.commit()
-
-        logger.info(f"Analyzed sentiment for {analyzed_count} articles")
-
-        return {
-            'status': 'success',
-            'articles_analyzed': analyzed_count
-        }
-
-    except Exception as e:
-        logger.error(f"Error in batch sentiment analysis: {e}")
-        db.rollback()
         return {
             'status': 'error',
             'error': str(e)
