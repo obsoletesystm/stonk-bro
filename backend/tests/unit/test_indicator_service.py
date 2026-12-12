@@ -95,3 +95,96 @@ def test_macd_bollinger_adx_and_crossover_signals():
     assert signals(adx=22)["trend"] == "Moderate trend"
     assert signals(sma20=11, sma50=10)["ma_crossover"].startswith("Bullish")
     assert signals(sma20=9, sma50=10)["ma_crossover"].startswith("Bearish")
+
+
+# --- Wilder smoothing: RSI, ATR and ADX against the definition, worked out with plain loops ---
+import random
+
+import numpy as np
+
+
+def wilder_loop(values, n):
+    """Wilder's average written out: seed with the mean of the first n, then (prev*(n-1)+x)/n."""
+    out = [None] * len(values)
+    avg = sum(values[:n]) / n
+    out[n - 1] = avg
+    for i in range(n, len(values)):
+        avg = (avg * (n - 1) + values[i]) / n
+        out[i] = avg
+    return out
+
+
+def walk(n, seed=1):
+    rng = random.Random(seed)
+    close, rows = 100.0, []
+    for _ in range(n):
+        close += rng.uniform(-2, 2)
+        rows.append((close + rng.uniform(0, 1), close - rng.uniform(0, 1), close))
+    return frame([r[2] for r in rows], highs=[r[0] for r in rows], lows=[r[1] for r in rows])
+
+
+def test_rsi_matches_the_published_stockcharts_example():
+    # StockCharts' RSI worked example. Their prices carry more decimals than these two, hence the 0.15.
+    closes = [44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.10, 45.42, 45.84, 46.08, 45.89, 46.03, 45.61, 46.28,
+              46.28, 46.00, 46.03, 46.41, 46.22, 45.64, 46.21, 46.25, 45.71, 46.45, 45.78, 45.35, 44.03, 44.18,
+              44.22, 44.57, 43.42, 42.66, 43.13]
+    rsi = I.calculate_rsi(frame(closes), 14).dropna().tolist()
+    published = [70.53, 66.32, 66.55, 69.41, 66.36, 57.97, 62.93, 63.26, 56.06, 62.38, 54.71, 50.42, 39.99, 41.46,
+                 41.87, 45.46, 37.30, 33.08, 37.77]
+    assert len(rsi) == len(published)
+    assert rsi == pytest.approx(published, abs=0.15)
+
+
+def test_rsi_follows_the_definition_on_random_data():
+    df = walk(80)
+    closes = df["close"].tolist()
+    gains = [max(closes[i] - closes[i - 1], 0) for i in range(1, len(closes))]
+    losses = [max(closes[i - 1] - closes[i], 0) for i in range(1, len(closes))]
+    ag, al = wilder_loop(gains, 14), wilder_loop(losses, 14)
+    want = [100 - 100 / (1 + g / l) for g, l in zip(ag[13:], al[13:])]
+    got = I.calculate_rsi(df, 14).dropna().tolist()
+    assert got == pytest.approx(want)
+
+
+def test_atr_follows_the_definition_on_random_data():
+    df = walk(60, seed=2)
+    h, l, c = df["high"].tolist(), df["low"].tolist(), df["close"].tolist()
+    tr = [h[0] - l[0]] + [max(h[i] - l[i], abs(h[i] - c[i - 1]), abs(l[i] - c[i - 1])) for i in range(1, len(c))]
+    want = [x for x in wilder_loop(tr, 14) if x is not None]
+    assert I.calculate_atr(df, 14).dropna().tolist() == pytest.approx(want)
+
+
+def test_adx_follows_the_definition_on_random_data():
+    df = walk(90, seed=3)
+    h, l, c = df["high"].tolist(), df["low"].tolist(), df["close"].tolist()
+    n = 14
+    tr, pdm, mdm = [], [], []
+    for i in range(1, len(c)):
+        up, down = h[i] - h[i - 1], l[i - 1] - l[i]
+        tr.append(max(h[i] - l[i], abs(h[i] - c[i - 1]), abs(l[i] - c[i - 1])))
+        pdm.append(up if up > down and up > 0 else 0.0)
+        mdm.append(down if down > up and down > 0 else 0.0)
+    atr, ps, ms = wilder_loop(tr, n), wilder_loop(pdm, n), wilder_loop(mdm, n)
+    dx = []
+    for a, p, m in zip(atr[n - 1:], ps[n - 1:], ms[n - 1:]):
+        pdi, mdi = 100 * p / a, 100 * m / a
+        dx.append(100 * abs(pdi - mdi) / (pdi + mdi))
+    want = [x for x in wilder_loop(dx, n) if x is not None]
+    got = I.calculate_adx(df, n).dropna().tolist()
+    assert got == pytest.approx(want)
+
+
+def test_adx_is_high_in_a_steady_trend_and_low_when_choppy():
+    up = frame([float(i) for i in range(60)], highs=[i + 0.5 for i in range(60)], lows=[i - 0.5 for i in range(60)])
+    choppy = frame([10.0 + (i % 2) for i in range(60)], highs=[11.5 + (i % 2) for i in range(60)], lows=[9.5 + (i % 2) for i in range(60)])
+    assert I.calculate_adx(up, 14).iloc[-1] > 90
+    assert I.calculate_adx(choppy, 14).iloc[-1] < 20
+
+
+def test_wilder_needs_a_full_window_and_skips_leading_gaps():
+    s = pd.Series([np.nan, 1.0, 2.0, 3.0, 4.0])
+    out = I._wilder(s, 3)
+    assert out.isna().tolist() == [True, True, True, False, False]
+    assert out.iloc[3] == pytest.approx(2.0)                      # mean of 1, 2, 3
+    assert out.iloc[4] == pytest.approx((2.0 * 2 + 4.0) / 3)      # (prev * (n-1) + new) / n
+    assert I._wilder(pd.Series([1.0, 2.0]), 3).isna().all()

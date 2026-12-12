@@ -9,11 +9,13 @@ from app.schemas.indicator import IndicatorResponse, IndicatorError
 
 router = APIRouter()
 
+DAYS_HELP = "Calendar days of price history (about 250 trading days a year); SMA 200 needs about 290"
+
 
 @router.get("/{symbol}", response_model=Union[IndicatorResponse, IndicatorError])
 def get_indicators(
     symbol: str,
-    days: int = Query(100, ge=20, le=365, description="Days of historical data to use"),
+    days: int = Query(365, ge=20, le=365, description=DAYS_HELP),
     db: Session = Depends(get_db)
 ):
     """
@@ -30,7 +32,7 @@ def get_indicators(
 
     **Parameters:**
     - **symbol**: Stock symbol (e.g., AAPL, GOOGL)
-    - **days**: Number of days of historical data to use (20-365, default: 100)
+    - **days**: Calendar days of price history (20-365, default: 365)
 
     **Returns:**
     Complete technical analysis with current values and interpretations
@@ -47,7 +49,7 @@ def get_indicators(
 def get_sma(
     symbol: str,
     period: int = Query(20, ge=2, le=200, description="SMA period"),
-    days: int = Query(100, ge=20, le=365, description="Days of historical data"),
+    days: int = Query(365, ge=20, le=365, description=DAYS_HELP),
     db: Session = Depends(get_db)
 ):
     """
@@ -56,7 +58,7 @@ def get_sma(
     **Parameters:**
     - **symbol**: Stock symbol
     - **period**: SMA period (2-200, default: 20)
-    - **days**: Days of historical data (20-365, default: 100)
+    - **days**: Calendar days of price history (20-365, default: 365)
     """
     df = IndicatorService.get_historical_data(db, symbol, days)
 
@@ -86,7 +88,7 @@ def get_sma(
 def get_rsi(
     symbol: str,
     period: int = Query(14, ge=2, le=50, description="RSI period"),
-    days: int = Query(100, ge=20, le=365, description="Days of historical data"),
+    days: int = Query(365, ge=20, le=365, description=DAYS_HELP),
     db: Session = Depends(get_db)
 ):
     """
@@ -95,7 +97,7 @@ def get_rsi(
     **Parameters:**
     - **symbol**: Stock symbol
     - **period**: RSI period (2-50, default: 14)
-    - **days**: Days of historical data (20-365, default: 100)
+    - **days**: Calendar days of price history (20-365, default: 365)
 
     **Interpretation:**
     - RSI > 70: Overbought
@@ -143,7 +145,7 @@ def get_macd(
     fast: int = Query(12, ge=2, le=50, description="Fast period"),
     slow: int = Query(26, ge=2, le=100, description="Slow period"),
     signal: int = Query(9, ge=2, le=50, description="Signal period"),
-    days: int = Query(100, ge=50, le=365, description="Days of historical data"),
+    days: int = Query(365, ge=50, le=365, description=DAYS_HELP),
     db: Session = Depends(get_db)
 ):
     """
@@ -154,7 +156,7 @@ def get_macd(
     - **fast**: Fast EMA period (default: 12)
     - **slow**: Slow EMA period (default: 26)
     - **signal**: Signal line period (default: 9)
-    - **days**: Days of historical data (50-365, default: 100)
+    - **days**: Calendar days of price history (50-365, default: 365)
     """
     df = IndicatorService.get_historical_data(db, symbol, days)
 
@@ -202,7 +204,7 @@ def get_bollinger_bands(
     symbol: str,
     period: int = Query(20, ge=5, le=50, description="Period"),
     std: int = Query(2, ge=1, le=3, description="Standard deviations"),
-    days: int = Query(100, ge=20, le=365, description="Days of historical data"),
+    days: int = Query(365, ge=20, le=365, description=DAYS_HELP),
     db: Session = Depends(get_db)
 ):
     """
@@ -212,7 +214,7 @@ def get_bollinger_bands(
     - **symbol**: Stock symbol
     - **period**: Period for middle band (default: 20)
     - **std**: Number of standard deviations (default: 2)
-    - **days**: Days of historical data (20-365, default: 100)
+    - **days**: Calendar days of price history (20-365, default: 365)
     """
     df = IndicatorService.get_historical_data(db, symbol, days)
 
