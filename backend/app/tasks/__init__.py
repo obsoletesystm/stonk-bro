@@ -14,6 +14,7 @@ from app.tasks.news_tasks import (
     update_sentiment_history_task,
     analyze_sentiment_batch_task
 )
+from app.tasks.ml_tasks import train_model_task
 from app.tasks.sentiment_tasks import (
     collect_reddit_content_task,
     collect_news_content_task,
@@ -33,6 +34,8 @@ __all__ = [
     "fetch_news_for_symbol_task",
     "update_sentiment_history_task",
     "analyze_sentiment_batch_task",
+    # ML tasks
+    "train_model_task",
     # Sentiment collection tasks
     "collect_reddit_content_task",
     "collect_news_content_task",

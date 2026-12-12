@@ -153,9 +153,9 @@ curl "http://localhost:8000/api/v1/ml/AAPL/models"
 
 ### 4. Train Model
 
-Train a new ML model for a stock.
+Queue a training job for a stock. Training takes minutes, so the request returns at once with a job id and the work runs on the slow worker.
 
-**Endpoint:** `POST /api/v1/ml/{symbol}/train`
+**Endpoint:** `POST /api/v1/ml/{symbol}/train` (returns `202`)
 
 **Request Body:**
 ```json
@@ -185,18 +185,35 @@ curl -X POST "http://localhost:8000/api/v1/ml/AAPL/train" \
 **Example Response:**
 ```json
 {
+  "task_id": "6f1c2e0a-3b7d-4c55-9a0e-1d2f3a4b5c6d",
   "symbol": "AAPL",
-  "model_type": "xgboost",
-  "test_metrics": {
-    "mse": 0.000201,
-    "rmse": 0.014177,
-    "mae": 0.011004,
-    "r2": 0.0724,
-    "direction_accuracy": 0.60
-  },
-  "n_features": 77,
-  "model_path": "/app/ml/artifacts/AAPL_xgboost_returns_20260107_181604.pkl",
-  "message": "Model trained successfully for AAPL"
+  "status": "queued",
+  "message": "Training queued for AAPL"
+}
+```
+
+**Check the job:** `GET /api/v1/ml/train/{task_id}`
+
+`status` is `queued`, `running`, `success` or `failed`. On `success`, `result` holds the training result below. On `failed`, `error` says why (for example, no data for the symbol).
+
+```json
+{
+  "task_id": "6f1c2e0a-3b7d-4c55-9a0e-1d2f3a4b5c6d",
+  "status": "success",
+  "result": {
+    "symbol": "AAPL",
+    "model_type": "xgboost",
+    "test_metrics": {
+      "mse": 0.000201,
+      "rmse": 0.014177,
+      "mae": 0.011004,
+      "r2": 0.0724,
+      "direction_accuracy": 0.60
+    },
+    "n_features": 77,
+    "model_path": "/app/ml/artifacts/AAPL_xgboost_returns_20260107_181604.pkl",
+    "message": "Model trained successfully for AAPL"
+  }
 }
 ```
 

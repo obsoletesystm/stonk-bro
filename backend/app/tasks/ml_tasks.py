@@ -1,0 +1,25 @@
+"""Model training task for Celery"""
+import logging
+
+from app.celery_app import celery_app
+from app.core.db import SessionLocal
+
+logger = logging.getLogger(__name__)
+
+
+@celery_app.task(bind=True)
+def train_model_task(self, symbol: str, model_type: str, target_type: str, horizon: int, days: int):
+    """Train and save one model. Runs on the slow queue: training takes minutes."""
+    from app.ml.trainer import ModelTrainer  # imported here so the worker and tests do not load torch for every task
+
+    db = SessionLocal()
+    try:
+        result = ModelTrainer().train_model(
+            db, symbol, model_type=model_type, days=days, horizon=horizon, target_type=target_type, save_model=True
+        )
+        return {**result, "message": f"Model trained successfully for {symbol}"}
+    except ValueError as e:  # no data for the symbol: the request was wrong, not the server
+        logger.warning(f"Training {model_type} for {symbol} failed: {e}")
+        return {"status": "failed", "error": str(e)}
+    finally:
+        db.close()

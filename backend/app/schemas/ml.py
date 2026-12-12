@@ -63,14 +63,20 @@ class TrainingRequest(BaseModel):
     days: int = Field(default=500, ge=100, le=2000)
 
 
-class TrainingResponse(BaseModel):
-    """Training result"""
+class TrainingQueued(BaseModel):
+    """A training job was queued"""
+    task_id: str
     symbol: str
-    model_type: str
-    test_metrics: Dict[str, float]
-    n_features: int
-    model_path: Optional[str] = None
-    message: str = "Model trained successfully"
+    status: str = "queued"
+    message: str
+
+
+class TrainingStatus(BaseModel):
+    """State of a training job: queued, running, success or failed"""
+    task_id: str
+    status: str
+    result: Optional[Dict[str, Any]] = None
+    error: Optional[str] = None
 
 
 class BacktestMetrics(BaseModel):

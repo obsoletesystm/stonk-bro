@@ -1,14 +1,16 @@
 """ML prediction endpoints"""
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from celery.result import AsyncResult
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import Optional, List
 
+from app.celery_app import celery_app
 from app.core.db import get_db
 from app.ml.prediction_service import PredictionService
-from app.ml.trainer import ModelTrainer
 from app.ml.backtest import Backtester
 from app.ml.features import FeatureEngineering
 from app.schemas import ml as ml_schemas
+from app.tasks.ml_tasks import train_model_task
 import logging
 
 logger = logging.getLogger(__name__)
@@ -17,7 +19,6 @@ router = APIRouter()
 
 # Initialize services
 prediction_service = PredictionService()
-model_trainer = ModelTrainer()
 
 
 @router.get("/{symbol}/predict", response_model=ml_schemas.PredictionResponse)
@@ -101,48 +102,29 @@ def get_models(symbol: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/{symbol}/train", response_model=ml_schemas.TrainingResponse)
-def train_model(
-    symbol: str,
-    request: ml_schemas.TrainingRequest,
-    background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db)
-):
+@router.post("/{symbol}/train", response_model=ml_schemas.TrainingQueued, status_code=202)
+def train_model(symbol: str, request: ml_schemas.TrainingRequest):
     """
-    Train a new model for a symbol
-
-    Args:
-        symbol: Stock symbol
-        request: Training configuration
-        background_tasks: Background tasks handler
-        db: Database session
-
-    Returns:
-        Training result
+    Queue a model training job and return its id. Training takes minutes, so it runs on the
+    slow worker; poll GET /ml/train/{task_id} for the result.
     """
-    try:
-        # For long training, could run in background
-        # For now, run synchronously
-        result = model_trainer.train_model(
-            db,
-            symbol,
-            model_type=request.model_type,
-            days=request.days,
-            horizon=request.horizon,
-            target_type=request.target_type,
-            save_model=True
-        )
+    symbol = symbol.upper()
+    task = train_model_task.delay(symbol, request.model_type, request.target_type, request.horizon, request.days)
+    return {"task_id": task.id, "symbol": symbol, "message": f"Training queued for {symbol}"}
 
-        return {
-            **result,
-            'message': f"Model trained successfully for {symbol}"
-        }
 
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logger.error(f"Error training model for {symbol}: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+@router.get("/train/{task_id}", response_model=ml_schemas.TrainingStatus)
+def get_training_status(task_id: str):
+    """State of a training job. A job for a symbol with no data ends as failed with the reason."""
+    result = AsyncResult(task_id, app=celery_app)
+    if result.state == "SUCCESS":
+        outcome = result.result
+        if outcome.get("status") == "failed":
+            return {"task_id": task_id, "status": "failed", "error": outcome["error"]}
+        return {"task_id": task_id, "status": "success", "result": outcome}
+    if result.state == "FAILURE":
+        return {"task_id": task_id, "status": "failed", "error": str(result.result)}
+    return {"task_id": task_id, "status": "running" if result.state == "STARTED" else "queued"}
 
 
 @router.post("/{symbol}/backtest", response_model=ml_schemas.BacktestResponse)
