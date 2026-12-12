@@ -3,6 +3,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Modal from './Modal'
 import { createAlert, errorDetail } from '../lib/api'
 
+// Same split as the API (check_threshold): a sentiment level is on the -1 to 1 scale and is often negative
+// ("below -0.3"). Every other condition needs a threshold above 0.
+const SENTIMENT_LEVELS = ['SENTIMENT_ABOVE', 'SENTIMENT_BELOW']
+
 interface CreateAlertModalProps {
   isOpen: boolean
   onClose: () => void
@@ -164,15 +168,18 @@ export default function CreateAlertModal({ isOpen, onClose }: CreateAlertModalPr
                 ? '0.001'
                 : '0.01'
             }
-            min="0"
+            min={SENTIMENT_LEVELS.includes(formData.condition) ? '-1' : '0'}
+            max={SENTIMENT_LEVELS.includes(formData.condition) ? '1' : undefined}
             required
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
           />
           <p className="text-xs text-gray-500 mt-1">
             {formData.condition.includes('PERCENT')
               ? 'Percentage change (e.g., 5 for 5%)'
+              : SENTIMENT_LEVELS.includes(formData.condition)
+              ? 'Sentiment score from -1 (very negative) to 1 (very positive)'
               : formData.condition.includes('SENTIMENT')
-              ? 'Sentiment score between 0 and 1'
+              ? 'Change in sentiment score since yesterday'
               : 'Dollar amount'}
           </p>
         </div>
