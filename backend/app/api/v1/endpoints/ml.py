@@ -184,12 +184,9 @@ def run_backtest(
         y = df['target'].values
         prices = df['close'].values
 
-        # Scale features
-        X_scaled, _ = FeatureEngineering.scale_features(
-            pd.DataFrame(X, columns=feature_cols),
-            feature_cols=feature_cols
-        )
-        X_scaled = X_scaled[feature_cols].values
+        # Scale features the way the model was trained
+        scaler = prediction_service.registry.load_scaler(model_metadata)
+        X_scaled = scaler.transform(pd.DataFrame(X, columns=feature_cols))
 
         # Make predictions
         predictions = model.predict(X_scaled)
@@ -227,6 +224,8 @@ def run_backtest(
 
     except HTTPException:
         raise
+    except ValueError as e:  # for example a model saved before scalers were kept
+        raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         logger.error(f"Error running backtest for {symbol}: {e}")
         raise HTTPException(status_code=500, detail=str(e))

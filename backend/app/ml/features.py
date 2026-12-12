@@ -214,7 +214,8 @@ class FeatureEngineering:
         elif target_type == 'direction':
             # Predict price direction (up=1, down=0)
             future_returns = features['close'].pct_change(horizon).shift(-horizon)
-            features['target'] = (future_returns > 0).astype(int)
+            # No future price yet means no label: NaN > 0 is False, which would label the newest rows "down"
+            features['target'] = (future_returns > 0).astype(float).where(future_returns.notna())
 
         return features
 
@@ -224,7 +225,8 @@ class FeatureEngineering:
         symbol: str,
         days: int = 500,
         horizon: int = 1,
-        target_type: str = 'returns'
+        target_type: str = 'returns',
+        for_prediction: bool = False
     ) -> pd.DataFrame:
         """
         Create complete feature set for ML model
@@ -235,6 +237,8 @@ class FeatureEngineering:
             days: Days of historical data
             horizon: Prediction horizon in days
             target_type: Type of target variable
+            for_prediction: Keep the newest rows. They have no target yet (it is a future price),
+                so training drops them, but a prediction needs exactly those rows.
 
         Returns:
             DataFrame with all features and target
@@ -258,7 +262,9 @@ class FeatureEngineering:
         # Create target variable
         df = FeatureEngineering.create_target_variable(df, horizon, target_type)
 
-        # Drop rows with NaN values
+        # Drop rows with NaN values. A prediction only needs the features: the newest rows have no target
+        if for_prediction:
+            return df.dropna(subset=[c for c in df.columns if c != 'target'])
         df = df.dropna()
 
         return df
