@@ -102,3 +102,13 @@ def test_a_database_error_saves_nothing_and_reports_zero(db):
     with patch.object(db, "execute", side_effect=RuntimeError("db down")):
         assert fetcher.save_to_database([row(1, 10.0)]) == 0
     assert db.query(StockQuote).count() == 0
+
+
+def test_a_row_with_a_blank_value_is_dropped_and_the_rest_are_kept(db):
+    ticker = history([10.0, 11.0, 12.0])
+    frame = ticker.history.return_value
+    frame["Volume"] = frame["Volume"].astype(float)
+    frame.iloc[1, frame.columns.get_loc("Volume")] = float("nan")
+    with patch("app.services.data_fetcher.yf.Ticker", return_value=ticker), patch.object(DataFetcher, "_rate_limit"):
+        rows = DataFetcher(db, MagicMock()).fetch_historical_yfinance("T.TO", use_cache=False)
+    assert [r["close"] for r in rows] == [10.0, 12.0]

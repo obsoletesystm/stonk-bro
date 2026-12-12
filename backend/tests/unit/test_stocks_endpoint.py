@@ -100,3 +100,12 @@ def test_history_rejects_a_period_or_interval_yahoo_does_not_know():
     make.assert_not_called()
     with patch.object(stocks.yf, "Ticker", return_value=ticker([100.0, 101.0])):
         assert client.get("/stocks/history/acme?period=5d&interval=30m").status_code == 200
+
+
+def test_history_and_quote_skip_a_blank_row():
+    t = ticker([100.0, 110.0, float("nan")])
+    with patch.object(stocks.yf, "Ticker", return_value=t):
+        history = client.get("/stocks/history/acme")
+        quote = client.get("/stocks/quote/acme")
+    assert [r["close"] for r in history.json()["data"]] == [100.0, 110.0]
+    assert quote.json()["price"] == 110.0

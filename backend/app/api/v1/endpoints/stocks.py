@@ -8,6 +8,7 @@ import yfinance as yf
 from datetime import datetime, timedelta
 
 from app.core.config import settings
+from app.services.data_fetcher import complete_rows
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ def get_stock_quote(symbol: str):
         info = ticker.info  # slow: several Yahoo requests, which is why the answer is cached below
 
         # Two days, so the change since the previous close can be worked out
-        hist = ticker.history(period="2d")
+        hist = complete_rows(ticker.history(period="2d"))
         if hist.empty:
             raise HTTPException(status_code=404, detail=f"No data found for symbol {symbol}")
 
@@ -99,7 +100,7 @@ def get_stock_history(
         raise HTTPException(status_code=400, detail=f"interval must be one of: {', '.join(sorted(INTERVALS))}")
     try:
         ticker = yf.Ticker(symbol.upper())
-        hist = ticker.history(period=period, interval=interval)
+        hist = complete_rows(ticker.history(period=period, interval=interval))
 
         if hist.empty:
             raise HTTPException(status_code=404, detail=f"No historical data found for {symbol}")
