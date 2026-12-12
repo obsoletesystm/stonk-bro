@@ -113,11 +113,11 @@ def import_activities(db: Session, portfolio_id: int, csv_text: str, dry_run: bo
         running = accumulate(signed(t["type"], t["shares"]) for t in trades if t["symbol"] == symbol)
         return all(round(n, 6) >= 0 for n in running)
 
-    stale = [t for symbol, rows in past.items()
-             if all(t.notes in in_file for t in rows)
-             and round(sum(signed(t.transaction_type, t.shares) for t in rows), 6) > 0
-             and replays(symbol)
-             for t in rows]
+    removed = {symbol for symbol, rows in past.items()
+               if round(sum(signed(t.transaction_type, t.shares) for t in rows), 6) > 0}
+    restored = {symbol for symbol in removed
+                if all(t.notes in in_file for t in past[symbol]) and replays(symbol)}
+    stale = [t for symbol in restored for t in past[symbol]]
     have -= {t.notes for t in stale}
     have |= {n for (n,) in db.query(CashMovement.notes).filter(
         CashMovement.portfolio_id == portfolio_id, CashMovement.notes.like(f"{PREFIX}%"))}
@@ -144,7 +144,8 @@ def import_activities(db: Session, portfolio_id: int, csv_text: str, dry_run: bo
               "deposits_to_import": [{"date": d["date"].date().isoformat(), "amount": d["amount"]} for d in new_deposits],
               "already_imported": len(trades) - len(new) + len(deposits) - len(new_deposits) - matched_by_hand,
               "deposits_already_entered_by_hand": matched_by_hand,
-              "restored_symbols": sorted({t.symbol for t in stale}),
+              "restored_symbols": sorted(restored),
+              "not_restored_symbols": sorted(removed - restored),
               "skipped": skipped, "imported": 0, "imported_deposits": 0, "failed": []}
     if dry_run:
         return result

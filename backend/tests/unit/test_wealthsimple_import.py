@@ -124,7 +124,7 @@ def test_a_removed_holding_comes_back_on_reimport_without_duplicate_transactions
     db.query(PortfolioHolding).filter(PortfolioHolding.symbol == "T.TO").delete()
     db.commit()
     r = run(db, both)
-    assert (r["imported"], r["restored_symbols"]) == (1, ["T.TO"])
+    assert (r["imported"], r["restored_symbols"], r["not_restored_symbols"]) == (1, ["T.TO"], [])
     assert {h.symbol: h.shares for h in db.query(PortfolioHolding)} == {"XEQT.TO": 2, "T.TO": 5}
     assert db.query(Transaction).filter(Transaction.symbol == "T.TO").count() == 1
     assert db.query(Transaction).filter(Transaction.symbol == "XEQT.TO").count() == 1
@@ -144,7 +144,7 @@ def test_a_position_sold_to_zero_stays_zero_on_reimport(db):
     run(db, body)
     assert db.query(PortfolioHolding).count() == 0
     r = run(db, body)
-    assert (r["imported"], r["already_imported"], r["restored_symbols"]) == (0, 2, [])
+    assert (r["imported"], r["already_imported"], r["restored_symbols"], r["not_restored_symbols"]) == (0, 2, [], [])
     assert db.query(PortfolioHolding).count() == 0 and db.query(Transaction).count() == 2
 
 
@@ -194,5 +194,5 @@ def test_an_earlier_buy_missing_from_the_file_is_not_erased(db):
     db.query(PortfolioHolding).delete()
     db.commit()
     r = run(db, later)
-    assert (r["imported"], r["restored_symbols"]) == (0, [])
+    assert (r["imported"], r["restored_symbols"], r["not_restored_symbols"]) == (0, [], ["XEQT.TO"])
     assert history(db) == [(1, "buy"), (2, "buy")]
