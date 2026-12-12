@@ -1,5 +1,6 @@
-# Runs the slow Ollama tasks (see SLOW_TASKS in backend/app/celery_app.py) so they cannot
-# fill the default worker and delay alert checks and price fetches.
+# Runs the slow tasks (Ollama scoring and model training, see SLOW_TASKS in backend/app/celery_app.py)
+# so they cannot fill the default worker and delay alert checks and price fetches.
+# Training saves models to /app/ml/artifacts, so this pod mounts the same ml-models volume as the api.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -27,3 +28,10 @@ spec:
           resources:
             requests: {memory: 256Mi, cpu: 50m}
             limits: {memory: 2Gi, cpu: "1"}
+          volumeMounts:
+            - name: ml-models
+              mountPath: /app/ml/artifacts
+      volumes:
+        - name: ml-models
+          persistentVolumeClaim:
+            claimName: ml-models
