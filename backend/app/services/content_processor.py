@@ -162,7 +162,6 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
                     logger.warning(f"Bad sentiment answer for raw_content {row.id}: {e}")
                     stats["bad_answer"] += 1
                 _link(db, row, symbols)
-                known.update(symbols)
             else:
                 stats["no_stock"] += 1
                 if row.source == SourceType.NEWS.value:  # news is low volume; Reddit would swamp Ollama

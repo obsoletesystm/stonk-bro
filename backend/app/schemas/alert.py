@@ -1,8 +1,25 @@
 """Alert schemas"""
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from datetime import datetime
 from typing import Optional
 from app.models.alert import AlertCondition, AlertStatus
+
+
+SENTIMENT_LEVELS = (AlertCondition.SENTIMENT_ABOVE, AlertCondition.SENTIMENT_BELOW)
+
+
+def check_threshold(condition: AlertCondition, value: float) -> None:
+    """Raise ValueError if the threshold makes no sense for the condition.
+
+    A sentiment level sits on the -1 to 1 scale and is often negative ("below -0.5"). Every other
+    condition is a price, a percentage, a volume, a change or a multiplier: zero or less would
+    fire at the next check whatever the market does.
+    """
+    if condition in SENTIMENT_LEVELS:
+        if not -1 <= value <= 1:
+            raise ValueError("A sentiment threshold must be between -1 and 1")
+    elif value <= 0:
+        raise ValueError("The threshold must be more than 0")
 
 
 class AlertBase(BaseModel):
@@ -15,13 +32,17 @@ class AlertBase(BaseModel):
 
 class AlertCreate(AlertBase):
     """Schema for creating an alert"""
-    pass
+
+    @model_validator(mode="after")
+    def threshold_fits_condition(self):
+        check_threshold(self.condition, self.threshold_value)
+        return self
 
 
 class AlertUpdate(BaseModel):
     """Schema for updating an alert"""
     condition: Optional[AlertCondition] = None
-    threshold_value: Optional[float] = Field(None, gt=0)
+    threshold_value: Optional[float] = None  # checked against the condition in AlertService.update_alert
     status: Optional[AlertStatus] = None
     message: Optional[str] = Field(None, max_length=500)
 

@@ -120,3 +120,13 @@ def test_deleting_a_portfolio_with_deposits_is_refused_unless_asked(client):
 
 def test_a_portfolio_without_deposits_deletes_as_before(client):
     assert client.delete("/portfolio/2").status_code == 204
+
+
+def test_the_tfsa_year_turns_over_at_midnight_in_toronto_not_utc():
+    from datetime import datetime, timezone
+    from app.services.tfsa import today_in_toronto
+    # 01:00 UTC on January 1 is 8 pm on December 31 in Toronto (UTC-5)
+    assert today_in_toronto(datetime(2028, 1, 1, 1, 0, tzinfo=timezone.utc)) == date(2027, 12, 31)
+    assert today_in_toronto(datetime(2028, 1, 1, 5, 30, tzinfo=timezone.utc)) == date(2028, 1, 1)
+    # summer: UTC-4
+    assert today_in_toronto(datetime(2027, 7, 1, 3, 30, tzinfo=timezone.utc)) == date(2027, 6, 30)

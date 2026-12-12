@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.models.portfolio import CashMovement, Portfolio
-from app.services.tfsa import contribution_room
+from app.services.tfsa import contribution_room, today_in_toronto
 
 router = APIRouter()
 
@@ -37,4 +37,4 @@ def get_contribution_room(
         .filter(Portfolio.is_tfsa == True)  # noqa: E712
         .all()
     )
-    return contribution_room(birth_year, date.today(), [(k, float(a), d) for k, a, d in rows], other_contributions)
+    return contribution_room(birth_year, today_in_toronto(), [(k, float(a), d) for k, a, d in rows], other_contributions)
