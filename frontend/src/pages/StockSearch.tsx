@@ -6,6 +6,7 @@ import Card from '../components/Card'
 import Loader from '../components/Loader'
 import { searchStocks, getStockQuote } from '../lib/api'
 import type { StockSearchResult, StockQuote } from '../types'
+import { price } from '../lib/format'
 
 export default function StockSearch() {
   const navigate = useNavigate()
@@ -187,7 +188,7 @@ function PopularStockCard({ symbol, onClick }: PopularStockCardProps) {
 
           <div className="flex items-end justify-between">
             <div>
-              <p className="text-2xl font-bold text-gray-900">${quote.price.toFixed(2)}</p>
+              <p className="text-2xl font-bold text-gray-900">{price(quote.price, symbol)}</p>
               <div className="flex items-center mt-1">
                 {quote.change >= 0 ? (
                   <TrendingUp className="w-4 h-4 text-green-600 mr-1" />

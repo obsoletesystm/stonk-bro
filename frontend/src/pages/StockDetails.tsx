@@ -26,6 +26,7 @@ import { sentimentKind } from '../lib/sentiment'
 import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getPortfolios, getPortfolioPerformance } from '../lib/api'
 import type { StockQuote, Prediction, SentimentSummary, Portfolio } from '../types'
 import { format } from 'date-fns'
+import { currencyOf, price } from '../lib/format'
 
 export default function StockDetails() {
   const { symbol } = useParams<{ symbol: string }>()
@@ -183,7 +184,9 @@ export default function StockDetails() {
 
         {/* Price Info */}
         <div className="mt-6 flex flex-wrap items-end gap-x-4">
-          <div className="text-5xl font-bold text-gray-900">${quote.price.toFixed(2)}</div>
+          <div className="text-5xl font-bold text-gray-900">
+            ${quote.price.toFixed(2)} <span className="text-2xl font-semibold text-gray-500">{currencyOf(symbol)}</span>
+          </div>
           <div className="flex items-center pb-2">
             {quote.change >= 0 ? (
               <TrendingUp className="w-6 h-6 text-green-600 mr-2" />
@@ -208,7 +211,7 @@ export default function StockDetails() {
         <StatCard label="Volume" term="volume" value={quote.volume.toLocaleString()} icon={Activity} valueClassName="text-xl font-bold text-gray-900 mt-1" />
 
         {quote.market_cap ? (
-          <StatCard label="Market Cap" term="marketCap" value={<>${(quote.market_cap / 1e9).toFixed(2)}B</>} icon={Building2} valueClassName="text-xl font-bold text-gray-900 mt-1" />
+          <StatCard label="Market Cap" term="marketCap" value={<>${(quote.market_cap / 1e9).toFixed(2)}B {currencyOf(symbol)}</>} icon={Building2} valueClassName="text-xl font-bold text-gray-900 mt-1" />
         ) : null}
 
         {quote.pe_ratio ? (
@@ -265,7 +268,7 @@ export default function StockDetails() {
                       border: '1px solid #e5e7eb',
                       borderRadius: '8px',
                     }}
-                    formatter={(value: any) => [`$${value.toFixed(2)}`, 'Price']}
+                    formatter={(value: any) => [price(value, symbol), 'Price']}
                   />
                   <Line
                     type="monotone"
@@ -308,7 +311,7 @@ export default function StockDetails() {
                   </div>
                   {prediction.predicted_price !== undefined && (
                     <p className="text-3xl font-bold text-primary-900">
-                      ${prediction.predicted_price.toFixed(2)}
+                      {price(prediction.predicted_price, symbol)}
                     </p>
                   )}
                   <p className="text-sm text-primary-700 mt-1">

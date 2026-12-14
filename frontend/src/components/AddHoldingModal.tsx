@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Modal from './Modal'
 import { createHolding, errorDetail } from '../lib/api'
 import type { Portfolio } from '../types'
+import { currencyOf } from '../lib/format'
 
 interface AddHoldingModalProps {
   isOpen: boolean
@@ -55,6 +56,8 @@ export default function AddHoldingModal({ isOpen, onClose, portfolioId, portfoli
       [e.target.name]: e.target.value,
     }))
   }
+
+  const currency = formData.symbol.trim() ? currencyOf(formData.symbol.trim()) : ''
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Add New Holding">
@@ -117,7 +120,7 @@ export default function AddHoldingModal({ isOpen, onClose, portfolioId, portfoli
 
         <div>
           <label htmlFor="average_cost" className="block text-sm font-medium text-gray-700 mb-1">
-            Average Cost per Share *
+            Average Cost per Share{currency && ` (${currency})`} *
           </label>
           <input
             type="number"

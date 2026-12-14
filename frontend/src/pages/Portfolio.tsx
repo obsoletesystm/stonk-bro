@@ -259,7 +259,7 @@ export default function Portfolio() {
                         <Link to={`/stock/${holding.symbol}`} className="font-semibold text-primary-600 hover:text-primary-700">
                           {holding.symbol}
                         </Link>
-                        {holding.currency && holding.currency !== perf?.currency && (
+                        {holding.currency && (
                           <span className="ml-2 text-xs text-gray-500">{holding.currency}</span>
                         )}
                       </td>
@@ -334,7 +334,7 @@ export default function Portfolio() {
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-gray-300 font-semibold">
-                    <td className="py-4 px-1 md:px-4 text-gray-900">TOTAL</td>
+                    <td className="py-4 px-1 md:px-4 text-gray-900">TOTAL ({perf?.currency ?? 'CAD'})</td>
                     <td className="hidden md:table-cell py-4 px-1 md:px-4"></td>
                     <td className="hidden md:table-cell py-4 px-1 md:px-4"></td>
                     <td className="hidden md:table-cell py-4 px-1 md:px-4"></td>

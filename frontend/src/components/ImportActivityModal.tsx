@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Modal from './Modal'
 import { importWealthsimple, errorDetail } from '../lib/api'
-import { money } from '../lib/format'
+import { money, price } from '../lib/format'
 
 interface Props {
   isOpen: boolean
@@ -113,7 +113,7 @@ export default function ImportActivityModal({ isOpen, onClose, portfolioId }: Pr
                         <td className="py-2 px-3 capitalize">{t.type}</td>
                         <td className="py-2 px-3 font-medium">{t.symbol}</td>
                         <td className="py-2 px-3 text-right">{t.shares}</td>
-                        <td className="py-2 px-3 text-right">@ ${t.price.toFixed(2)}</td>
+                        <td className="py-2 px-3 text-right">@ {price(t.price, t.symbol)}</td>
                       </tr>
                     ))}
                   </tbody>
