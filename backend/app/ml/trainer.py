@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from app.ml.baseline import beats_baseline, improvement_over_baseline
 from app.ml.features import FeatureEngineering
-from app.ml.models.lstm_model import LSTMPredictor
 from app.ml.models.xgboost_model import XGBoostPredictor
 
 logger = logging.getLogger(__name__)
@@ -130,42 +129,6 @@ class ModelTrainer:
 
         return model
 
-    def train_lstm(
-        self,
-        X_train: np.ndarray,
-        y_train: np.ndarray,
-        X_val: np.ndarray,
-        y_val: np.ndarray,
-        input_size: int,
-        **kwargs
-    ) -> LSTMPredictor:
-        """
-        Train LSTM model
-
-        Args:
-            X_train: Training features
-            y_train: Training targets
-            X_val: Validation features
-            y_val: Validation targets
-            input_size: Number of input features
-            **kwargs: Additional parameters for LSTMPredictor
-
-        Returns:
-            Trained LSTMPredictor
-        """
-        logger.info("Training LSTM model...")
-
-        model = LSTMPredictor(input_size=input_size, **kwargs)
-        # A window is the sequence_length days before a day. The first validation days have none inside
-        # the validation set, so the last training days go in front. Without them a short validation
-        # set has few windows, or a negative count, which fails.
-        seq = model.sequence_length
-        X_val = np.vstack([X_train[-seq:], X_val])
-        y_val = np.concatenate([y_train[-seq:], y_val])
-        model.train(X_train, y_train, X_val, y_val, verbose=True)
-
-        return model
-
     def train_model(
         self,
         db: Session,
@@ -183,7 +146,7 @@ class ModelTrainer:
         Args:
             db: Database session
             symbol: Stock symbol
-            model_type: Type of model ('xgboost' or 'lstm')
+            model_type: Type of model ('xgboost')
             days: Days of historical data
             horizon: Prediction horizon
             target_type: Type of target ('returns', 'price', 'direction')
@@ -236,24 +199,11 @@ class ModelTrainer:
                 X_val_scaled, y_val,
                 **model_params
             )
-        elif model_type.lower() == 'lstm':
-            model = self.train_lstm(
-                X_train_scaled, y_train,
-                X_val_scaled, y_val,
-                input_size=len(feature_cols),
-                **model_params
-            )
         else:
             raise ValueError(f"Unknown model type: {model_type}")
 
         # Evaluate on test set
-        # The LSTM needs the days before the test set to fill its first windows, then scores the test days only
-        seq = getattr(model, 'sequence_length', 0)
-        X_eval, y_eval = X_test_scaled, y_test
-        if seq:
-            X_eval = np.vstack([np.vstack([X_train_scaled, X_val_scaled])[-seq:], X_test_scaled])
-            y_eval = np.concatenate([np.concatenate([y_train, y_val])[-seq:], y_test])
-        test_metrics = model.evaluate(X_eval, y_eval)
+        test_metrics = model.evaluate(X_test_scaled, y_test)
         test_metrics.update(baseline_metrics(y_test, target_type))
         if 'baseline_rmse' in test_metrics:
             test_metrics['baseline_improvement'] = improvement_over_baseline(test_metrics)

@@ -11,7 +11,7 @@ from app.tasks import ml_tasks
 
 try:
     from app.api.v1.endpoints import ml
-except ImportError:  # no torch outside the image: stub the model code while importing, which these tests never run
+except ImportError:  # no xgboost outside the image: stub the model code while importing, which these tests never run
     with patch.dict(sys.modules, {n: MagicMock() for n in ("app.ml.prediction_service", "app.ml.backtest", "app.ml.features")}):
         from app.api.v1.endpoints import ml
 
@@ -26,10 +26,10 @@ def client():
 def test_train_queues_a_job_and_returns_at_once(client):
     with patch.object(ml, "train_model_task") as task:
         task.delay.return_value = MagicMock(id="abc")
-        r = client.post("/ml/aapl/train", json={"symbol": "aapl", "model_type": "lstm", "horizon": 5, "days": 300})
+        r = client.post("/ml/aapl/train", json={"symbol": "aapl", "model_type": "xgboost", "horizon": 5, "days": 300})
     assert r.status_code == 202
     assert r.json() == {"task_id": "abc", "symbol": "AAPL", "status": "queued", "message": "Training queued for AAPL"}
-    task.delay.assert_called_once_with("AAPL", "lstm", "returns", 5, 300)
+    task.delay.assert_called_once_with("AAPL", "xgboost", "returns", 5, 300)
 
 
 def test_train_rejects_a_bad_request_without_queueing(client):

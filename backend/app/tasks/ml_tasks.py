@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 @celery_app.task(bind=True)
 def train_model_task(self, symbol: str, model_type: str, target_type: str, horizon: int, days: int):
     """Train and save one model. Runs on the slow queue: training takes minutes."""
-    from app.ml.trainer import ModelTrainer  # imported here so the worker and tests do not load torch for every task
+    from app.ml.trainer import ModelTrainer  # imported here so the worker and tests do not load xgboost for every task
 
     db = SessionLocal()
     try:

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The ML API provides stock price prediction capabilities using trained machine learning models. The system supports both XGBoost (gradient boosting) and LSTM (deep learning) models for predicting future stock returns, prices, or price direction.
+The ML API provides stock price prediction capabilities using trained machine learning models. The system supports XGBoost (gradient boosting) models for predicting future stock returns, prices, or price direction.
 
 ## Base URL
 
@@ -12,7 +12,7 @@ http://localhost:8000/api/v1/ml
 
 ## Features
 
-- **Multiple Model Types**: XGBoost and LSTM
+- **Model Type**: XGBoost
 - **Multiple Prediction Targets**: Returns, absolute price, or direction (up/down)
 - **Multi-Horizon Predictions**: 1, 5, 10, 20+ day forecasts
 - **Feature Engineering**: 77+ technical and statistical features
@@ -30,7 +30,7 @@ Get a price prediction for a stock.
 
 **Parameters:**
 - `symbol` (path, required): Stock symbol
-- `model_type` (query, optional): Model type - 'xgboost' or 'lstm' (default: 'xgboost')
+- `model_type` (query, optional): Model type - 'xgboost' (default: 'xgboost')
 - `target_type` (query, optional): Prediction type - 'returns', 'price', or 'direction' (default: 'returns')
 - `horizon` (query, optional): Days ahead to predict (default: 1)
 
@@ -137,15 +137,6 @@ curl "http://localhost:8000/api/v1/ml/AAPL/models"
       "test_rmse": 0.014177,
       "test_r2": 0.0724,
       "n_features": 77
-    },
-    {
-      "model_type": "lstm",
-      "target_type": "returns",
-      "horizon": 5,
-      "trained_at": "20260107_120000",
-      "test_rmse": 0.022345,
-      "test_r2": 0.1523,
-      "n_features": 77
     }
   ]
 }
@@ -170,7 +161,7 @@ Queue a training job for a stock. Training takes minutes, so the request returns
 
 **Parameters:**
 - `symbol` (string, required): Stock symbol
-- `model_type` (string): 'xgboost' or 'lstm' (default: 'xgboost')
+- `model_type` (string): 'xgboost' (default: 'xgboost')
 - `target_type` (string): 'returns', 'price', or 'direction' (default: 'returns')
 - `horizon` (integer): Days ahead to predict, 1-30 (default: 1)
 - `days` (integer): Days of historical data, 100-2000 (default: 500)
@@ -325,7 +316,7 @@ python scripts/train_model.py --symbol AAPL --model xgboost
 python scripts/train_model.py --symbols AAPL,MSFT,GOOGL --model xgboost --horizon 5
 
 # Train from portfolio
-python scripts/train_model.py --from-portfolio --model lstm --target returns
+python scripts/train_model.py --from-portfolio --model xgboost --target returns
 
 # Custom parameters
 python scripts/train_model.py --symbol AAPL --model xgboost \
@@ -442,21 +433,6 @@ Gradient boosting model ideal for:
 - `subsample`: 0.8
 - `colsample_bytree`: 0.8
 
-### LSTM
-
-Deep learning model ideal for:
-- Capturing temporal patterns
-- Long-term dependencies
-- Complex non-linear relationships
-
-**Parameters:**
-- `hidden_size`: 128 (default)
-- `num_layers`: 2 (default)
-- `sequence_length`: 60
-- `dropout`: 0.2
-- `learning_rate`: 0.001
-- `epochs`: 100 (default)
-
 ## Target Types
 
 ### Returns
@@ -530,8 +506,6 @@ The backtesting framework evaluates trading strategies based on ML predictions:
 
 1. **Model Selection**:
    - XGBoost for short-term (1-5 days)
-   - LSTM for longer-term (5-20 days)
-   - Ensemble both for robust predictions
 
 2. **Interpretation**:
    - Check model metadata (R², RMSE)
@@ -570,15 +544,12 @@ The backtesting framework evaluates trading strategies based on ML predictions:
 
 - **Training Time**:
   - XGBoost: 5-30 seconds
-  - LSTM: 2-10 minutes
 
 - **Prediction Time**:
   - XGBoost: <100ms
-  - LSTM: <500ms
 
 - **Memory Usage**:
   - XGBoost model: ~10-50 MB
-  - LSTM model: ~50-200 MB
 
 ## Examples
 
@@ -642,7 +613,6 @@ fetch('http://localhost:8000/api/v1/ml/AAPL/predict/multi-horizon')
 
 ## Future Enhancements
 
-- [ ] Ensemble models (combine XGBoost + LSTM)
 - [ ] Additional model types (Random Forest, Prophet)
 - [ ] Confidence intervals / prediction intervals
 - [ ] Model performance monitoring dashboard

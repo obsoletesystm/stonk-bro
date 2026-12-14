@@ -4,7 +4,7 @@ Make stock price predictions using trained models
 
 Usage:
     python scripts/predict_price.py --symbol AAPL
-    python scripts/predict_price.py --symbol MSFT --model lstm --horizon 5
+    python scripts/predict_price.py --symbol MSFT --horizon 5
     python scripts/predict_price.py --symbols AAPL,GOOGL,MSFT --multi-horizon
 """
 import argparse
@@ -106,7 +106,7 @@ def main():
         "--model",
         type=str,
         default="xgboost",
-        choices=["xgboost", "lstm"],
+        choices=["xgboost"],
         help="Model type (default: xgboost)"
     )
     parser.add_argument(

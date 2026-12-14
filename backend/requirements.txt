@@ -33,9 +33,6 @@ feedparser==6.0.11  # RSS feed parsing
 scikit-learn==1.4.0
 xgboost==2.0.3
 
-# Deep Learning (CUDA 11.8 compatible)
-torch==2.0.1
-
 # Utilities
 python-dotenv==1.0.0
 python-multipart==0.0.6

@@ -36,7 +36,7 @@ def predict_stock(
 
     Args:
         symbol: Stock symbol
-        model_type: Type of model ('xgboost' or 'lstm')
+        model_type: Type of model ('xgboost')
         target_type: Type of prediction ('returns', 'price', 'direction')
         horizon: Prediction horizon in days
         db: Database session
@@ -202,29 +202,18 @@ def run_backtest(
         # Make predictions
         predictions = model.predict(X_scaled)
 
-        # Align arrays (account for sequence length if LSTM)
-        if model_type.lower() == 'lstm':
-            seq_len = model.sequence_length
-            predictions_aligned = predictions[:len(y) - seq_len]
-            y_aligned = y[seq_len:]
-            prices_aligned = prices[seq_len:]
-        else:
-            predictions_aligned = predictions
-            y_aligned = y
-            prices_aligned = prices
-
-        if len(y_aligned) < MIN_BACKTEST_DAYS:
+        if len(y) < MIN_BACKTEST_DAYS:
             raise HTTPException(
                 status_code=400,
-                detail=f"Only {len(y_aligned)} days after the model's training data, need at least {MIN_BACKTEST_DAYS}. Try again when more days have passed."
+                detail=f"Only {len(y)} days after the model's training data, need at least {MIN_BACKTEST_DAYS}. Try again when more days have passed."
             )
 
         # Run backtest
         backtester = Backtester()
         result = backtester.run_backtest(
-            predictions_aligned,
-            y_aligned,
-            prices_aligned,
+            predictions,
+            y,
+            prices,
             strategy=strategy,
             threshold=threshold
         )
