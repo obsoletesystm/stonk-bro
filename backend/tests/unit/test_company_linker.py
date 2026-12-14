@@ -17,7 +17,7 @@ from app.models.alert import Alert
 from app.models.news import NewsArticle
 from app.models.portfolio import Portfolio, PortfolioHolding
 from app.models.sentiment import CompanyAlias, ContentStockMention, RawContent, Stock
-from app.services.company_linker import build_matcher, match_aliases, propose_aliases
+from app.services.company_linker import approve_confirmed, build_matcher, is_confirmed, match_aliases, propose_aliases
 from app.services.content_processor import process_unprocessed
 
 
@@ -136,3 +136,39 @@ def test_alias_rows_are_written_only_after_the_last_ollama_call(db):
     assert order.index("write") > max(i for i, x in enumerate(order) if x == "ollama")
     assert stats["proposed"] == 1
     assert db.query(CompanyAlias).one().seen_count == 2
+
+
+APPLE = {"symbol": "AAPL", "quoteType": "EQUITY", "shortname": "Apple Inc.", "longname": "Apple Inc."}
+
+
+@pytest.mark.parametrize("name, ticker, quotes, confirmed", [
+    ("Apple", "AAPL", [APPLE], True),
+    ("Apple", "AAPL", [{"symbol": "AAPL=F", "quoteType": "FUTURE"}, APPLE], True),  # futures are skipped
+    ("Apple", "APLE", [APPLE], False),  # the model's ticker is wrong
+    ("App", "AAPL", [APPLE], False),  # a part of a word
+    ("Inc", "AAPL", [APPLE], False),  # not how the name starts
+    ("Target", "TGT", [{"symbol": "TGT", "quoteType": "EQUITY", "longname": "Target Corporation"}], False),
+    ("Apple", "AAPL", [], False),
+])
+def test_only_a_name_yahoo_agrees_on_is_confirmed(no_yahoo_search, name, ticker, quotes, confirmed):
+    no_yahoo_search.return_value = MagicMock(quotes=quotes)
+    assert is_confirmed(name, ticker) is confirmed
+
+
+def test_a_confirmed_new_name_is_approved_and_the_rest_wait(db, no_yahoo_search):
+    add = [{"name": "Apple", "ticker": "AAPL"}, {"name": "Initech", "ticker": "INTC"}]
+    db.add(RawContent(source="news", content="x", collected_at=datetime.now(timezone.utc), processed=False))
+    db.commit()
+    no_yahoo_search.return_value = MagicMock(quotes=[APPLE])
+    stats = process_unprocessed(db, fake_analyzer(add))
+    assert (stats["proposed"], stats["approved"]) == (2, 1)
+    status = {a.alias: (a.status, a.source) for a in db.query(CompanyAlias)}
+    assert status == {"Apple": ("approved", "auto"), "Initech": ("pending", "llm")}
+
+
+def test_a_failed_lookup_leaves_the_name_pending(db, no_yahoo_search):
+    propose_aliases(db, fake_analyzer([{"name": "Apple", "ticker": "AAPL"}]), "x")
+    db.commit()
+    no_yahoo_search.side_effect = RuntimeError("rate limited")
+    assert approve_confirmed(db, [("Apple", "AAPL")]) == 0
+    assert db.query(CompanyAlias).one().status == "pending"
