@@ -6,6 +6,7 @@ from app.core.db import get_db
 from app.core.config import settings
 from app.celery_app import celery_app
 import redis
+import requests
 
 router = APIRouter()
 
@@ -26,16 +27,29 @@ def readiness_check(db: Session = Depends(get_db)):
     return {"status": "ready"}
 
 
+def ollama_status() -> str:
+    """Ollama answers and has both models pulled. It does not run a model, which takes too long here."""
+    try:
+        response = requests.get(f"{settings.OLLAMA_URL.rstrip('/')}/api/tags", timeout=3)
+        response.raise_for_status()
+        pulled = {m["name"] for m in response.json()["models"]}
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        return "unreachable"
+    wanted = (settings.OLLAMA_MODEL, settings.OLLAMA_EXTRACT_MODEL)
+    return "healthy" if all(w in pulled or f"{w}:latest" in pulled for w in wanted) else "model missing"
+
+
 @router.get("/detailed")
 def detailed_health_check(db: Session = Depends(get_db)):
-    """Detailed health check including database and Redis"""
+    """Detailed health check including database, Redis, the Celery worker and Ollama"""
     health_status = {
         "app": settings.APP_NAME,
         "version": settings.VERSION,
         "environment": settings.ENVIRONMENT,
         "database": "unknown",
         "redis": "unknown",
-        "celery": "unknown"
+        "celery": "unknown",
+        "ollama": ollama_status()
     }
 
     # Check database

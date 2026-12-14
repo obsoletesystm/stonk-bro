@@ -161,6 +161,14 @@ export default function Dashboard() {
                 {healthData?.celery || 'Unknown'}
               </span>
             </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-gray-600">Ollama</span>
+              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                healthData?.ollama === 'healthy' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+              }`}>
+                {healthData?.ollama || 'Unknown'}
+              </span>
+            </div>
           </div>
         </Card>
 
