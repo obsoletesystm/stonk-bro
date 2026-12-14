@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useQueries } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -31,6 +31,9 @@ import { currencyOf, price } from '../lib/format'
 export default function StockDetails() {
   const { symbol } = useParams<{ symbol: string }>()
   const navigate = useNavigate()
+  // 'default' is the first page of the visit: there is nothing of ours to go back to
+  const cameFromApp = useLocation().key !== 'default'
+  const goBack = () => (cameFromApp ? navigate(-1) : navigate('/search'))
   const [period, setPeriod] = useState('1mo')
   const [isAlertModalOpen, setIsAlertModalOpen] = useState(false)
   const [isAddHoldingModalOpen, setIsAddHoldingModalOpen] = useState(false)
@@ -115,11 +118,11 @@ export default function StockDetails() {
     return (
       <div className="p-8">
         <button
-          onClick={() => navigate('/search')}
+          onClick={goBack}
           className="mb-6 inline-flex items-center space-x-2 text-primary-600 hover:text-primary-700"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Search</span>
+          <span>Back</span>
         </button>
         <div className="text-center py-12">
           <p className="text-gray-600">Unable to load stock data for {symbol}</p>
@@ -149,11 +152,11 @@ export default function StockDetails() {
     <div className="p-8">
       {/* Back Button */}
       <button
-        onClick={() => navigate('/search')}
+        onClick={goBack}
         className="mb-6 inline-flex items-center space-x-2 text-primary-600 hover:text-primary-700"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>Back to Search</span>
+        <span>Back</span>
       </button>
 
       {/* Stock Header */}
