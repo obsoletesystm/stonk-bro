@@ -370,7 +370,7 @@ export default function StockDetails() {
           <div className="py-12">
             <Loader />
           </div>
-        ) : sentiment ? (
+        ) : sentiment && sentiment.total_articles > 0 ? (
           <div>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
               <div className="text-center p-4 bg-gray-50 rounded-lg">
@@ -430,7 +430,9 @@ export default function StockDetails() {
         ) : (
           <div className="text-center py-12">
             <Newspaper className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-            <p className="text-gray-500 text-sm">No sentiment data available</p>
+            <p className="text-gray-500 text-sm">
+              {sentiment ? 'No news for this stock yet' : 'No sentiment data available'}
+            </p>
           </div>
         )}
       </Card>
