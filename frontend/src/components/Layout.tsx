@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Outlet, NavLink } from 'react-router-dom'
+import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
   Briefcase,
@@ -28,6 +28,7 @@ const navigation = [
 export default function Layout() {
   // Below md the sidebar slides over the page and opens from the top bar
   const [menuOpen, setMenuOpen] = useState(false)
+  const { pathname } = useLocation()
 
   return (
     <div className="flex h-screen bg-gray-100">
@@ -94,7 +95,8 @@ export default function Layout() {
           </button>
           <span className="font-bold text-gray-900">Stonk Bro</span>
         </div>
-        <div className="flex-1 overflow-auto">
+        {/* keyed by path, so a new page starts at the top */}
+        <div key={pathname} className="flex-1 overflow-auto">
           <Outlet />
         </div>
       </div>
