@@ -147,6 +147,7 @@ export default function Portfolio() {
       {portfolios.length > 1 && (
         <div className="mb-6">
           <select
+            aria-label="Portfolio"
             value={portfolio?.id || ''}
             onChange={(e) => setSelectedPortfolio(Number(e.target.value))}
             className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"

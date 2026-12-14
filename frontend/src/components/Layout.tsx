@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Outlet, NavLink, useLocation } from 'react-router-dom'
+import { Outlet, NavLink, useLocation, useMatch } from 'react-router-dom'
 import {
   LayoutDashboard,
   Briefcase,
@@ -29,6 +29,13 @@ export default function Layout() {
   // Below md the sidebar slides over the page and opens from the top bar
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
+  const symbol = useMatch('/stock/:symbol')?.params.symbol
+  const path = pathname.replace(/\/+$/, '') || '/'
+  const title = symbol?.toUpperCase() ?? navigation.find((item) => item.to === path)?.name ?? 'Page not found'
+
+  useEffect(() => {
+    document.title = `${title} - Stonk Bro`
+  }, [title])
 
   useEffect(() => {
     if (!menuOpen) return

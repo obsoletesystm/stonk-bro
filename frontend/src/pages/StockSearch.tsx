@@ -62,6 +62,7 @@ export default function StockSearch() {
             type="text"
             value={searchQuery}
             onChange={handleSearchChange}
+            aria-label="Search by symbol or company name"
             placeholder="Search by symbol or company name (e.g., AAPL or Apple)"
             className="w-full pl-12 pr-4 py-4 text-lg border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
           />

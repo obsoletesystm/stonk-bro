@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
@@ -36,6 +36,17 @@ function App() {
             <Route path="aliases" element={<Aliases />} />
             <Route path="settings" element={<Settings />} />
             <Route path="learn" element={<Learn />} />
+            <Route
+              path="*"
+              element={
+                <div className="p-4 md:p-8">
+                  <h1 className="text-3xl font-bold text-gray-900">Page not found</h1>
+                  <Link to="/" className="mt-4 inline-block text-primary-600 hover:text-primary-700">
+                    Go to the Dashboard
+                  </Link>
+                </div>
+              }
+            />
           </Route>
         </Routes>
       </BrowserRouter>
