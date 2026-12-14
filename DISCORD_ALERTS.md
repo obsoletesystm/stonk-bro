@@ -34,13 +34,13 @@ kubectl -n stonk-bro rollout restart deploy/api deploy/worker
 
 ### 4. Test the Integration
 
-Run the test script to verify everything works:
+Send a test message to verify it works:
 
 ```bash
-kubectl -n stonk-bro exec deploy/api -- python scripts/check_discord_webhook.py
+curl -X POST http://stonks.local/api/v1/alerts/test-notification
 ```
 
-You should see test messages in your Discord channel! 🎊
+You should see a test message in your Discord channel.
 
 ## What You'll Receive
 
@@ -144,7 +144,7 @@ curl -X POST "http://localhost:8000/api/v1/alerts/news/check/MSFT"
 
 4. **Test webhook directly:**
    ```bash
-   kubectl -n stonk-bro exec deploy/api -- python scripts/check_discord_webhook.py
+   curl -X POST http://stonks.local/api/v1/alerts/test-notification
    ```
 
 ### Webhook URL not working?

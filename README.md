@@ -65,7 +65,6 @@ stonk-bro/
 ├── backend/             # FastAPI app, Celery tasks, Alembic migrations, tests
 │   ├── app/             # api, core, models, schemas, services, tasks, ml
 │   ├── alembic/         # database migrations
-│   ├── scripts/         # manual data and check scripts
 │   └── tests/
 ├── frontend/            # React + Vite, served by nginx in its own image
 ├── k8s/                 # kustomize manifests (deployments, CronJobs, ingress, backup)

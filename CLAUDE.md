@@ -145,38 +145,6 @@ npm test
 npm run lint
 ```
 
-### Data Management
-
-```bash
-# Fetch initial historical data (one-time setup)
-python scripts/fetch_historical_data.py --years 5
-
-# Update daily prices (run via cron or Celery)
-python scripts/update_daily_prices.py
-
-# Backfill missing data
-python scripts/backfill_data.py --start-date 2020-01-01
-
-# Clean up old data
-python scripts/cleanup_old_data.py --days 730
-```
-
-### ML Model Training
-
-```bash
-# Train all models
-python ml/train_models.py --symbols all
-
-# Train specific model
-python ml/train_models.py --model xgboost --symbols AAPL,GOOGL
-
-# Evaluate model performance
-python ml/evaluate_models.py --model-version v1.2
-
-# Generate predictions
-python ml/generate_predictions.py --horizon 30
-```
-
 ## Critical Implementation Details
 
 ### TFSA Contribution Room Calculation
@@ -299,11 +267,6 @@ stonk-bro/
 │   │   │   └── train_models.py
 │   │   └── inference/    # Prediction generation
 │   │       └── predict.py
-│   ├── scripts/          # Data fetching, maintenance scripts
-│   │   ├── fetch_historical_data.py
-│   │   ├── update_daily_prices.py
-│   │   ├── fetch_news.py
-│   │   └── cleanup_old_data.py
 │   ├── tests/
 │   │   ├── unit/
 │   │   ├── integration/

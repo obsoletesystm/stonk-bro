@@ -606,7 +606,7 @@ def setup_periodic_tasks(sender, **kwargs):
 *Problem:* "No recent articles found" when checking alerts
 
 *Solutions:*
-- Run news fetcher: `python scripts/fetch_news.py --symbols AAPL`
+- Fetch news: `POST /api/v1/news/fetch` with `{"symbols": ["AAPL"]}`
 - Check if symbol is covered by news sources
 - Verify news fetching is working: `GET /api/v1/news/stats`
 

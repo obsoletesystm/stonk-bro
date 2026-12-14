@@ -359,67 +359,6 @@ Returned when:
 - Invalid parameter types
 - Missing required parameters
 
-## CLI Script
-
-A command-line script is available for batch indicator calculation:
-
-```bash
-# Calculate for specific symbols
-python scripts/calculate_indicators.py --symbols AAPL,MSFT,GOOGL --days 100
-
-# Calculate for all portfolio holdings
-python scripts/calculate_indicators.py --from-portfolio --days 200
-```
-
-**Output Example:**
-```
-============================================================
-Technical Analysis: AAPL
-============================================================
-Timestamp: 2026-01-06T17:54:01.547595+00:00
-Data Points: 99 (100 days)
-
-Current Price: $298.14
-  Open: $297.64 | High: $300.13 | Low: $296.16
-  Volume: 6,380,734
-
-Moving Averages:
-  SMA(20):  $299.98
-  SMA(50):  $284.36
-  SMA(200): None
-  EMA(12):  $300.18
-  EMA(26):  $295.34
-
-Oscillators:
-  RSI(14):       49.42
-  Stochastic %K: 22.30
-  Stochastic %D: 15.45
-
-MACD:
-  MACD:      4.8464
-  Signal:    6.4882
-  Histogram: -1.6417
-
-Bollinger Bands:
-  Upper:  $310.82
-  Middle: $299.98
-  Lower:  $289.14
-
-Trend Indicators:
-  ADX(14): 36.91
-  ATR(14): $5.53
-
-Volume Indicators:
-  OBV: 186,155,909
-
-Trading Signals:
-  RSI: Neutral
-  MACD: Bearish (MACD < Signal)
-  BOLLINGER: Neutral
-  TREND: Strong trend (ADX > 25)
-  MA_CROSSOVER: Bullish (20 > 50)
-```
-
 ## Implementation Details
 
 ### Technology Stack
@@ -540,7 +479,7 @@ curl "http://localhost:8000/api/v1/indicators/TSLA/bollinger?period=20&std=3"
 
 ## Testing
 
-Use real prices, loaded with `python scripts/fetch_historical_data.py`. The old generator that wrote random prices is gone: it wrote to the same table as real data.
+Use real prices. The old generator that wrote random prices is gone: it wrote to the same table as real data.
 
 ## Future Enhancements
 

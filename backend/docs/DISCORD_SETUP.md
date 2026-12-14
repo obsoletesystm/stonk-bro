@@ -35,11 +35,10 @@ This guide shows you how to set up Discord webhooks to receive alert notificatio
 
 ## Testing Your Webhook
 
-You can test your Discord webhook using the provided test script:
+You can test your Discord webhook:
 
 ```bash
-# From the backend directory
-kubectl -n stonk-bro exec deploy/api -- python scripts/check_discord_webhook.py
+curl -X POST http://stonks.local/api/v1/alerts/test-notification
 ```
 
 This will send a test message to your Discord channel.
