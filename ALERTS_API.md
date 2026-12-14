@@ -619,5 +619,4 @@ Yahoo Finance may rate limit requests. Solutions:
 ## Related Documentation
 
 - [Portfolio API](PORTFOLIO_API.md)
-- [Data Fetching](DATA_FETCHING.md)
 - [Main README](README.md)

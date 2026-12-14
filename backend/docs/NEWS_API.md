@@ -372,84 +372,6 @@ Scores are normalized to a -1.0 to 1.0 scale:
 
 ---
 
-## CLI Scripts
-
-### Fetch News Script
-
-Fetch news and analyze sentiment from the command line.
-
-**Location:** `scripts/fetch_news.py`
-
-**Usage:**
-
-```bash
-# Fetch news for specific symbols
-python scripts/fetch_news.py --symbols AAPL,MSFT,GOOGL
-
-# Fetch news for all portfolio holdings
-python scripts/fetch_news.py --from-portfolio
-
-# Fetch 14 days of news
-python scripts/fetch_news.py --symbols AAPL --days 14
-
-# Skip sentiment analysis
-python scripts/fetch_news.py --symbols AAPL --no-sentiment
-
-# Use NewsAPI (requires API key in .env)
-python scripts/fetch_news.py --symbols AAPL
-```
-
-**Docker Usage:**
-
-```bash
-# Fetch news in Docker container
-kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_news.py --symbols AAPL,MSFT
-
-# Fetch from portfolio
-kubectl -n stonk-bro exec deploy/api -- python scripts/fetch_news.py --from-portfolio
-```
-
-**Output Example:**
-
-```
-======================================================================
-News Fetching - 2026-01-07 18:50:47.967002
-======================================================================
-Symbols: AAPL, MSFT
-Days: 7
-Sentiment Analysis: True
-
-Fetched 50 articles
-✓ Saved 42 new articles
-
-Updating sentiment history...
-✓ Updated sentiment history for AAPL
-✓ Updated sentiment history for MSFT
-
-=== Summary ===
-Total articles fetched: 50
-New articles saved: 42
-Symbols processed: 2
-
-=== Sentiment Summary ===
-
-AAPL:
-  Total Articles: 25
-  Avg Sentiment: 0.142
-  Positive: 15 (60.0%)
-  Negative: 4 (16.0%)
-  Trend: improving
-
-MSFT:
-  Total Articles: 17
-  Avg Sentiment: -0.023
-  Positive: 7 (41.2%)
-  Negative: 5 (29.4%)
-  Trend: declining
-```
-
----
-
 ## Integration Examples
 
 ### Python Integration
@@ -636,9 +558,9 @@ SENTIMENT_DEVICE=cpu  # or 'cuda' for GPU
    ```bash
    NEWS_API_KEY=your_key_here
    ```
-4. Fetch (the script always uses NewsAPI; `POST /news/fetch` answers 503 until the key is set):
+4. Fetch (answers 503 until the key is set):
    ```bash
-   python scripts/fetch_news.py --symbols AAPL
+   curl -X POST http://stonks.local/api/v1/news/fetch -H 'Content-Type: application/json' -d '{"symbols": ["AAPL"]}'
    ```
 
 ### Model Performance

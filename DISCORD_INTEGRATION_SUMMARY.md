@@ -17,12 +17,7 @@ The alert notification system has been updated to use Discord webhooks instead o
    - Troubleshooting guide
    - Security notes
 
-3. **`backend/scripts/check_discord_webhook.py`** - Test script
-   - Tests simple messages
-   - Tests price alerts (positive/negative)
-   - Tests news alerts (positive/negative/neutral sentiment)
-
-4. **`DISCORD_ALERTS.md`** - Quick start guide
+3. **`DISCORD_ALERTS.md`** - Quick start guide
    - Setup instructions
    - Testing examples
    - Troubleshooting tips
@@ -62,10 +57,10 @@ kubectl -n stonk-bro rollout restart deploy/api deploy/worker
 ### 4. Test It
 
 ```bash
-kubectl -n stonk-bro exec deploy/api -- python scripts/check_discord_webhook.py
+curl -X POST http://stonks.local/api/v1/alerts/test-notification
 ```
 
-Check your Discord channel - you should see test messages!
+Check your Discord channel for a test message.
 
 ## How It Works
 

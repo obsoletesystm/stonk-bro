@@ -181,20 +181,6 @@ Raw Content → Ticker Extraction → Stock Creation/Lookup → Association
    - Query by `symbol` (indexed)
    - Join through `content_stock_mentions` for content-stock relationships
 
-## Testing
-
-Run the validation script:
-```bash
-python scripts/check_stocks_schema.py
-```
-
-This tests:
-- Table existence
-- Schema correctness
-- CRUD operations
-- Associations
-- Unique constraints
-
 ## Migration
 
 The stocks tables were created in migration:
