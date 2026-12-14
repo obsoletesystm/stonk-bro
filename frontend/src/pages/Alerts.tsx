@@ -251,6 +251,7 @@ export default function Alerts() {
           isOpen={!!historyAlertId}
           onClose={() => setHistoryAlertId(null)}
           alertId={historyAlertId}
+          symbol={alerts.find((a) => a.id === historyAlertId)?.symbol ?? ''}
         />
       )}
     </div>

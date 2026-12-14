@@ -4,24 +4,17 @@ import { Clock, TrendingUp, Newspaper } from 'lucide-react'
 import Modal from './Modal'
 import Loader from './Loader'
 import { getAlertHistory } from '../lib/api'
+import { price } from '../lib/format'
+import type { AlertHistory } from '../types'
 
 interface AlertHistoryModalProps {
   isOpen: boolean
   onClose: () => void
   alertId: number
+  symbol: string
 }
 
-interface HistoryEvent {
-  id: number
-  alert_id: number
-  triggered_at: string
-  trigger_price?: number
-  trigger_sentiment?: number
-  trigger_volume?: number
-  message?: string
-}
-
-export default function AlertHistoryModal({ isOpen, onClose, alertId }: AlertHistoryModalProps) {
+export default function AlertHistoryModal({ isOpen, onClose, alertId, symbol }: AlertHistoryModalProps) {
   const { data: historyData, isLoading } = useQuery({
     queryKey: ['alert-history', alertId],
     queryFn: async () => {
@@ -31,7 +24,7 @@ export default function AlertHistoryModal({ isOpen, onClose, alertId }: AlertHis
     enabled: isOpen && !!alertId,
   })
 
-  const history: HistoryEvent[] = historyData || []
+  const history: AlertHistory[] = historyData || []
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Alert History" size="lg">
@@ -60,7 +53,7 @@ export default function AlertHistoryModal({ isOpen, onClose, alertId }: AlertHis
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
                     <div className="flex items-center space-x-2 mb-2">
-                      {event.trigger_sentiment !== undefined ? (
+                      {event.sentiment_at_trigger != null || event.articles_count != null ? (
                         <Newspaper className="w-4 h-4 text-primary-600" />
                       ) : (
                         <TrendingUp className="w-4 h-4 text-primary-600" />
@@ -71,39 +64,33 @@ export default function AlertHistoryModal({ isOpen, onClose, alertId }: AlertHis
                     </div>
 
                     <div className="grid grid-cols-2 gap-4 text-sm">
-                      {event.trigger_price !== undefined && (
+                      {event.price_at_trigger != null && (
                         <div>
                           <span className="text-gray-600">Trigger Price:</span>
                           <span className="ml-2 font-medium text-gray-900">
-                            ${event.trigger_price.toFixed(2)}
+                            {price(event.price_at_trigger, symbol)}
                           </span>
                         </div>
                       )}
 
-                      {event.trigger_sentiment !== undefined && (
+                      {event.sentiment_at_trigger != null && (
                         <div>
                           <span className="text-gray-600">Trigger Sentiment:</span>
                           <span className="ml-2 font-medium text-gray-900">
-                            {event.trigger_sentiment.toFixed(3)}
+                            {event.sentiment_at_trigger.toFixed(3)}
                           </span>
                         </div>
                       )}
 
-                      {event.trigger_volume !== undefined && (
+                      {event.articles_count != null && (
                         <div>
-                          <span className="text-gray-600">Trigger Volume:</span>
+                          <span className="text-gray-600">Articles:</span>
                           <span className="ml-2 font-medium text-gray-900">
-                            {event.trigger_volume.toLocaleString()}
+                            {event.articles_count.toLocaleString()}
                           </span>
                         </div>
                       )}
                     </div>
-
-                    {event.message && (
-                      <div className="mt-3 p-3 bg-blue-50 border border-blue-100 rounded text-sm text-blue-900">
-                        {event.message}
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
