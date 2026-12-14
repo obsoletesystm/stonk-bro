@@ -10,25 +10,16 @@ interface ModalProps {
 }
 
 export default function Modal({ isOpen, onClose, title, children, size = 'md' }: ModalProps) {
-  const dialogRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
 
-  // Callers pass a new onClose on every render. Read it through a ref so a re-render of the
-  // parent does not re-run the effect and pull focus out of the field being typed in.
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
-
+  // showModal() makes the page behind unreachable by keyboard and mouse
   useEffect(() => {
     if (!isOpen) return
     const opener = document.activeElement as HTMLElement | null
-    dialogRef.current?.focus()
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      opener?.focus() // back to where the keyboard user was
-    }
+    dialogRef.current?.showModal()
+    panelRef.current?.focus()
+    return () => opener?.focus() // back to where the keyboard user was
   }, [isOpen])
 
   useEffect(() => {
@@ -52,19 +43,25 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md' }:
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      {/* Backdrop. It does not close the modal: a stray click would throw away what was typed. */}
-      <div className="fixed inset-0 bg-black bg-opacity-50 transition-opacity" />
-
-      {/* Modal */}
+    // The dialog covers the screen, so a click beside the panel does not close it: a stray click
+    // would throw away what was typed.
+    <dialog
+      ref={dialogRef}
+      aria-label={title}
+      // Escape. A cancelled file picker inside also fires "cancel", which must not close this.
+      onCancel={(e) => {
+        if (e.target !== e.currentTarget) return
+        e.preventDefault()
+        onClose()
+      }}
+      onClose={onClose} // the browser can close it anyway on a repeated Escape
+      className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none overflow-y-auto bg-transparent p-0 backdrop:bg-black/50"
+    >
       <div className="flex min-h-full items-center justify-center p-4">
         <div
-          ref={dialogRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={title}
+          ref={panelRef}
           tabIndex={-1}
-          className={`relative bg-white rounded-lg shadow-xl w-full ${sizeClasses[size]} transform transition-all outline-none`}
+          className={`relative bg-white rounded-lg shadow-xl w-full ${sizeClasses[size]} outline-none`}
         >
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
@@ -82,6 +79,6 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md' }:
           <div className="px-6 py-4">{children}</div>
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }
