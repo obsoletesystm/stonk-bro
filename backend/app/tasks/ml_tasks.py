@@ -3,6 +3,7 @@ import logging
 
 from app.celery_app import celery_app
 from app.core.db import SessionLocal
+from app.models.portfolio import PortfolioHolding
 
 logger = logging.getLogger(__name__)
 
@@ -23,3 +24,19 @@ def train_model_task(self, symbol: str, model_type: str, target_type: str, horiz
         return {"status": "failed", "error": str(e)}
     finally:
         db.close()
+
+
+@celery_app.task
+def train_holdings_task():
+    """Weekly: queue one training per held stock, with the settings the stock page reads (the API defaults).
+
+    shortcut: old model files are kept, about 130 KB per stock per week; prune when the ml-models volume matters.
+    """
+    db = SessionLocal()
+    try:
+        symbols = sorted(s for (s,) in db.query(PortfolioHolding.symbol).distinct())
+    finally:
+        db.close()
+    for symbol in symbols:
+        train_model_task.delay(symbol, "xgboost", "returns", 1, 1500)
+    return {"queued": symbols}
