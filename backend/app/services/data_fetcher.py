@@ -37,6 +37,10 @@ def require_price(symbol: str) -> None:
             "If the symbol is right, Yahoo may be unavailable: try again."))
 
 
+# How long a price stands in when Yahoo gives none: long enough to span a holiday weekend
+LAST_QUOTE_TTL = 7 * 86400
+
+
 class DataFetcher:
     """Service for fetching stock data from various sources"""
 
@@ -152,13 +156,15 @@ class DataFetcher:
         loops over many symbols, and the 5 minute cache already keeps a page from asking often.
 
         Returns:
-            Quote data dictionary or None
+            Quote data dictionary. When Yahoo gives nothing, the last quote it did give (up to a week old),
+            so a portfolio total does not jump. None if there is none.
         """
         # Check cache first
         cache_key = self._get_cache_key(symbol, "quote")
         cached = self._get_cached(cache_key)
         if cached:
             return cached
+        last_key = self._get_cache_key(symbol, "last_quote")
 
         logger.info(f"Fetching quote for {symbol} from yfinance")
 
@@ -170,7 +176,7 @@ class DataFetcher:
             hist = complete_rows(ticker.history(period="1d"))
 
             if hist.empty:
-                return None
+                return self._get_cached(last_key)
 
             latest = hist.iloc[-1]
             quote = {
@@ -186,12 +192,13 @@ class DataFetcher:
 
             # Cache for 5 minutes during market hours
             self._set_cached(cache_key, quote, settings.CACHE_TTL_REALTIME)
+            self._set_cached(last_key, quote, LAST_QUOTE_TTL)
 
             return quote
 
         except Exception as e:
             logger.warning(f"Error fetching quote for {symbol}: {e}")
-            return None
+            return self._get_cached(last_key)
 
     def fetch_historical_alpha_vantage(
         self,
