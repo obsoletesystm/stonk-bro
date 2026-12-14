@@ -10,3 +10,11 @@ export const currencyOf = (symbol: string) =>
 
 // "$14.13 CAD": a bare $ does not say which dollar
 export const price = (n: number, symbol: string) => `$${n.toFixed(2)} ${currencyOf(symbol)}`.trim()
+
+// "Prices updated 2:05 p.m.", with the date when that was not today
+export const pricesUpdated = (iso: string) => {
+  const at = new Date(iso)
+  const time = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  const today = at.toDateString() === new Date().toDateString()
+  return `Prices updated ${today ? time : `${at.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`}`
+}

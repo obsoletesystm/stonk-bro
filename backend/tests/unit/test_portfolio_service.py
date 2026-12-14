@@ -1,4 +1,5 @@
 """Buy/sell math in PortfolioService, on in-memory SQLite."""
+import json
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
@@ -155,10 +156,13 @@ def test_a_failed_lookup_uses_the_last_price_so_the_total_does_not_jump(db):
         with patch("app.services.data_fetcher.yf.Ticker", return_value=up):
             PortfolioService.get_portfolio_performance(db, 1, cache=cache)
         del cache.stored["stock:A.TO:quote"]  # the five minutes are over
+        fetched = json.loads(cache.stored["stock:A.TO:last_quote"])["fetched_at"]
         for down in ({"side_effect": RuntimeError("down")},
                      {"return_value": MagicMock(history=MagicMock(return_value=pd.DataFrame()))}):
             with patch("app.services.data_fetcher.yf.Ticker", **down):
-                assert PortfolioService.get_portfolio_performance(db, 1, cache=cache).total_value == 30
+                later = PortfolioService.get_portfolio_performance(db, 1, cache=cache)
+                assert later.total_value == 30
+                assert later.prices_as_of.isoformat() == fetched  # the old price keeps its old time
 
 
 def test_a_portfolio_request_does_not_sleep_between_holdings(db):

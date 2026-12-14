@@ -272,10 +272,13 @@ class PortfolioService:
         # Totals are in CAD, the TFSA's currency. A USD holding is converted at today's rate, so a
         # currency gain or loss on it is not shown (shortcut: cost is not converted at the rate of its day).
         usd_cad = None
+        fetched = []  # fetched_at of each quote used
         if any(currency_of(h.symbol) == "USD" for h in holdings):
             try:
                 rate_quote = quotes.fetch_quote_yfinance("USDCAD=X", rate_limit=False)
                 usd_cad = float(rate_quote["close"]) if rate_quote else None
+                if rate_quote:
+                    fetched.append(rate_quote.get("fetched_at"))
             except Exception:
                 pass  # no rate: USD holdings are left out of the totals and listed below
 
@@ -290,6 +293,7 @@ class PortfolioService:
                 quote = quotes.fetch_quote_yfinance(holding.symbol, rate_limit=False)
                 if quote:
                     current_price = float(quote["close"])
+                    fetched.append(quote.get("fetched_at"))
             except Exception:
                 pass  # no price: the holding is counted at cost below and shown without a price
 
@@ -339,5 +343,7 @@ class PortfolioService:
             holdings_count=len(holdings),
             usd_cad_rate=usd_cad,
             unconverted_symbols=unconverted,
+            # unknown if any quote has no time (cached by an older version): a newer one would overstate it
+            prices_as_of=min(fetched) if fetched and all(fetched) else None,
             holdings=holdings_response
         )
