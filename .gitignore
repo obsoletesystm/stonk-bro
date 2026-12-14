@@ -72,7 +72,7 @@ htmlcov/
 # Alembic
 alembic/versions/*.pyc
 k8s/secret.yaml
-k8s/basic-auth.users
+k8s/auth/basic-auth.users
 
 # Personal brokerage exports
 wealthsimple/

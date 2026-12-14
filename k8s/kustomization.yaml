@@ -3,12 +3,10 @@ kind: Kustomization
 
 namespace: stonk-bro
 
-# Passwords for basic-auth.yaml. Build fails if the file is missing (git-ignored):
-#   htpasswd -nb will 'PASSWORD' > k8s/basic-auth.users
-secretGenerator:
-  - name: basic-auth
-    files: [users=basic-auth.users]
-    options: {disableNameSuffixHash: true}
+# Password in front of the whole site, off by default. To turn it on, create k8s/auth/basic-auth.users
+# (see auth/kustomization.yaml) and uncomment:
+# components:
+#   - auth
 
 # Image tags live here only. Bump newTag after pushing a new image to the registry.
 images:
@@ -32,5 +30,4 @@ resources:
   - scheduled-jobs.yaml
   - backup-cronjob.yaml
   - service.yaml
-  - basic-auth.yaml
   - ingress.yaml
