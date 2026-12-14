@@ -132,6 +132,7 @@ interface AliasRowProps {
 function AliasRow({ alias, busy, onReview }: AliasRowProps) {
   const [symbol, setSymbol] = useState(alias.symbol)
   const cleaned = symbol.trim().toUpperCase()
+  const placeholder = ['NONE', 'NULL', 'NA'].includes(cleaned) // as in company_linker.py; the API refuses these
 
   return (
     <tr className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
@@ -142,6 +143,7 @@ function AliasRow({ alias, busy, onReview }: AliasRowProps) {
           onChange={(e) => setSymbol(e.target.value)}
           aria-label={`Symbol for ${alias.alias}`}
           maxLength={12}
+          title={placeholder ? 'Not a ticker: type the right symbol or reject' : undefined}
           className="w-28 px-3 py-1.5 border border-gray-300 rounded-lg uppercase focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
         />
       </td>
@@ -151,7 +153,7 @@ function AliasRow({ alias, busy, onReview }: AliasRowProps) {
           {alias.status !== 'approved' && (
             <button
               onClick={() => onReview(true, cleaned)}
-              disabled={busy || !cleaned}
+              disabled={busy || !cleaned || placeholder}
               className="px-4 py-1.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
             >
               Approve

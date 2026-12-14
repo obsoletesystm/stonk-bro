@@ -11,6 +11,11 @@ from app.models.sentiment import CompanyAlias
 logger = logging.getLogger(__name__)
 
 SYMBOL = re.compile(r'^[A-Z]{1,5}(\.[A-Z]{1,3})?$')  # AAPL, SHOP.TO
+PLACEHOLDERS = {'NONE', 'NULL', 'NA'}  # what the model writes when it has no ticker. NA.TO still passes
+
+
+def is_symbol(ticker: str) -> bool:
+    return bool(SYMBOL.match(ticker)) and ticker not in PLACEHOLDERS
 
 Matcher = Tuple[Pattern, Dict[str, str]]
 
@@ -46,7 +51,7 @@ def find_companies(analyzer, text: str) -> List[Tuple[str, str]]:
     found = []
     for company in analyzer.extract_companies(text):
         name, ticker = company["name"], company["ticker"]
-        if 2 <= len(name) <= 255 and SYMBOL.match(ticker):
+        if 2 <= len(name) <= 255 and is_symbol(ticker):
             found.append((name, ticker))
     return found
 
