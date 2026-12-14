@@ -9,7 +9,7 @@ import type { NewsArticle } from '../types'
 import { format } from 'date-fns'
 import { sentimentKind } from '../lib/sentiment'
 
-function getSentimentLabel(score?: number) {
+function getSentimentLabel(score?: number | null) {
   switch (sentimentKind(score)) {
     case 'positive': return { label: 'Positive', color: 'text-green-600', bg: 'bg-green-100', icon: TrendingUp }
     case 'neutral': return { label: 'Neutral', color: 'text-gray-600', bg: 'bg-gray-100', icon: Activity }
@@ -231,7 +231,7 @@ function NewsArticleCard({ article }: NewsArticleCardProps) {
               </a>
             </div>
 
-            {article.sentiment_score !== undefined && (
+            {article.sentiment_score != null && (
               <div className="ml-4 flex-shrink-0">
                 <span className={`inline-flex px-3 py-1 rounded-full text-sm font-medium ${sentiment.bg} ${sentiment.color}`}>
                   {sentiment.label}
@@ -274,7 +274,7 @@ function NewsArticleCard({ article }: NewsArticleCardProps) {
               </div>
             )}
 
-            {article.sentiment_score !== undefined && (
+            {article.sentiment_score != null && (
               <>
                 <span className="text-gray-400">•</span>
                 <div className="flex items-center space-x-1">

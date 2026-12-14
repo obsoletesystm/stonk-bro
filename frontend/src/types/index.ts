@@ -78,7 +78,7 @@ export interface NewsArticle {
   published_at: string
   source: string
   symbols: string[]
-  sentiment_score?: number
+  sentiment_score?: number | null
   sentiment_label?: string
 }
 
