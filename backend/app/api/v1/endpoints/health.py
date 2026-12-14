@@ -1,9 +1,11 @@
 """Health check endpoints"""
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.config import settings
+from app.models.sentiment import RawContent
 from app.celery_app import celery_app
 import redis
 import requests
@@ -39,9 +41,28 @@ def ollama_status() -> str:
     return "healthy" if all(w in pulled or f"{w}:latest" in pulled for w in wanted) else "model missing"
 
 
+# A run is queued every 30 minutes, so this is several missed or failed runs
+STALLED_AFTER = timedelta(hours=2)
+
+
+def processing_status(db: Session) -> str:
+    """Stalled if items have waited this long and none was processed in that time.
+
+    Age alone is not enough: the newest are processed first, so old ones wait in a long backlog.
+    """
+    cutoff = datetime.now(timezone.utc) - STALLED_AFTER
+    waiting = db.query(RawContent.id).filter(
+        RawContent.processed == False, RawContent.collected_at < cutoff  # noqa: E712
+    ).first()
+    if not waiting:
+        return "healthy"
+    recent = db.query(RawContent.id).filter(RawContent.processed_at >= cutoff).first()
+    return "healthy" if recent else "stalled"
+
+
 @router.get("/detailed")
 def detailed_health_check(db: Session = Depends(get_db)):
-    """Detailed health check including database, Redis, the Celery worker and Ollama"""
+    """Detailed health check including database, Redis, the Celery worker, Ollama and content processing"""
     health_status = {
         "app": settings.APP_NAME,
         "version": settings.VERSION,
@@ -49,13 +70,15 @@ def detailed_health_check(db: Session = Depends(get_db)):
         "database": "unknown",
         "redis": "unknown",
         "celery": "unknown",
-        "ollama": ollama_status()
+        "ollama": ollama_status(),
+        "processing": "unknown"
     }
 
     # Check database
     try:
         db.execute(text("SELECT 1"))
         health_status["database"] = "healthy"
+        health_status["processing"] = processing_status(db)
     except Exception as e:
         health_status["database"] = f"unhealthy: {str(e)}"
 
