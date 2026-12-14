@@ -4,8 +4,6 @@ metadata:
   name: stonk-bro
   namespace: stonk-bro
   labels: {app: stonk-bro}
-  annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: stonk-bro-basic-auth@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:

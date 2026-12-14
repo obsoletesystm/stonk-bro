@@ -1,0 +1,23 @@
+# Optional password layer, enabled from ../kustomization.yaml.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# The users file is git-ignored. Create it with:
+#   htpasswd -nb will 'PASSWORD' > k8s/auth/basic-auth.users
+secretGenerator:
+  - name: basic-auth
+    files: [users=basic-auth.users]
+    options: {disableNameSuffixHash: true}
+
+resources:
+  - basic-auth.yaml
+
+patches:
+  - target: {kind: Ingress, name: stonk-bro}
+    patch: |-
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: stonk-bro
+        annotations:
+          traefik.ingress.kubernetes.io/router.middlewares: stonk-bro-basic-auth@kubernetescrd

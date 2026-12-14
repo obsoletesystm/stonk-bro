@@ -85,7 +85,7 @@ The platform runs on a single-node k3s server (Traefik ingress, `local-path` vol
 ### Deploying and Troubleshooting
 
 ```bash
-kubectl apply -k k8s                                  # needs k8s/secret.yaml (and k8s/basic-auth.users if auth is on)
+kubectl apply -k k8s                                  # needs k8s/secret.yaml (and k8s/auth/basic-auth.users if auth is on)
 kubectl -n stonk-bro get pods
 kubectl -n stonk-bro logs -f deploy/api               # add -c migrate for the migration init container
 kubectl -n stonk-bro rollout undo deploy/api          # roll back a bad rollout
@@ -369,7 +369,7 @@ stonk-bro/
    - **Stray build files:** keep `backend/.dockerignore` current. macOS `._*` files once crashed the migration init container.
    - **Recreate rollouts:** a failing api rollout means downtime. Check the migrate init container logs first.
    - **Persistent data:** back up the `backups` PVC contents off the server. Never delete a PVC with the `Delete` reclaim policy.
-   - **Secrets:** `k8s/secret.yaml` and `k8s/basic-auth.users` are git-ignored. Never commit them.
+   - **Secrets:** `k8s/secret.yaml` and `k8s/auth/basic-auth.users` are git-ignored. Never commit them.
 
 ## Performance Optimization
 

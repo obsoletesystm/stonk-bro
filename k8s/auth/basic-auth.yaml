@@ -1,4 +1,4 @@
-# Basic auth in front of the whole site. The `basic-auth` secret comes from kustomization.yaml.
+# Basic auth in front of the whole site. The `basic-auth` secret comes from kustomization.yaml here.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:

@@ -21,7 +21,7 @@ Manifests are in `k8s/` and applied with kustomize. Images come from the in-clus
    ssh will@server.local 'cd /tmp/stonk-build/backend && docker build --build-arg APP_VERSION=<tag> -t localhost:30500/stonk-bro/api:<tag> . && docker push localhost:30500/stonk-bro/api:<tag>'
    ```
 3. **Set the tag** under `images:` in `k8s/kustomization.yaml`, then `kubectl apply -k k8s`. The api pod runs `alembic upgrade head` in an init container on every rollout.
-4. **Basic auth (optional):** the manifests include a Traefik middleware. Create the users file with `htpasswd -nb will 'PASSWORD' > k8s/basic-auth.users` before `apply -k`. The build fails without it.
+4. **Basic auth (optional, off by default):** create the users file with `htpasswd -nb will 'PASSWORD' > k8s/auth/basic-auth.users`, then uncomment `components: [auth]` in `k8s/kustomization.yaml` and apply.
 5. **Roll back a bad rollout:** `kubectl -n stonk-bro rollout undo deploy/api` (the api uses a Recreate strategy, so a failed rollout means downtime).
 
 The site is served at `http://stonks.local` (ingress, port 80). Pods reach Ollama at `http://ollama.ollama.svc.cluster.local:11434`; pods cannot resolve `.local` names.
