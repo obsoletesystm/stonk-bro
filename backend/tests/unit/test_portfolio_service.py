@@ -143,6 +143,24 @@ def test_a_failed_lookup_is_not_cached_so_the_next_request_tries_again(db):
     assert ticker.call_count == 2 and cache.stored == {}
 
 
+def test_a_failed_lookup_uses_the_last_price_so_the_total_does_not_jump(db):
+    db.add(PortfolioHolding(portfolio_id=1, symbol="A.TO", shares=2, average_cost=10))
+    db.commit()
+    cache = FakeCache()
+    up = MagicMock()
+    up.history.return_value = pd.DataFrame(
+        {"Open": [15.0], "High": [15.0], "Low": [15.0], "Close": [15.0], "Volume": [100]},
+        index=pd.date_range("2026-12-01", periods=1, tz="UTC"))
+    with patch.object(DataFetcher, "_rate_limit"):
+        with patch("app.services.data_fetcher.yf.Ticker", return_value=up):
+            PortfolioService.get_portfolio_performance(db, 1, cache=cache)
+        del cache.stored["stock:A.TO:quote"]  # the five minutes are over
+        for down in ({"side_effect": RuntimeError("down")},
+                     {"return_value": MagicMock(history=MagicMock(return_value=pd.DataFrame()))}):
+            with patch("app.services.data_fetcher.yf.Ticker", **down):
+                assert PortfolioService.get_portfolio_performance(db, 1, cache=cache).total_value == 30
+
+
 def test_a_portfolio_request_does_not_sleep_between_holdings(db):
     db.add_all([PortfolioHolding(portfolio_id=1, symbol="A.TO", shares=1, average_cost=10),
                 PortfolioHolding(portfolio_id=1, symbol="B.TO", shares=1, average_cost=10)])

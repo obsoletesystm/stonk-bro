@@ -33,6 +33,7 @@ export default function Dashboard() {
     queries: ((portfoliosData as Portfolio[] | undefined) || []).map((p) => ({
       queryKey: ['portfolio-performance', p.id],
       queryFn: async (): Promise<PortfolioPerformance> => (await getPortfolioPerformance(p.id)).data,
+      refetchInterval: 60_000, // keeps prices current; pauses while the tab is hidden
     })),
   })
 

@@ -88,6 +88,7 @@ export default function Portfolio() {
     queryKey: ['portfolio-performance', portfolio?.id],
     queryFn: async (): Promise<PortfolioPerformance> => (await getPortfolioPerformance(portfolio!.id)).data,
     enabled: !!portfolio?.id,
+    refetchInterval: 60_000, // keeps prices current; pauses while the tab is hidden
   })
 
   const holdings: Holding[] = perf?.holdings ?? []
