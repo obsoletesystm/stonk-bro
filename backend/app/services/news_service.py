@@ -11,6 +11,14 @@ from app.models.news import NewsArticle, SentimentHistory
 logger = logging.getLogger(__name__)
 
 
+def _tagged(symbol: str):
+    """Articles tagged with the symbol. Without a suffix it also finds the listing: T finds T.TO."""
+    symbol = symbol.upper()
+    tags = cast(NewsArticle.symbols, Text)
+    exact = tags.like(f'%"{symbol}"%')
+    return exact if '.' in symbol else or_(exact, tags.like(f'%"{symbol}.%'))
+
+
 class NewsService:
     """Service for retrieving and querying news articles"""
 
@@ -47,8 +55,7 @@ class NewsService:
         if symbols:
             # Filter articles that contain any of the specified symbols
             # Use text cast to avoid JSON LIKE operator issues
-            symbol_filters = [cast(NewsArticle.symbols, Text).like(f'%"{s}"%') for s in symbols]
-            query = query.filter(or_(*symbol_filters))
+            query = query.filter(or_(*(_tagged(s) for s in symbols)))
 
         if sentiment:
             query = query.filter(NewsArticle.sentiment_label == sentiment)
@@ -286,7 +293,7 @@ class NewsService:
 
         if symbol:
             # Use text cast to avoid JSON LIKE operator issues
-            query = query.filter(cast(NewsArticle.symbols, Text).like(f'%"{symbol.upper()}"%'))
+            query = query.filter(_tagged(symbol))
 
         total_articles = query.count()
 
@@ -302,7 +309,7 @@ class NewsService:
 
         if symbol:
             # Use text cast to avoid JSON LIKE operator issues
-            sources = sources.filter(cast(NewsArticle.symbols, Text).like(f'%"{symbol.upper()}"%'))
+            sources = sources.filter(_tagged(symbol))
 
         sources = sources.group_by(NewsArticle.source).all()
 
@@ -314,7 +321,7 @@ class NewsService:
 
         if symbol:
             # Use text cast to avoid JSON LIKE operator issues
-            sentiments = sentiments.filter(cast(NewsArticle.symbols, Text).like(f'%"{symbol.upper()}"%'))
+            sentiments = sentiments.filter(_tagged(symbol))
 
         sentiments = sentiments.filter(
             NewsArticle.sentiment_label.isnot(None)
