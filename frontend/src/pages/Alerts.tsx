@@ -109,7 +109,7 @@ export default function Alerts() {
       </div>
 
       {/* Filters */}
-      <div className="mb-6 flex items-center space-x-2">
+      <div className="mb-6 flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium text-gray-700">Filter:</span>
         {(['all', 'active', 'triggered', 'disabled'] as const).map((status) => (
           <button

@@ -143,12 +143,12 @@ export default function StockDetails() {
 
       {/* Stock Header */}
       <div className="mb-8">
-        <div className="flex items-start justify-between">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-4xl font-bold text-gray-900">{symbol}</h1>
             <p className="text-xl text-gray-600 mt-2">{quote.name}</p>
           </div>
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => (portfolioId ? setIsAddHoldingModalOpen(true) : navigate('/portfolio'))}
               title={portfolioId ? undefined : 'Create a portfolio first'}
@@ -168,7 +168,7 @@ export default function StockDetails() {
         </div>
 
         {/* Price Info */}
-        <div className="mt-6 flex items-end space-x-4">
+        <div className="mt-6 flex flex-wrap items-end gap-x-4">
           <div className="text-5xl font-bold text-gray-900">${quote.price.toFixed(2)}</div>
           <div className="flex items-center pb-2">
             {quote.change >= 0 ? (
@@ -376,7 +376,7 @@ export default function StockDetails() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between p-6 bg-gradient-to-r from-gray-50 to-white rounded-lg border border-gray-200">
+            <div className="flex flex-wrap items-center justify-between gap-4 p-6 bg-gradient-to-r from-gray-50 to-white rounded-lg border border-gray-200">
               <div>
                 <p className="text-sm font-medium text-gray-600 mb-1">
                   Average Sentiment

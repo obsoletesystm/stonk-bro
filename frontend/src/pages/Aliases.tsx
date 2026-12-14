@@ -33,7 +33,7 @@ export default function Aliases() {
   const hidden = all.length - aliases.length
 
   return (
-    <div className="p-8">
+    <div className="p-4 md:p-8">
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900">Company Aliases</h1>
         <p className="text-gray-600 mt-2">
@@ -96,13 +96,13 @@ export default function Aliases() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full text-sm md:text-base">
               <thead>
                 <tr className="border-b border-gray-200">
-                  <th className="text-left py-3 px-4 font-semibold text-gray-700">Name in the news</th>
-                  <th className="text-left py-3 px-4 font-semibold text-gray-700">Symbol</th>
-                  <th className="text-right py-3 px-4 font-semibold text-gray-700">Seen</th>
-                  <th className="text-right py-3 px-4 font-semibold text-gray-700">Actions</th>
+                  <th className="text-left py-3 px-2 md:px-4 font-semibold text-gray-700">Name in the news</th>
+                  <th className="text-left py-3 px-2 md:px-4 font-semibold text-gray-700">Symbol</th>
+                  <th className="hidden md:table-cell text-right py-3 px-4 font-semibold text-gray-700">Seen</th>
+                  <th className="text-right py-3 px-2 md:px-4 font-semibold text-gray-700">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -136,20 +136,20 @@ function AliasRow({ alias, busy, onReview }: AliasRowProps) {
 
   return (
     <tr className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-      <td className="py-3 px-4 font-medium text-gray-900">{alias.alias}</td>
-      <td className="py-3 px-4">
+      <td className="py-3 px-2 md:px-4 font-medium text-gray-900">{alias.alias}</td>
+      <td className="py-3 px-2 md:px-4">
         <input
           value={symbol}
           onChange={(e) => setSymbol(e.target.value)}
           aria-label={`Symbol for ${alias.alias}`}
           maxLength={12}
           title={placeholder ? 'Not a ticker: type the right symbol or reject' : undefined}
-          className="w-28 px-3 py-1.5 border border-gray-300 rounded-lg uppercase focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          className="w-24 md:w-28 px-3 py-1.5 border border-gray-300 rounded-lg uppercase focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
         />
       </td>
-      <td className="py-3 px-4 text-right text-gray-600">{alias.seen_count}</td>
-      <td className="py-3 px-4">
-        <div className="flex items-center justify-end space-x-2">
+      <td className="hidden md:table-cell py-3 px-4 text-right text-gray-600">{alias.seen_count}</td>
+      <td className="py-3 px-2 md:px-4">
+        <div className="flex flex-col md:flex-row items-end md:items-center justify-end gap-2">
           {alias.status !== 'approved' && (
             <button
               onClick={() => onReview(true, cleaned)}

@@ -96,7 +96,7 @@ export default function Portfolio() {
 
   if (portfolios.length === 0) {
     return (
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         <div className="text-center py-12">
           <BarChart3 className="w-16 h-16 text-gray-400 mx-auto mb-4" />
           <h3 className="text-lg font-semibold text-gray-900 mb-2">No portfolios yet</h3>
@@ -116,7 +116,7 @@ export default function Portfolio() {
   const losers = holdings.filter((h) => (h.gain_loss || 0) < 0).length
 
   return (
-    <div className="p-8">
+    <div className="p-4 md:p-8">
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div>
@@ -229,24 +229,24 @@ export default function Portfolio() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full text-sm md:text-base">
                 <thead>
                   <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Symbol</th>
-                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Shares</th>
-                    <th className="text-right py-3 px-4 font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="text-left py-3 px-1 md:px-4 font-semibold text-gray-700">Symbol</th>
+                    <th className="hidden md:table-cell text-right py-3 px-1 md:px-4 font-semibold text-gray-700">Shares</th>
+                    <th className="hidden md:table-cell text-right py-3 px-1 md:px-4 font-semibold text-gray-700 whitespace-nowrap">
                       Avg Cost
                       <Term name="averageCost" />
                     </th>
-                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Current Price</th>
-                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Market Value</th>
-                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Total Cost</th>
-                    <th className="text-right py-3 px-4 font-semibold text-gray-700 whitespace-nowrap">
+                    <th className="hidden md:table-cell text-right py-3 px-1 md:px-4 font-semibold text-gray-700">Current Price</th>
+                    <th className="text-right py-3 px-1 md:px-4 font-semibold text-gray-700">Market Value</th>
+                    <th className="hidden md:table-cell text-right py-3 px-1 md:px-4 font-semibold text-gray-700">Total Cost</th>
+                    <th className="text-right py-3 px-1 md:px-4 font-semibold text-gray-700 whitespace-nowrap">
                       Gain/Loss
                       <Term name="gainLoss" />
                     </th>
-                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Return %</th>
-                    <th className="py-3 px-4"></th>
+                    <th className="hidden md:table-cell text-right py-3 px-1 md:px-4 font-semibold text-gray-700">Return %</th>
+                    <th className="py-3 px-1 md:px-4"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -255,7 +255,7 @@ export default function Portfolio() {
                       key={holding.id}
                       className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
                     >
-                      <td className="py-4 px-4">
+                      <td className="py-4 px-1 md:px-4">
                         <Link to={`/stock/${holding.symbol}`} className="font-semibold text-primary-600 hover:text-primary-700">
                           {holding.symbol}
                         </Link>
@@ -263,25 +263,25 @@ export default function Portfolio() {
                           <span className="ml-2 text-xs text-gray-500">{holding.currency}</span>
                         )}
                       </td>
-                      <td className="py-4 px-4 text-right text-gray-900">
+                      <td className="hidden md:table-cell py-4 px-1 md:px-4 text-right text-gray-900">
                         {holding.shares.toLocaleString()}
                       </td>
-                      <td className="py-4 px-4 text-right text-gray-900">
+                      <td className="hidden md:table-cell py-4 px-1 md:px-4 text-right text-gray-900">
                         ${holding.average_cost.toFixed(2)}
                       </td>
-                      <td className="py-4 px-4 text-right text-gray-900">
+                      <td className="hidden md:table-cell py-4 px-1 md:px-4 text-right text-gray-900">
                         {holding.current_price != null ? `$${holding.current_price.toFixed(2)}` : '-'}
                       </td>
-                      <td className="py-4 px-4 text-right font-medium text-gray-900">
+                      <td className="py-4 px-1 md:px-4 text-right font-medium text-gray-900">
                         {holding.current_value != null
                           ? money(holding.current_value)
                           : '-'}
                       </td>
-                      <td className="py-4 px-4 text-right text-gray-600">
+                      <td className="hidden md:table-cell py-4 px-1 md:px-4 text-right text-gray-600">
                         {holding.total_cost != null ? money(holding.total_cost) : '-'}
                       </td>
                       <td
-                        className={`py-4 px-4 text-right font-medium ${
+                        className={`py-4 px-1 md:px-4 text-right font-medium ${
                           holding.gain_loss == null
                             ? 'text-gray-500'
                             : holding.gain_loss >= 0
@@ -294,7 +294,7 @@ export default function Portfolio() {
                           : `${holding.gain_loss >= 0 ? '+' : ''}${money(holding.gain_loss)}`}
                       </td>
                       <td
-                        className={`py-4 px-4 text-right font-semibold ${
+                        className={`hidden md:table-cell py-4 px-1 md:px-4 text-right font-semibold ${
                           holding.gain_loss_percent == null
                             ? 'text-gray-500'
                             : holding.gain_loss_percent >= 0
@@ -306,8 +306,8 @@ export default function Portfolio() {
                           ? '-'
                           : `${holding.gain_loss_percent >= 0 ? '+' : ''}${holding.gain_loss_percent.toFixed(2)}%`}
                       </td>
-                      <td className="py-4 px-4">
-                        <div className="flex items-center justify-end space-x-1">
+                      <td className="py-4 px-1 md:px-4">
+                        <div className="flex flex-col md:flex-row items-end md:items-center justify-end md:space-x-1">
                           <button
                             onClick={() => setEditing(holding)}
                             className="p-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
@@ -334,31 +334,31 @@ export default function Portfolio() {
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-gray-300 font-semibold">
-                    <td className="py-4 px-4 text-gray-900">TOTAL</td>
-                    <td className="py-4 px-4"></td>
-                    <td className="py-4 px-4"></td>
-                    <td className="py-4 px-4"></td>
-                    <td className="py-4 px-4 text-right text-gray-900">
+                    <td className="py-4 px-1 md:px-4 text-gray-900">TOTAL</td>
+                    <td className="hidden md:table-cell py-4 px-1 md:px-4"></td>
+                    <td className="hidden md:table-cell py-4 px-1 md:px-4"></td>
+                    <td className="hidden md:table-cell py-4 px-1 md:px-4"></td>
+                    <td className="py-4 px-1 md:px-4 text-right text-gray-900">
                       {money(totalValue)}
                     </td>
-                    <td className="py-4 px-4 text-right text-gray-900">
+                    <td className="hidden md:table-cell py-4 px-1 md:px-4 text-right text-gray-900">
                       {money(totalCost)}
                     </td>
                     <td
-                      className={`py-4 px-4 text-right ${
+                      className={`py-4 px-1 md:px-4 text-right ${
                         totalGain >= 0 ? 'text-green-600' : 'text-red-600'
                       }`}
                     >
                       {totalGain >= 0 ? '+' : ''}{money(totalGain)}
                     </td>
                     <td
-                      className={`py-4 px-4 text-right ${
+                      className={`hidden md:table-cell py-4 px-1 md:px-4 text-right ${
                         totalGainPercent >= 0 ? 'text-green-600' : 'text-red-600'
                       }`}
                     >
                       {totalGainPercent >= 0 ? '+' : ''}{totalGainPercent.toFixed(2)}%
                     </td>
-                    <td></td>
+                    <td className="px-1 md:px-4"></td>
                   </tr>
                 </tfoot>
               </table>

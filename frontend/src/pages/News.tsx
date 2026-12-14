@@ -105,7 +105,7 @@ export default function News() {
         </form>
 
         {/* Sentiment Filter */}
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium text-gray-700">Sentiment:</span>
           {(['all', 'positive', 'neutral', 'negative'] as const).map((filter) => (
             <button
@@ -211,7 +211,7 @@ function NewsArticleCard({ article }: NewsArticleCardProps) {
     <Card>
       <div className="flex items-start space-x-4">
         {/* Sentiment Indicator */}
-        <div className={`flex-shrink-0 w-16 h-16 rounded-lg ${sentiment.bg} flex items-center justify-center`}>
+        <div className={`hidden sm:flex flex-shrink-0 w-16 h-16 rounded-lg ${sentiment.bg} items-center justify-center`}>
           {SentimentIcon && <SentimentIcon className={`w-8 h-8 ${sentiment.color}`} />}
         </div>
 
