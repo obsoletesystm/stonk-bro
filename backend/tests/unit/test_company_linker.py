@@ -1,8 +1,9 @@
 """Company alias audit flow: Ollama proposes, a human approves, approved names link content."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import pytest
+import requests
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import BigInteger, create_engine
@@ -172,3 +173,16 @@ def test_a_failed_lookup_leaves_the_name_pending(db, no_yahoo_search):
     no_yahoo_search.side_effect = RuntimeError("rate limited")
     assert approve_confirmed(db, [("Apple", "AAPL")]) == 0
     assert db.query(CompanyAlias).one().status == "pending"
+
+
+def test_names_from_a_run_that_fails_partway_are_still_looked_up(db, no_yahoo_search):
+    for i, minutes in enumerate((0, 1)):  # newest first, so the first row succeeds and the second fails
+        db.add(RawContent(source="news", source_id=str(i), content="x", processed=False,
+                          collected_at=datetime.now(timezone.utc) - timedelta(minutes=minutes)))
+    db.commit()
+    no_yahoo_search.return_value = MagicMock(quotes=[APPLE])
+    analyzer = fake_analyzer()
+    analyzer.extract_companies.side_effect = [[{"name": "Apple", "ticker": "AAPL"}], requests.ConnectionError()]
+    with pytest.raises(requests.ConnectionError):
+        process_unprocessed(db, analyzer)
+    assert db.query(CompanyAlias).one().status == "approved"
