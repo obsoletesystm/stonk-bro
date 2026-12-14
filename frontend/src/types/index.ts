@@ -19,6 +19,7 @@ export interface PortfolioPerformance {
   currency: string // the totals are in this currency: USD holdings are converted into it
   usd_cad_rate?: number | null
   unconverted_symbols: string[] // USD holdings left out of the totals because no rate was found
+  prices_as_of?: string | null // when the oldest price or rate used here was fetched
   holdings: Holding[]
 }
 

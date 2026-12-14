@@ -12,7 +12,7 @@ import EditHoldingModal from '../components/EditHoldingModal'
 import { getPortfolios, getPortfolioPerformance, createPortfolio, deleteHolding, errorDetail } from '../lib/api'
 import { usePreferences } from '../lib/preferences'
 import type { Portfolio, Holding, PortfolioPerformance } from '../types'
-import { money } from '../lib/format'
+import { money, pricesUpdated } from '../lib/format'
 import { Link } from 'react-router-dom'
 
 function CreatePortfolioForm() {
@@ -123,6 +123,7 @@ export default function Portfolio() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Portfolio</h1>
           <p className="text-gray-600 mt-2">Track your holdings and performance</p>
+          {perf?.prices_as_of && <p className="text-sm text-gray-500 mt-1">{pricesUpdated(perf.prices_as_of)}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {portfolio && (

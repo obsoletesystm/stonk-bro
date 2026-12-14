@@ -133,4 +133,5 @@ class PortfolioPerformance(BaseModel):
     currency: str = "CAD"  # the totals are in this currency: USD holdings are converted into it
     usd_cad_rate: Optional[float] = None  # set when the portfolio has USD holdings and the rate was found
     unconverted_symbols: List[str] = []  # USD holdings left out of the totals because no rate was found
+    prices_as_of: Optional[datetime] = None  # when the oldest price or rate used here was fetched
     holdings: List[HoldingResponse] = []

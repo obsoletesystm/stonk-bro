@@ -8,7 +8,7 @@ import LoadState from '../components/LoadState'
 import { getHealth, getPortfolios, getPortfolioPerformance, getAlerts, getNews } from '../lib/api'
 import type { Portfolio, PortfolioPerformance } from '../types'
 import { Link } from 'react-router-dom'
-import { money } from '../lib/format'
+import { money, pricesUpdated } from '../lib/format'
 
 export default function Dashboard() {
   const { data: healthData, isLoading: healthLoading } = useQuery({
@@ -68,6 +68,10 @@ export default function Dashboard() {
   const totalGain = perf.reduce((sum, p) => sum + p.total_gain_loss, 0)
   const totalGainPercent = totalCost > 0 ? (totalGain / totalCost) * 100 : 0
 
+  // The oldest across portfolios, and none if any portfolio with holdings cannot say
+  const priceTimes = perf.filter((p) => p.holdings_count > 0).map((p) => p.prices_as_of)
+  const pricesAsOf = totalsKnown && priceTimes.every(Boolean) ? (priceTimes as string[]).sort()[0] : undefined
+
   const activeAlerts = alerts.filter((a: any) => a.status === 'active').length
   const triggeredAlerts = alerts.filter((a: any) => a.status === 'triggered').length
   // The API returns them in no set order: newest trigger (or creation) first
@@ -79,6 +83,7 @@ export default function Dashboard() {
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
         <p className="text-gray-600 mt-2">Welcome back! Here's your portfolio overview.</p>
+        {pricesAsOf && <p className="text-sm text-gray-500 mt-1">{pricesUpdated(pricesAsOf)}</p>}
       </div>
 
       {failed.length > 0 && (

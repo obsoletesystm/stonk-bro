@@ -3,7 +3,7 @@ import logging
 import yfinance as yf
 import requests
 from typing import Optional, Dict, List
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import redis
 import json
 import time
@@ -187,7 +187,9 @@ class DataFetcher:
                 "low": float(latest["Low"]),
                 "close": float(latest["Close"]),
                 "volume": int(latest["Volume"]),
-                "adjusted_close": float(latest["Close"])
+                "adjusted_close": float(latest["Close"]),
+                # "timestamp" is the trading day; this is when Yahoo answered
+                "fetched_at": datetime.now(timezone.utc).isoformat()
             }
 
             # Cache for 5 minutes during market hours
