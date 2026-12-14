@@ -4,7 +4,7 @@ Train ML models for stock price prediction
 
 Usage:
     python scripts/train_model.py --symbol AAPL --model xgboost
-    python scripts/train_model.py --symbols AAPL,MSFT,GOOGL --model lstm
+    python scripts/train_model.py --symbols AAPL,MSFT,GOOGL --model xgboost
     python scripts/train_model.py --from-portfolio --model xgboost --target returns
 """
 import argparse
@@ -76,7 +76,7 @@ def main():
         "--model",
         type=str,
         default="xgboost",
-        choices=["xgboost", "lstm"],
+        choices=["xgboost"],
         help="Model type (default: xgboost)"
     )
     parser.add_argument(
@@ -118,25 +118,6 @@ def main():
         default=7,
         help="Max depth for XGBoost (default: 7)"
     )
-    parser.add_argument(
-        "--hidden-size",
-        type=int,
-        default=128,
-        help="Hidden size for LSTM (default: 128)"
-    )
-    parser.add_argument(
-        "--num-layers",
-        type=int,
-        default=2,
-        help="Number of LSTM layers (default: 2)"
-    )
-    parser.add_argument(
-        "--epochs",
-        type=int,
-        default=100,
-        help="Number of epochs for LSTM (default: 100)"
-    )
-
     args = parser.parse_args()
 
     # Determine symbols
@@ -167,19 +148,11 @@ def main():
     trainer = ModelTrainer()
 
     # Prepare model parameters
-    if args.model == 'xgboost':
-        model_params = {
-            'learning_rate': args.learning_rate,
-            'n_estimators': args.n_estimators,
-            'max_depth': args.max_depth
-        }
-    else:  # lstm
-        model_params = {
-            'learning_rate': args.learning_rate,
-            'hidden_size': args.hidden_size,
-            'num_layers': args.num_layers,
-            'epochs': args.epochs
-        }
+    model_params = {
+        'learning_rate': args.learning_rate,
+        'n_estimators': args.n_estimators,
+        'max_depth': args.max_depth
+    }
 
     # Train models
     all_results = {}

@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 
 from app.ml.baseline import beats_baseline, improvement_over_baseline
 from app.ml.features import FeatureEngineering
-from app.ml.models.lstm_model import LSTMPredictor
 from app.ml.models.xgboost_model import XGBoostPredictor
 
 logger = logging.getLogger(__name__)
@@ -47,6 +46,7 @@ class ModelRegistry:
             if '_metadata.json' in metadata_file:
                 with open(metadata_file, 'r') as f:
                     metadata = json.load(f)
+                if metadata.get('model_type') == 'xgboost':  # the volume still holds files from removed model types
                     models.append(metadata)
 
         # Sort by timestamp (newest first)
@@ -94,16 +94,13 @@ class ModelRegistry:
 
         Args:
             model_path: Path to model file
-            model_type: Type of model ('xgboost' or 'lstm')
+            model_type: Type of model ('xgboost')
 
         Returns:
             Loaded model object
         """
         if model_type.lower() == 'xgboost':
             model = XGBoostPredictor()
-            model.load_model(model_path)
-        elif model_type.lower() == 'lstm':
-            model = LSTMPredictor(input_size=1)  # Will be overridden by load
             model.load_model(model_path)
         else:
             raise ValueError(f"Unknown model type: {model_type}")
@@ -209,18 +206,7 @@ class PredictionService:
         X_scaled = scaler.transform(pd.DataFrame(df[feature_cols].values, columns=feature_cols))
 
         # Make prediction on the most recent data
-        if model_type.lower() == 'lstm':
-            # For LSTM, need enough sequence length
-            sequence_length = model.sequence_length
-            if len(X_scaled) < sequence_length:
-                raise ValueError(
-                    f"Not enough data for LSTM prediction. "
-                    f"Need at least {sequence_length} samples"
-                )
-            prediction = model.predict(X_scaled)[-1]  # Latest prediction
-        else:
-            # For XGBoost, predict on last row
-            prediction = model.predict(X_scaled[-1:].reshape(1, -1))[0]
+        prediction = model.predict(X_scaled[-1:].reshape(1, -1))[0]
 
         # Get current price
         current_price = float(df['close'].iloc[-1])

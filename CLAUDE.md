@@ -28,7 +28,7 @@ The platform runs on a single-node k3s server (Traefik ingress, `local-path` vol
 - FastAPI for REST API
 - Celery with Redis for background jobs
 - pandas/NumPy for data processing
-- scikit-learn, XGBoost, PyTorch for ML
+- scikit-learn and XGBoost for ML
 - pytest for testing
 
 **Data Storage:**
@@ -65,7 +65,7 @@ The platform runs on a single-node k3s server (Traefik ingress, `local-path` vol
 
 **ML Pipeline:**
 - Feature engineering from historical data
-- Multiple models (ARIMA, Random Forest, LSTM)
+- One XGBoost model per stock (ARIMA and Random Forest are ideas, not built)
 - Ensemble predictions with confidence intervals
 - Weekly retraining via a CronJob
 - Model artifacts stored on the `ml-models` PVC
@@ -168,7 +168,7 @@ python scripts/cleanup_old_data.py --days 730
 python ml/train_models.py --symbols all
 
 # Train specific model
-python ml/train_models.py --model lstm --symbols AAPL,GOOGL
+python ml/train_models.py --model xgboost --symbols AAPL,GOOGL
 
 # Evaluate model performance
 python ml/evaluate_models.py --model-version v1.2
@@ -240,11 +240,7 @@ CREATE INDEX idx_stock_quotes_symbol_time ON stock_quotes (symbol, timestamp DES
 
 ### Prediction Model Architecture
 
-**Ensemble Approach:**
-1. **ARIMA:** Short-term (1-7 days), fast, good baseline
-2. **Random Forest:** Medium-term (1-3 months), handles non-linearity
-3. **LSTM:** Long-term (6-12 months), captures temporal patterns
-4. **Ensemble:** Weighted average based on historical accuracy per horizon
+**Model:** XGBoost, one per held stock, predicting the next-day return. A prediction is shown only if the model beats predicting no change.
 
 **Feature Engineering:**
 - Price-based: returns, momentum, gaps
@@ -294,9 +290,7 @@ stonk-bro/
 │   │       └── ml_tasks.py
 │   ├── ml/
 │   │   ├── models/       # ML model definitions
-│   │   │   ├── arima.py
-│   │   │   ├── random_forest.py
-│   │   │   └── lstm.py
+│   │   │   └── xgboost_model.py
 │   │   ├── features/     # Feature engineering
 │   │   │   ├── technical.py
 │   │   │   ├── fundamental.py
@@ -451,7 +445,7 @@ stonk-bro/
 - Benchmark comparison
 
 **Phase 3 - ML Predictions (Months 7-9):**
-- Price prediction models (ARIMA, Random Forest, LSTM)
+- Price prediction models (XGBoost)
 - Confidence intervals
 - Model accuracy tracking
 - Backtesting framework
@@ -482,7 +476,6 @@ stonk-bro/
 - Use PersistentVolumeClaims for all persistent data (never store data in containers)
 - Scheduled work is a k8s CronJob that queues a Celery task (no Celery beat)
 - Set resource limits on every workload so none can use all 32GB RAM
-- GPU is only for ML training, not inference
 - Test ML models thoroughly before trusting predictions
 - Cache aggressively to minimize API usage and costs
 - Use environment variables (ConfigMap/Secret in k8s) for configuration, never hardcode

@@ -22,7 +22,7 @@ from app.tasks import ml_tasks  # noqa: F401
 
 try:
     from app.api.v1.endpoints import ml
-except ImportError:  # no torch outside the image: stub the model code while importing, which these tests never run
+except ImportError:  # no xgboost outside the image: stub the model code while importing, which these tests never run
     import sys
     with patch.dict(sys.modules, {"app.ml.prediction_service": MagicMock()}):
         from app.api.v1.endpoints import ml
@@ -141,12 +141,3 @@ def test_the_horizon_does_not_change_how_a_day_is_scored(backtest, features):
     one = backtest({"test_start": start, "horizon": 1}).json()
     five = backtest({"test_start": start, "horizon": 5}).json()
     assert one["metrics"] == five["metrics"]
-
-
-def test_a_sequence_model_skips_the_days_it_needs_to_fill_its_first_window(backtest, features):
-    seq = 5
-    model = SimpleNamespace(sequence_length=seq, predict=lambda X: np.full(len(X) - seq, 0.01))
-    start = features.index[400]
-    r = backtest({"test_start": start.isoformat()}, model=model, model_type="lstm")
-    assert r.status_code == 200, r.text
-    assert r.json()["metrics"]["n_days"] == len(features[features.index >= start]) - 1 - seq
