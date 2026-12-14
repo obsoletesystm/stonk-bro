@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueries } from '@tanstack/react-query'
 import {
   ArrowLeft,
   TrendingUp,
@@ -19,10 +19,11 @@ import Card from '../components/Card'
 import StatCard from '../components/StatCard'
 import Term from '../components/Term'
 import Loader from '../components/Loader'
+import TrainModel from '../components/TrainModel'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AddHoldingModal from '../components/AddHoldingModal'
 import { sentimentKind } from '../lib/sentiment'
-import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getPortfolios } from '../lib/api'
+import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getPortfolios, getPortfolioPerformance } from '../lib/api'
 import type { StockQuote, Prediction, SentimentSummary, Portfolio } from '../types'
 import { format } from 'date-fns'
 
@@ -53,7 +54,7 @@ export default function StockDetails() {
     enabled: !!symbol,
   })
 
-  const { data: predictionData, isLoading: isLoadingPrediction } = useQuery({
+  const { data: predictionData, isLoading: isLoadingPrediction, error: predictionError } = useQuery({
     queryKey: ['stock-prediction', symbol],
     queryFn: async () => {
       if (!symbol) return null
@@ -80,11 +81,24 @@ export default function StockDetails() {
   })
   const portfolios = (portfoliosData as Portfolio[] | undefined) || []
   const portfolioId: number | undefined = portfolios[0]?.id
+  // Only a holding can be trained: its prices are fetched daily, so its prediction does not go stale
+  const holdingQueries = useQueries({
+    queries: portfolios.map((p) => ({
+      queryKey: ['portfolio-performance', p.id],
+      queryFn: async () => (await getPortfolioPerformance(p.id)).data,
+    })),
+  })
+  const held = holdingQueries.some((q) =>
+    (q.data as { holdings: { symbol: string }[] } | undefined)?.holdings.some((h) => h.symbol === symbol?.toUpperCase()),
+  )
 
   const quote: StockQuote | null = quoteData || null
   const history: any[] = historyData || []
   const prediction: Prediction | null = predictionData || null
   const sentiment: SentimentSummary | null = sentimentData || null
+
+  const untrained = held && (predictionError as { response?: { status?: number } } | null)?.response?.status === 404
+  const showPrediction = isLoadingPrediction || !!prediction || untrained
 
   if (!symbol) {
     return (
@@ -206,9 +220,9 @@ export default function StockDetails() {
         ) : null}
       </div>
 
-      <div className={`grid grid-cols-1 gap-8 mb-8 ${isLoadingPrediction || prediction ? 'lg:grid-cols-3' : ''}`}>
+      <div className={`grid grid-cols-1 gap-8 mb-8 ${showPrediction ? 'lg:grid-cols-3' : ''}`}>
         {/* Price Chart */}
-        <div className={isLoadingPrediction || prediction ? 'lg:col-span-2' : ''}>
+        <div className={showPrediction ? 'lg:col-span-2' : ''}>
           <Card title="Price History">
             {/* Period Selector */}
             <div className="mb-6 flex items-center space-x-2">
@@ -270,8 +284,8 @@ export default function StockDetails() {
           </Card>
         </div>
 
-        {/* AI Predictions: shown only when a model has produced one */}
-        {(isLoadingPrediction || prediction) && (
+        {/* AI Predictions: shown when a model has produced one, or a holding has none yet */}
+        {showPrediction && (
         <div>
           <Card title="AI Prediction" action={<Term name="prediction" />}>
             {isLoadingPrediction ? (
@@ -336,7 +350,9 @@ export default function StockDetails() {
                   </div>
                 )}
               </div>
-            ) : null}
+            ) : (
+              <TrainModel key={symbol} symbol={symbol} />
+            )}
           </Card>
         </div>
         )}
