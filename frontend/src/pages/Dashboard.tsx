@@ -69,6 +69,9 @@ export default function Dashboard() {
 
   const activeAlerts = alerts.filter((a: any) => a.status === 'active').length
   const triggeredAlerts = alerts.filter((a: any) => a.status === 'triggered').length
+  // The API returns them in no set order: newest trigger (or creation) first
+  const when = (a: any) => new Date(a.triggered_at ?? a.created_at).getTime()
+  const recentAlerts = [...alerts].sort((a: any, b: any) => when(b) - when(a)).slice(0, 5)
 
   return (
     <div className="p-8">
@@ -125,8 +128,8 @@ export default function Dashboard() {
               )}
           </StatCard>
 
-        <StatCard label="Recent News" value={newsData?.total ?? '-'} icon={Newspaper}>
-            <p className="text-sm text-gray-500 mt-1">articles</p>
+        <StatCard label="News Articles" value={newsData?.total ?? '-'} icon={Newspaper}>
+            <p className="text-sm text-gray-500 mt-1">saved in total</p>
           </StatCard>
       </div>
 
@@ -176,7 +179,7 @@ export default function Dashboard() {
             <p className="text-gray-500 text-sm">No alerts configured yet</p>
           ) : (
             <div className="space-y-3">
-              {alerts.slice(0, 5).map((alert: any) => (
+              {recentAlerts.map((alert: any) => (
                 <div key={alert.id} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
                   <div>
                     <p className="font-medium text-gray-900">{alert.symbol}</p>
