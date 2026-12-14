@@ -4,12 +4,12 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.services.company_linker import SYMBOL
+from app.services.company_linker import is_symbol
 
 
 def _symbol(v: str) -> str:
     v = v.strip().upper()
-    if not SYMBOL.match(v):
+    if not is_symbol(v):
         raise ValueError("symbol must look like AAPL or SHOP.TO")
     return v
 
