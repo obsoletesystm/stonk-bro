@@ -39,7 +39,8 @@ export default function Aliases() {
         <p className="text-gray-600 mt-2">
           Names found in news that the model thinks belong to a ticker. Approve the right ones, fix the
           symbol if it is wrong, reject the rest. Only approved names link news to a stock, and only for
-          news processed after you approve.
+          news processed after you approve. A new name that Yahoo's search confirms is approved by itself;
+          reject it under Approved if it is wrong.
         </p>
       </div>
 

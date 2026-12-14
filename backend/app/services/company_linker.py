@@ -1,8 +1,11 @@
-"""Company name to ticker linking. Ollama proposes names; a human approves them (CompanyAlias)."""
+"""Company name to ticker linking. Ollama proposes names (CompanyAlias). New ones that Yahoo's search
+confirms are approved at once; a human reviews the rest."""
 import logging
 import re
+from datetime import datetime, timezone
 from typing import Dict, List, Optional, Pattern, Tuple
 
+import yfinance as yf
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,6 +19,12 @@ PLACEHOLDERS = {'NONE', 'NULL', 'NA'}  # what the model writes when it has no ti
 
 def is_symbol(ticker: str) -> bool:
     return bool(SYMBOL.match(ticker)) and ticker not in PLACEHOLDERS
+# Company names that are also ordinary words would match ordinary text, so a human decides.
+# shortcut: a hand list; add to it when a wrong auto-approval shows up on the Aliases page.
+EVERYDAY_WORDS = set(
+    "american arm best block box canadian care energy first gap general global gold key life match "
+    "national nice on open sea shell snap square target toast trade unity united zoom".split()
+)
 
 Matcher = Tuple[Pattern, Dict[str, str]]
 
@@ -56,21 +65,52 @@ def find_companies(analyzer, text: str) -> List[Tuple[str, str]]:
     return found
 
 
-def store_proposals(db: Session, proposals: List[Tuple[str, str]]) -> int:
-    """Store names as pending. Returns new rows.
+def is_confirmed(name: str, ticker: str) -> bool:
+    """True if Yahoo's first stock or ETF for the name has this ticker, and its company name starts with it."""
+    if len(name) < 3 or name.lower() in EVERYDAY_WORDS:
+        return False
+    try:
+        quotes = yf.Search(name, max_results=5, news_count=0, timeout=10).quotes
+    except Exception as e:  # unofficial API: any failure leaves the name for a human
+        logger.warning(f"Yahoo search failed for {name!r}: {e}")
+        return False
+    first = next((q for q in quotes if q.get("quoteType") in ("EQUITY", "ETF")), None)
+    if not first or first.get("symbol") != ticker:
+        return False
+    starts = re.compile(re.escape(name) + r"(?!\w)", re.IGNORECASE)
+    return any(starts.match(first.get(key) or "") for key in ("longname", "shortname"))
 
-    Nothing here is used for linking until a human approves it. A name seen again,
+
+def approve_confirmed(db: Session, proposals: List[Tuple[str, str]]) -> int:
+    """Approve the new names Yahoo confirms. One request per name: call with no transaction open."""
+    names = [name for name, ticker in proposals if is_confirmed(name, ticker)]
+    if not names:
+        return 0
+    approved = db.query(CompanyAlias).filter(
+        CompanyAlias.alias.in_(names), CompanyAlias.status == "pending"
+    ).update(
+        {"status": "approved", "source": "auto", "reviewed_at": datetime.now(timezone.utc)},
+        synchronize_session=False,
+    )
+    db.commit()
+    return approved
+
+
+def store_proposals(db: Session, proposals: List[Tuple[str, str]]) -> List[Tuple[str, str]]:
+    """Store names as pending. Returns the ones not seen before.
+
+    Nothing here is used for linking until it is approved. A name seen again,
     in any status, only has its seen_count raised. Row locks last until the caller
     commits, and a reviewer approving the same row waits on them, so commit right after.
     """
-    new = 0
+    new = []
     for name, ticker in proposals:
         existing = db.query(CompanyAlias).filter(CompanyAlias.alias == name).first()
         if not existing:
             try:
                 with db.begin_nested():  # savepoint: a lost race must not undo the batch
                     db.add(CompanyAlias(alias=name, symbol=ticker))
-                new += 1
+                new.append((name, ticker))
                 continue
             except IntegrityError:
                 existing = db.query(CompanyAlias).filter(CompanyAlias.alias == name).one()
@@ -79,4 +119,4 @@ def store_proposals(db: Session, proposals: List[Tuple[str, str]]) -> int:
 
 
 def propose_aliases(db: Session, analyzer, text: str) -> int:
-    return store_proposals(db, find_companies(analyzer, text))
+    return len(store_proposals(db, find_companies(analyzer, text)))

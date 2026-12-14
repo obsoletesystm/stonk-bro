@@ -13,7 +13,7 @@ from app.models.alert import Alert
 from app.models.news import NewsArticle
 from app.models.portfolio import PortfolioHolding
 from app.models.sentiment import ContentStockMention, RawContent, SourceType, Stock
-from app.services.company_linker import build_matcher, find_companies, match_aliases, store_proposals, ticker_base
+from app.services.company_linker import approve_confirmed, build_matcher, find_companies, match_aliases, store_proposals, ticker_base
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +123,7 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
 
     A stock is a $CASHTAG, a known ticker, or an approved company alias. Only rows that
     mention one cost a scoring call. The rest are marked processed with no sentiment;
-    news rows among them also get one call that proposes company names for a human to audit. If Ollama is unreachable the error is raised after saving the
+    news rows among them also get one call that proposes company names. Yahoo confirms new ones, a human audits the rest. If Ollama is unreachable the error is raised after saving the
     rows already done, so Celery retries and the failed row stays unprocessed. A bad
     answer from the model marks that one row processed without sentiment, so one
     poison row cannot block the queue.
@@ -136,7 +136,7 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
         .limit(batch_size)
         .all()
     )
-    stats = {"processed": 0, "scored": 0, "no_stock": 0, "bad_answer": 0, "proposed": 0, "published": 0}
+    stats = {"processed": 0, "scored": 0, "no_stock": 0, "bad_answer": 0, "proposed": 0, "approved": 0, "published": 0}
     proposals = []  # written once at the end: a reviewer approving a name waits on its row lock
     known = known_symbols(db) if rows else set()
     matcher = build_matcher(db) if rows else None
@@ -176,9 +176,11 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
             row.processed_at = datetime.now(timezone.utc)
             stats["processed"] += 1
     finally:
-        stats["proposed"] = store_proposals(db, proposals)
+        new_names = store_proposals(db, proposals)
+        stats["proposed"] = len(new_names)
         db.commit()
 
+    stats["approved"] = approve_confirmed(db, new_names)  # after the commit: it calls Yahoo
     stats["published"] = publish_news(db)
     db.commit()
     return stats
