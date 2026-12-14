@@ -179,8 +179,9 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
         new_names = store_proposals(db, proposals)
         stats["proposed"] = len(new_names)
         db.commit()
+        # Also on a failed run: these names are never "new" again. After the commit: it calls Yahoo
+        stats["approved"] = approve_confirmed(db, new_names)
 
-    stats["approved"] = approve_confirmed(db, new_names)  # after the commit: it calls Yahoo
     stats["published"] = publish_news(db)
     db.commit()
     return stats
