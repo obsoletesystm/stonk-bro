@@ -1,11 +1,16 @@
 """Portfolio Pydantic schemas"""
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Annotated
+from pydantic import StringConstraints, BaseModel, Field, ConfigDict
 from typing import Optional, List
 from datetime import date, datetime
 from app.models.portfolio import TransactionType
 
 
 # Cash movement schemas
+# Trimmed: "T.TO " would be saved as a different symbol
+Symbol = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10)]
+
+
 class CashMovementCreate(BaseModel):
     kind: str = Field(..., pattern="^(deposit|withdrawal)$")
     amount: float = Field(..., gt=0)
@@ -56,7 +61,7 @@ class PortfolioResponse(PortfolioBase):
 # Holding Schemas
 class HoldingBase(BaseModel):
     """Base holding schema"""
-    symbol: str = Field(..., min_length=1, max_length=10)
+    symbol: Symbol
     shares: float = Field(..., gt=0)
     average_cost: float = Field(..., gt=0)
 
@@ -91,7 +96,7 @@ class HoldingResponse(HoldingBase):
 # Transaction Schemas
 class TransactionBase(BaseModel):
     """Base transaction schema"""
-    symbol: str = Field(..., min_length=1, max_length=10)
+    symbol: Symbol
     transaction_type: TransactionType
     shares: float = Field(..., gt=0)
     price_per_share: float = Field(..., gt=0)
