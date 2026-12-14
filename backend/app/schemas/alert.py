@@ -1,5 +1,6 @@
 """Alert schemas"""
-from pydantic import BaseModel, Field, model_validator
+from typing import Annotated
+from pydantic import StringConstraints, BaseModel, Field, model_validator
 from datetime import datetime
 from typing import Optional
 from app.models.alert import AlertCondition, AlertStatus
@@ -22,9 +23,13 @@ def check_threshold(condition: AlertCondition, value: float) -> None:
         raise ValueError("The threshold must be more than 0")
 
 
+# Trimmed: "T.TO " would be saved as a different symbol
+Symbol = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10)]
+
+
 class AlertBase(BaseModel):
     """Base alert schema"""
-    symbol: str = Field(..., min_length=1, max_length=10, description="Stock symbol")
+    symbol: Symbol = Field(..., description="Stock symbol")
     condition: AlertCondition = Field(..., description="Alert condition type")
     threshold_value: float = Field(..., description="Threshold value for alert")
     message: Optional[str] = Field(None, max_length=500, description="Custom alert message")
