@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: timescale/timescaledb-ha:pg16
+          image: timescale/timescaledb-ha:pg16@sha256:20b6caf1b968eb67d4f813c9df12518790165b1bd6dfc62efeab217d160a7552  # PostgreSQL 16.16, TimescaleDB 2.32.1
           # The node's default AppArmor profile blocks the SIGURG Postgres 16 uses to wake its own
           # processes (apparmor="DENIED" operation="signal"), so startup hangs and never finishes.
           securityContext:
