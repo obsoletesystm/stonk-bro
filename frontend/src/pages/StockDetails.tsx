@@ -13,6 +13,7 @@ import {
   Bell,
   Target,
   Newspaper,
+  CalendarDays,
 } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import Card from '../components/Card'
@@ -26,8 +27,10 @@ import AddHoldingModal from '../components/AddHoldingModal'
 import { sentimentKind } from '../lib/sentiment'
 import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getPortfolios, getPortfolioPerformance } from '../lib/api'
 import type { StockQuote, Prediction, SentimentSummary, Portfolio } from '../types'
-import { format } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { currencyOf, price, pricesUpdated } from '../lib/format'
+
+const day = (iso: string) => format(parseISO(iso), 'MMM d, yyyy')
 
 export default function StockDetails() {
   const { symbol } = useParams<{ symbol: string }>()
@@ -133,6 +136,8 @@ export default function StockDetails() {
     )
   }
 
+  const today = format(new Date(), 'yyyy-MM-dd')
+
   const chartData = history.map((item) => ({
     date: format(
       new Date(item.timestamp),
@@ -226,6 +231,16 @@ export default function StockDetails() {
 
         {quote.dividend_yield ? (
           <StatCard label="Dividend Yield" term="dividendYield" value={<>{(quote.dividend_yield * 100).toFixed(2)}%</>} icon={Percent} valueClassName="text-xl font-bold text-gray-900 mt-1" />
+        ) : null}
+
+        {quote.ex_dividend_date ? (
+          <StatCard label="Ex-Dividend Date" term="exDividend" value={day(quote.ex_dividend_date)} icon={CalendarDays} valueClassName="text-xl font-bold text-gray-900 mt-1">
+            <p className="text-sm text-gray-500 mt-1">
+              {quote.last_dividend ? `$${quote.last_dividend} ${currencyOf(symbol)} a share` : null}
+              {quote.last_dividend && quote.dividend_pay_date ? ' · ' : null}
+              {quote.dividend_pay_date ? `${quote.dividend_pay_date <= today ? 'Paid' : 'Pays'} ${day(quote.dividend_pay_date)}` : null}
+            </p>
+          </StatCard>
         ) : null}
       </div>
 

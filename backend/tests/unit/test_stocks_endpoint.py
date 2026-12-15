@@ -39,6 +39,19 @@ def test_quote_has_change_since_previous_close_and_metrics():
     assert (body["name"], body["market_cap"], body["pe_ratio"], body["dividend_yield"]) == ("Acme", 5, 12.5, 0.02)
 
 
+def test_quote_has_the_dividend_dates_and_amount_as_calendar_days():
+    info = {"exDividendDate": 1796947200, "dividendDate": 1798761600, "lastDividendValue": 0.188}
+    with patch.object(stocks.yf, "Ticker", return_value=ticker([100.0, 110.0], info)):
+        body = client.get("/stocks/quote/acme").json()
+    assert (body["ex_dividend_date"], body["dividend_pay_date"], body["last_dividend"]) == ("2026-12-11", "2027-01-01", 0.188)
+
+
+def test_a_stock_that_pays_no_dividend_has_no_dividend_fields():
+    with patch.object(stocks.yf, "Ticker", return_value=ticker([100.0, 110.0], {"longName": "Acme"})):
+        body = client.get("/stocks/quote/acme").json()
+    assert (body["ex_dividend_date"], body["dividend_pay_date"], body["last_dividend"]) == (None, None, None)
+
+
 def test_unknown_symbol_is_404_not_500():
     with patch.object(stocks.yf, "Ticker", return_value=ticker([])):
         assert client.get("/stocks/quote/nope").status_code == 404
