@@ -43,8 +43,10 @@ baseline (the 14 days before it):
 - `avg_sentiment` = mean score of scored articles in the window, and `sentiment_change` = that minus
   the baseline mean (null when the baseline has fewer than 3 scored articles).
 
-A stock is trending when `recent >= 3` and `ratio >= 2`, and it has had a match for at least 7
-days (the alias approved or the holding added at least a week ago). Rank by `recent * min(ratio, 5)`,
+A stock is trending when `recent >= 3` and `ratio >= 2`, and it has a tagged article at least 7
+days old. (The first version used the date a holding, alert or alias was added. Those dates were
+all recent after an import and a retag, so it excluded every stock. The age of the stock's own news
+is the more reliable history.) Rank by `recent * min(ratio, 5)`,
 break ties by absolute `sentiment_change`. Show at most 10.
 
 Label from the sentiment: "Turning positive" (change >= +0.3), "Turning negative" (<= -0.3),
@@ -127,7 +129,7 @@ the cache.
 ## Tests
 
 - Ranking: a fixture of articles gives the expected order, excludes stocks below the minimum, and
-  ignores a stock matched less than 7 days ago.
+  ignores a stock whose first tagged article is under 7 days old.
 - Duplicate titles count once.
 - Digest task: skipped when the article ids are unchanged, rebuilt when they change, and a model
   failure leaves the old digest in place.
