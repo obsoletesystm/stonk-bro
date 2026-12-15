@@ -27,7 +27,7 @@ import { sentimentKind } from '../lib/sentiment'
 import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getPortfolios, getPortfolioPerformance } from '../lib/api'
 import type { StockQuote, Prediction, SentimentSummary, Portfolio } from '../types'
 import { format } from 'date-fns'
-import { currencyOf, price } from '../lib/format'
+import { currencyOf, price, pricesUpdated } from '../lib/format'
 
 export default function StockDetails() {
   const { symbol } = useParams<{ symbol: string }>()
@@ -47,6 +47,7 @@ export default function StockDetails() {
       return res.data
     },
     enabled: !!symbol,
+    refetchInterval: 60_000, // keeps the price current; pauses while the tab is hidden
   })
 
   const { data: historyData, isLoading: isLoadingHistory } = useQuery({
@@ -208,6 +209,7 @@ export default function StockDetails() {
             </span>
           </div>
         </div>
+        {quote.fetched_at && <p className="text-sm text-gray-500 mt-2">{pricesUpdated(quote.fetched_at)}</p>}
       </div>
 
       {/* Key Metrics */}
