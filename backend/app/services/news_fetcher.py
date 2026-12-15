@@ -16,7 +16,7 @@ from app.services.company_linker import ticker_base
 from app.services.sentiment_service import get_sentiment_analyzer
 from app.core.config import settings
 from app.core.db import dialect_insert
-from app.utils.text import plain_text
+from app.utils.text import plain_text, web_url
 
 logger = logging.getLogger(__name__)
 
@@ -183,11 +183,12 @@ class NewsFetcher:
                         article['publishedAt'].replace('Z', '+00:00')
                     )
 
+                    url = web_url(article['url'])  # it becomes a clickable link: http(s) only
+                    if not url:
+                        continue
+
                     # Generate article ID
-                    article_id = self._generate_article_id(
-                        article['url'],
-                        published_at
-                    )
+                    article_id = self._generate_article_id(url, published_at)
 
                     description = plain_text(article.get('description'))  # some sources send HTML
 
@@ -207,7 +208,7 @@ class NewsFetcher:
                         'title': article.get('title', ''),
                         'description': description,
                         'content': plain_text(article.get('content')),
-                        'url': article['url'],
+                        'url': url,
                         'image_url': article.get('urlToImage'),
                         'author': article.get('author'),
                         'published_at': published_at,

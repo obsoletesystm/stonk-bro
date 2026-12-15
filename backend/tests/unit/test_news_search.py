@@ -86,6 +86,12 @@ def test_a_long_search_is_split_to_fit_newsapi(db):
     assert len(found) == len(queries) - 1  # one failed group does not lose the others
 
 
+def test_an_article_without_a_web_link_is_skipped(db):
+    bad = {**article("Telus bad link"), "url": "javascript:alert(1)"}
+    found, _ = search(db, ["T.TO"], [bad, article("Telus fine")], {"T.TO": ["Telus"]})
+    assert [a["title"] for a in found] == ["Telus fine"]
+
+
 def test_articles_are_linked_by_name_or_ticker(db):
     found, _ = search(db, ["T.TO", "XEQT.TO"], [article("Telus raises its dividend"), article("XEQT.TO hits a high"), article("Unrelated")],
                       {"T.TO": ["Telus"], "XEQT.TO": []})
