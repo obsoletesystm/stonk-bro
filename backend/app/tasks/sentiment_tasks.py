@@ -241,4 +241,15 @@ def process_unprocessed_content_task(self, batch_size: int = 100):
 
     stats = process_unprocessed(self.db, get_sentiment_analyzer(), batch_size)
     logger.info(f"Processed raw content: {stats}")
+    build_trending_digests_task.delay()  # new articles may have changed what is trending
     return {"status": "success", **stats, "timestamp": datetime.utcnow().isoformat()}
+
+
+@celery_app.task(bind=True, base=DatabaseTask, name='build_trending_digests')
+def build_trending_digests_task(self):
+    """Write a digest for each trending stock whose articles changed. Ollama being down is not an error."""
+    from app.services.trending_digest import build_all
+
+    stats = build_all(self.db)
+    logger.info(f"Trending digests: {stats}")
+    return {"status": "success", **stats}

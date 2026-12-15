@@ -14,7 +14,7 @@ from app.services.news_service import NewsService
 from app.services.news_fetcher import NewsFetcher
 from app.tasks.news_tasks import score_news_task
 from app.services.sentiment_service import get_sentiment_analyzer
-from app.services import stock_chat, trending
+from app.services import stock_chat, trending, trending_digest
 from app.schemas import news as news_schemas
 import logging
 
@@ -300,7 +300,9 @@ def get_trending_stocks(
     Stocks with at least 3 distinct articles in the window, at least twice their usual rate over the
     14 days before it, and a first tagged article at least a week old. Most talked about first.
     """
-    return trending.get_trending(db, window_hours=window_hours, limit=limit)
+    rows = trending.get_trending(db, window_hours=window_hours, limit=limit)
+    trending_digest.attach(rows)
+    return rows
 
 
 @router.get("/stats")

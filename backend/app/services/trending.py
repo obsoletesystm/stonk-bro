@@ -38,7 +38,9 @@ def _label(average: Optional[float], change: Optional[float]) -> str:
     return "Positive" if average >= SHIFT else "Negative" if average <= -SHIFT else "Mixed"
 
 
-def get_trending(db: Session, window_hours: int = 48, limit: int = 10, now: Optional[datetime] = None) -> List[dict]:
+def get_trending(
+    db: Session, window_hours: int = 48, limit: int = 10, now: Optional[datetime] = None, article_limit: int = MAX_ARTICLES
+) -> List[dict]:
     now = now or datetime.utcnow()
     window_start = now - timedelta(hours=window_hours)
     baseline_start = window_start - timedelta(days=BASELINE_DAYS)
@@ -81,8 +83,8 @@ def get_trending(db: Session, window_hours: int = 48, limit: int = 10, now: Opti
             "sentiment_change": None if change is None else round(change, 2),
             "label": _label(average, change),
             "articles": [
-                {"title": a.title, "url": a.url, "source": a.source, "published_at": a.published_at}
-                for a in list(now_articles.values())[:MAX_ARTICLES]
+                {"id": a.id, "title": a.title, "url": a.url, "source": a.source, "published_at": a.published_at}
+                for a in list(now_articles.values())[:article_limit]
             ],
             "_score": count * min(ratio, 5),
         })

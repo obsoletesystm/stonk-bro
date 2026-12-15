@@ -28,7 +28,7 @@ SYSTEM_PROMPT = (
 )
 
 
-def build_prompt(symbol: str, articles: List[NewsArticle]) -> Tuple[str, List[NewsArticle]]:
+def build_prompt(symbol: str, articles: List[NewsArticle], template: str = SYSTEM_PROMPT) -> Tuple[str, List[NewsArticle]]:
     """The system prompt and the articles that fit in it, newest first."""
     lines, used, size = [], [], 0
     for a in articles:
@@ -40,7 +40,7 @@ def build_prompt(symbol: str, articles: List[NewsArticle]) -> Tuple[str, List[Ne
         lines.append(line)
         used.append(a)
         size += len(line)
-    return SYSTEM_PROMPT.format(symbol=symbol, days=DAYS, news="\n".join(lines)), used
+    return template.format(symbol=symbol, days=DAYS, news="\n".join(lines)), used
 
 
 def ask(system: str, question: str) -> Iterator[str]:

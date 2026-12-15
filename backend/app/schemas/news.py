@@ -129,6 +129,7 @@ class NewsQuestion(BaseModel):
 
 
 class TrendingArticle(BaseModel):
+    id: int
     title: str
     url: str
     source: str
@@ -144,4 +145,6 @@ class TrendingStock(BaseModel):
     avg_sentiment: Optional[float] = None
     sentiment_change: Optional[float] = None  # against the baseline, when it has enough scored articles
     label: str
+    digest: Optional[str] = None  # written by the local model after a processing run, so it can lag the counts
+    digest_at: Optional[datetime] = None
     articles: List[TrendingArticle]
