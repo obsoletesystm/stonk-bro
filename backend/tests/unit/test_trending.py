@@ -10,10 +10,8 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints import news
 from app.core.db import Base, get_db
-from app.models.alert import Alert, AlertCondition
 from app.models.news import NewsArticle
-from app.models.portfolio import Portfolio, PortfolioHolding
-from app.models.sentiment import CompanyAlias, Stock
+from app.models.sentiment import Stock
 from app.services.trending import get_trending
 
 NOW = datetime(2026, 12, 15, 12, 0)
@@ -22,15 +20,15 @@ NOW = datetime(2026, 12, 15, 12, 0)
 @pytest.fixture
 def db():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine, [t.__table__ for t in (NewsArticle, CompanyAlias, PortfolioHolding, Portfolio, Alert, Stock)])
+    Base.metadata.create_all(engine, [t.__table__ for t in (NewsArticle, Stock)])
     session = sessionmaker(bind=engine)()
     yield session
     session.close()
 
 
 def old_alias(db, symbol, days=30):
-    db.add(CompanyAlias(alias=symbol + " Inc", symbol=symbol, status="approved", created_at=NOW - timedelta(days=days)))
-    db.commit()
+    """The stock has a tagged article from long ago, so it has a history to compare with."""
+    add(db, symbol, f"{symbol} long ago", days * 24)
 
 
 def add(db, symbol, title, hours_ago, score=0.5):
@@ -70,20 +68,16 @@ def test_the_same_story_from_several_feeds_counts_once(db):
     assert get_trending(db, now=NOW) == []  # one distinct title
 
 
-def test_a_stock_matched_for_less_than_a_week_is_not_trending(db):
-    old_alias(db, "NEW", days=2)  # a coverage change, not a change in the news
+def test_a_stock_whose_first_article_is_under_a_week_old_is_not_trending(db):
+    old_alias(db, "NEW", days=2)  # newly matched: a coverage change, not a change in the news
     burst(db, "NEW", 6)
     assert get_trending(db, now=NOW) == []
 
 
-def test_a_holding_or_alert_counts_as_matched_from_its_creation(db):
-    db.add(Portfolio(id=1, name="p"))
-    db.add(PortfolioHolding(portfolio_id=1, symbol="HELD", shares=1, average_cost=1, created_at=NOW - timedelta(days=40)))
-    db.add(Alert(symbol="ALRT", created_at=NOW - timedelta(days=1), condition=AlertCondition.PRICE_ABOVE, threshold_value=1))
-    db.commit()
-    burst(db, "HELD", 4)
-    burst(db, "ALRT", 4)
-    assert [r["symbol"] for r in get_trending(db, now=NOW)] == ["HELD"]
+def test_an_old_article_about_another_stock_gives_no_history(db):
+    old_alias(db, "OTHER")
+    burst(db, "NEW", 6)
+    assert get_trending(db, now=NOW) == []
 
 
 def test_ranking_and_the_label_from_the_sentiment_change(db):

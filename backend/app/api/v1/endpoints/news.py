@@ -298,7 +298,7 @@ def get_trending_stocks(
 ):
     """
     Stocks with at least 3 distinct articles in the window, at least twice their usual rate over the
-    14 days before it, and matched for at least a week. Most talked about first.
+    14 days before it, and a first tagged article at least a week old. Most talked about first.
     """
     return trending.get_trending(db, window_hours=window_hours, limit=limit)
 
