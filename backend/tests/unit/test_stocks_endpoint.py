@@ -78,6 +78,7 @@ def test_a_quote_is_looked_up_once_per_cache_window():
         again = client.get("/stocks/quote/ACME").json()
     assert first == again and again["price"] == 110.0
     assert make.call_count == 1 and list(fake.stored) == ["stock_page_quote:ACME"]
+    assert first["fetched_at"] == again["fetched_at"]  # the cached answer keeps the time it was fetched
 
 
 def test_a_missing_symbol_is_not_cached():

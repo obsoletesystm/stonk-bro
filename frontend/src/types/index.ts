@@ -47,6 +47,7 @@ export interface StockQuote {
   market_cap?: number | null
   pe_ratio?: number | null
   dividend_yield?: number | null
+  fetched_at?: string // when Yahoo answered; absent on an answer cached by an older version
 }
 
 export interface Alert {

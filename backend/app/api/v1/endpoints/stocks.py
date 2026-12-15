@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from typing import List, Optional
 import redis
 import yfinance as yf
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from app.core.config import settings
 from app.services.data_fetcher import complete_rows
@@ -66,7 +66,9 @@ def get_stock_quote(symbol: str):
             "pe_ratio": info.get("trailingPE"),
             # trailing yield is a fraction (0.0031); info["dividendYield"] is already a percent
             "dividend_yield": info.get("trailingAnnualDividendYield"),
-            "timestamp": latest.name.isoformat()
+            "timestamp": latest.name.isoformat(),
+            # "timestamp" is the trading day; this is when Yahoo answered
+            "fetched_at": datetime.now(timezone.utc).isoformat()
         }
         try:
             _redis().setex(key, settings.CACHE_TTL_REALTIME, json.dumps(quote))
