@@ -114,3 +114,13 @@ def test_an_answer_that_stops_early_ends_with_an_error_line_not_done(client, db)
 def test_an_empty_or_long_question_is_refused(client, db, question):
     add(db, "Acme wins")
     assert client.post("/news/acme/ask", json={"question": question}).status_code == 422
+
+
+def test_an_answer_cut_at_the_length_limit_ends_with_an_ellipsis(client, db):
+    add(db, "Acme wins")
+    cut = reply({"message": {"content": "Good and"}, "done": False},
+                {"message": {"content": ""}, "done": True, "done_reason": "length"})
+    with patch("app.services.stock_chat.requests.post", return_value=cut) as post:
+        r = client.post("/news/acme/ask", json={"question": "Why?"})
+    assert "".join(m.get("text", "") for m in lines(r)) == "Good and …" and lines(r)[-1] == {"done": True}
+    assert post.call_args.kwargs["json"]["options"]["num_predict"] == stock_chat.MAX_TOKENS
