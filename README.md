@@ -9,6 +9,7 @@ A self-hosted stock research platform for managing a Canadian TFSA portfolio. Fa
 - **Sentiment pipeline**: Reddit and RSS collected into `raw_content`, scored by Ollama, linked to stocks
 - **Company-to-ticker audit queue**: Ollama proposes names; new ones Yahoo's search confirms are approved automatically, you review the rest (`/api/v1/company-aliases`)
 - **Technical indicators and ML predictions**
+- **Ask about the news**: on a stock's page, a question is answered by Ollama from that stock's news of the last 30 days (`POST /api/v1/news/{symbol}/ask`)
 
 ## Deploy (k3s)
 

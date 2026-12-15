@@ -20,6 +20,7 @@ import StatCard from '../components/StatCard'
 import Term from '../components/Term'
 import Loader from '../components/Loader'
 import TrainModel from '../components/TrainModel'
+import AskNews from '../components/AskNews'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AddHoldingModal from '../components/AddHoldingModal'
 import { sentimentKind } from '../lib/sentiment'
@@ -436,6 +437,12 @@ export default function StockDetails() {
           </div>
         )}
       </Card>
+
+      {symbol && (
+        <div className="mt-6">
+          <AskNews key={symbol} symbol={symbol} />
+        </div>
+      )}
 
       {/* Modals */}
       <CreateAlertModal isOpen={isAlertModalOpen} onClose={() => setIsAlertModalOpen(false)} symbol={symbol} />
