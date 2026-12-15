@@ -65,7 +65,8 @@ class SentimentAnalyzer:
                 "stream": False,
                 "format": schema,
                 "options": {"temperature": 0},
-                "keep_alive": "30m",
+                # never unload: Ollama 0.35 keeps the unloaded model's process, and its GPU memory
+                "keep_alive": -1,
                 "messages": [
                     {"role": "system", "content": system},
                     {"role": "user", "content": text[:2000]},
