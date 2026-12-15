@@ -47,6 +47,9 @@ export interface StockQuote {
   market_cap?: number | null
   pe_ratio?: number | null
   dividend_yield?: number | null
+  ex_dividend_date?: string | null // YYYY-MM-DD of the latest dividend
+  dividend_pay_date?: string | null
+  last_dividend?: number | null
   fetched_at?: string // when Yahoo answered; absent on an answer cached by an older version
 }
 

@@ -61,6 +61,14 @@ export const glossary = {
       'A very high yield can be a warning: the yield also rises when the price falls, and dividends can be cut.',
     ],
   },
+  exDividend: {
+    title: 'Ex-dividend date',
+    short: 'The first day the stock trades without its next dividend.',
+    more: [
+      'You get the dividend only if you own the stock before this date. Buy on or after it and the dividend goes to the seller.',
+      'The company announces a dividend, the declaration, weeks before this date. The payment follows on the pay date.',
+    ],
+  },
   totalValue: {
     title: 'Total value',
     short: 'What your holdings are worth at current prices.',

@@ -19,6 +19,11 @@ PERIODS = {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max
 INTERVALS = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo", "3mo"}
 
 
+def _day(epoch):
+    """Yahoo gives dividend dates as epoch seconds at midnight UTC: the calendar day, as YYYY-MM-DD."""
+    return datetime.fromtimestamp(epoch, timezone.utc).date().isoformat() if epoch else None
+
+
 def _redis():
     return redis.from_url(settings.REDIS_URL)
 
@@ -66,6 +71,10 @@ def get_stock_quote(symbol: str):
             "pe_ratio": info.get("trailingPE"),
             # trailing yield is a fraction (0.0031); info["dividendYield"] is already a percent
             "dividend_yield": info.get("trailingAnnualDividendYield"),
+            # the latest dividend: Yahoo has no declaration date, so the ex-date is the earliest one shown
+            "ex_dividend_date": _day(info.get("exDividendDate")),
+            "dividend_pay_date": _day(info.get("dividendDate")),
+            "last_dividend": info.get("lastDividendValue"),
             "timestamp": latest.name.isoformat(),
             # "timestamp" is the trading day; this is when Yahoo answered
             "fetched_at": datetime.now(timezone.utc).isoformat()
