@@ -3,6 +3,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.sentiment import RawContent
+from app.utils.text import web_url
 
 
 def save_raw_content(db: Session, **values) -> bool:
@@ -11,6 +12,8 @@ def save_raw_content(db: Session, **values) -> bool:
     Relies on the unique index idx_raw_content_source_id, so two overlapping
     runs cannot both insert the same item.
     """
+    if values.get("url"):
+        values["url"] = web_url(values["url"])  # only http(s) links: they are shown as clickable links
     stmt = (
         insert(RawContent)
         .values(**values)
