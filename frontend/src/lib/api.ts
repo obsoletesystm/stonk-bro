@@ -17,6 +17,8 @@ export const getHealth = () => api.get('/health/detailed')
 export const getPortfolios = () => api.get('/portfolio/')
 export const getPortfolio = (id: number) => api.get(`/portfolio/${id}`)
 export const getPortfolioPerformance = (id: number) => api.get(`/portfolio/${id}/performance`)
+export const getDividendShares = (symbol: string, exDate: string) =>
+  api.get(`/portfolio/dividend-shares/${encodeURIComponent(symbol)}`, { params: { ex_date: exDate } })
 export const createPortfolio = (data: { name: string; description?: string }) =>
   api.post('/portfolio/', data)
 export const updatePortfolio = (id: number, data: any) => api.put(`/portfolio/${id}`, data)

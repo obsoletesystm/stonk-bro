@@ -1,4 +1,5 @@
 """Portfolio business logic"""
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -241,6 +242,28 @@ class PortfolioService:
         db.commit()
         db.refresh(db_transaction)
         return db_transaction
+
+    @staticmethod
+    def shares_before(db: Session, symbol: str, day: date) -> float:
+        """Shares held across all portfolios at the start of `day`: what a dividend with that ex-date pays on.
+
+        A purchase on the ex-date itself does not qualify. A holding entered without any transaction
+        counts at its current shares (shortcut: it may include shares bought after the ex-date).
+        """
+        symbol = symbol.upper()
+        cutoff = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+        txs = db.query(Transaction).filter(
+            Transaction.symbol == symbol,
+            Transaction.transaction_type.in_([TransactionType.BUY, TransactionType.SELL]),
+        ).all()
+        if not txs:
+            return float(sum(h.shares for h in db.query(PortfolioHolding).filter(PortfolioHolding.symbol == symbol)))
+        total = Decimal(0)
+        for t in txs:
+            when = t.transaction_date if t.transaction_date.tzinfo else t.transaction_date.replace(tzinfo=timezone.utc)
+            if when < cutoff:
+                total += _d(t.shares) if t.transaction_type == TransactionType.BUY else -_d(t.shares)
+        return float(max(total, Decimal(0)))
 
     @staticmethod
     def get_transactions(db: Session, portfolio_id: int, skip: int = 0, limit: int = 100) -> List[Transaction]:

@@ -1,4 +1,6 @@
 """Portfolio management endpoints"""
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List
@@ -352,6 +354,12 @@ def import_wealthsimple(portfolio_id: int, body: ActivityImport, db: Session = D
         for symbol in {t["symbol"] for t in result["to_import"]}:
             queue_history_if_missing(db, symbol)
     return result
+
+
+@router.get("/dividend-shares/{symbol}")
+def get_dividend_shares(symbol: str, ex_date: date, db: Session = Depends(get_db)):
+    """Shares of a stock held before its ex-dividend date, across all portfolios: what the dividend pays on."""
+    return {"symbol": symbol.upper(), "ex_date": ex_date, "shares": PortfolioService.shares_before(db, symbol, ex_date)}
 
 
 @router.get("/{portfolio_id}/transactions", response_model=List[TransactionResponse])
