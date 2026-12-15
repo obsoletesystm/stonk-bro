@@ -253,3 +253,29 @@ def test_a_cad_only_portfolio_never_asks_for_a_rate(db):
     perf, yahoo = performance(db, {"UP.TO": 120.0})
     assert [c.args[0] for c in yahoo.call_args_list] == ["UP.TO"]
     assert perf.usd_cad_rate is None and perf.total_value == 1200.0
+
+
+def add_tx(db, kind, shares, day, symbol="T.TO"):
+    db.add(Transaction(portfolio_id=1, symbol=symbol, transaction_type=kind, shares=shares, price_per_share=1,
+                       total_amount=shares, transaction_date=datetime(2026, 12, day, 15, tzinfo=timezone.utc)))
+    db.commit()
+
+
+def test_dividend_shares_count_only_what_was_held_before_the_ex_date(db):
+    from datetime import date
+    add_tx(db, TransactionType.BUY, 10, 1)
+    add_tx(db, TransactionType.BUY, 2.5, 4)
+    add_tx(db, TransactionType.SELL, 1, 9)
+    add_tx(db, TransactionType.BUY, 5, 11)  # bought on the ex-date: not paid
+    add_tx(db, TransactionType.BUY, 7, 14)
+    add_tx(db, TransactionType.BUY, 99, 1, symbol="OTHER")
+    assert PortfolioService.shares_before(db, "t.to", date(2026, 12, 11)) == 11.5
+    assert PortfolioService.shares_before(db, "T.TO", date(2026, 12, 1)) == 0  # nothing held yet
+    assert PortfolioService.shares_before(db, "NONE", date(2026, 12, 11)) == 0
+
+
+def test_a_holding_with_no_transactions_counts_at_its_current_shares(db):
+    from datetime import date
+    db.add(PortfolioHolding(portfolio_id=1, symbol="T.TO", shares=3, average_cost=10))
+    db.commit()
+    assert PortfolioService.shares_before(db, "T.TO", date(2026, 12, 11)) == 3

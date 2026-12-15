@@ -25,10 +25,10 @@ import AskNews from '../components/AskNews'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AddHoldingModal from '../components/AddHoldingModal'
 import { sentimentKind } from '../lib/sentiment'
-import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getPortfolios, getPortfolioPerformance } from '../lib/api'
+import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getPortfolios, getPortfolioPerformance, getDividendShares } from '../lib/api'
 import type { StockQuote, Prediction, SentimentSummary, Portfolio } from '../types'
 import { format, parseISO } from 'date-fns'
-import { currencyOf, price, pricesUpdated } from '../lib/format'
+import { currencyOf, money, price, pricesUpdated } from '../lib/format'
 
 const day = (iso: string) => format(parseISO(iso), 'MMM d, yyyy')
 
@@ -51,6 +51,14 @@ export default function StockDetails() {
     },
     enabled: !!symbol,
     refetchInterval: 60_000, // keeps the price current; pauses while the tab is hidden
+  })
+
+  // What you held before the ex-date is what the dividend pays on
+  const exDate = quoteData?.ex_dividend_date
+  const { data: dividendShares } = useQuery({
+    queryKey: ['dividend-shares', symbol, exDate],
+    queryFn: async () => (await getDividendShares(symbol!, exDate!)).data.shares as number,
+    enabled: !!symbol && !!exDate,
   })
 
   const { data: historyData, isLoading: isLoadingHistory } = useQuery({
@@ -240,6 +248,11 @@ export default function StockDetails() {
               {quote.last_dividend && quote.dividend_pay_date ? ' · ' : null}
               {quote.dividend_pay_date ? `${quote.dividend_pay_date <= today ? 'Paid' : 'Pays'} ${day(quote.dividend_pay_date)}` : null}
             </p>
+            {quote.last_dividend && dividendShares ? (
+              <p className="text-sm font-medium text-gray-700 mt-1">
+                Your estimate: {money(dividendShares * quote.last_dividend)} {currencyOf(symbol)} on {Number(dividendShares.toFixed(4))} shares
+              </p>
+            ) : null}
           </StatCard>
         ) : null}
       </div>
