@@ -1,5 +1,9 @@
 """News and sentiment endpoints"""
+import json
+
+import requests
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from typing import Optional, List
 from datetime import datetime
@@ -10,6 +14,7 @@ from app.services.news_service import NewsService
 from app.services.news_fetcher import NewsFetcher
 from app.tasks.news_tasks import score_news_task
 from app.services.sentiment_service import get_sentiment_analyzer
+from app.services import stock_chat
 from app.schemas import news as news_schemas
 import logging
 
@@ -110,6 +115,42 @@ def get_recent_news(
     except Exception as e:
         logger.error(f"Error fetching recent news for {symbol}: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/{symbol}/ask")
+def ask_about_news(symbol: str, body: news_schemas.NewsQuestion, db: Session = Depends(get_db)):
+    """
+    Answer a question about a stock from its news of the last 30 days, streamed as JSON lines:
+    {"sources": [...]} first, then {"text": "..."} pieces, then {"done": true} (or {"error": "..."}).
+    """
+    symbol = symbol.upper()
+    articles = NewsService.get_recent_news(
+        db, symbols=[symbol], hours=stock_chat.DAYS * 24, limit=stock_chat.MAX_ARTICLES
+    )
+    if not articles:
+        raise HTTPException(status_code=404, detail=f"No news stored for {symbol} in the last {stock_chat.DAYS} days")
+    system, used = stock_chat.build_prompt(symbol, articles)
+    sources = [
+        {"title": a.title, "url": a.url, "published_at": a.published_at.isoformat(), "source": a.source}
+        for a in used
+    ]
+    try:
+        pieces = stock_chat.ask(system, body.question)
+    except requests.RequestException as e:
+        logger.warning(f"Ollama did not answer a question about {symbol}: {e}")
+        raise HTTPException(status_code=503, detail="The language model is not answering. Try again in a few minutes.")
+
+    def lines():
+        yield json.dumps({"sources": sources}) + "\n"
+        try:
+            for text in pieces:
+                yield json.dumps({"text": text}) + "\n"
+            yield json.dumps({"done": True}) + "\n"
+        except Exception as e:
+            logger.warning(f"Answer about {symbol} cut off: {e}")
+            yield json.dumps({"error": "The answer was cut off. Try again."}) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson")
 
 
 @router.get("/{symbol}/sentiment", response_model=news_schemas.SentimentSummaryResponse)

@@ -1,6 +1,6 @@
 """Pydantic schemas for news and sentiment"""
-from pydantic import BaseModel, Field, field_validator
-from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, Field, StringConstraints, field_validator
+from typing import Annotated, Optional, List, Dict, Any
 from datetime import datetime, timezone
 
 
@@ -122,3 +122,7 @@ class NewsSearchRequest(BaseModel):
     source: Optional[str] = None
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=20, ge=1, le=100)
+
+
+class NewsQuestion(BaseModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
