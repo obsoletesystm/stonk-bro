@@ -5,9 +5,10 @@ const KEY = 'stonk-bro-preferences'
 
 export interface Preferences {
   defaultPortfolioId: number | null
+  trendingWindowHours: number
 }
 
-const DEFAULTS: Preferences = { defaultPortfolioId: null }
+const DEFAULTS: Preferences = { defaultPortfolioId: null, trendingWindowHours: 48 }
 
 function load(): Preferences {
   try {

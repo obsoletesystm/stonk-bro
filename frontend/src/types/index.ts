@@ -53,6 +53,18 @@ export interface StockQuote {
   fetched_at?: string // when Yahoo answered; absent on an answer cached by an older version
 }
 
+export interface TrendingStock {
+  symbol: string
+  name: string | null
+  recent: number
+  usual: number
+  ratio: number
+  avg_sentiment: number | null
+  sentiment_change: number | null
+  label: string
+  articles: { title: string; url: string; source: string; published_at: string }[]
+}
+
 export interface Alert {
   id: number
   symbol: string

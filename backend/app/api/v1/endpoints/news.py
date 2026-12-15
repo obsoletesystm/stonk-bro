@@ -14,7 +14,7 @@ from app.services.news_service import NewsService
 from app.services.news_fetcher import NewsFetcher
 from app.tasks.news_tasks import score_news_task
 from app.services.sentiment_service import get_sentiment_analyzer
-from app.services import stock_chat
+from app.services import stock_chat, trending
 from app.schemas import news as news_schemas
 import logging
 
@@ -288,6 +288,19 @@ def analyze_sentiment(request: news_schemas.SentimentAnalysisRequest):
     except Exception as e:
         logger.error(f"Error analyzing sentiment: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/trending", response_model=List[news_schemas.TrendingStock])
+def get_trending_stocks(
+    window_hours: int = Query(48, ge=6, le=168),
+    limit: int = Query(10, ge=1, le=25),
+    db: Session = Depends(get_db),
+):
+    """
+    Stocks with at least 3 distinct articles in the window, at least twice their usual rate over the
+    14 days before it, and matched for at least a week. Most talked about first.
+    """
+    return trending.get_trending(db, window_hours=window_hours, limit=limit)
 
 
 @router.get("/stats")
