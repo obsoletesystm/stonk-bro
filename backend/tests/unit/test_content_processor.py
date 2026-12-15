@@ -197,3 +197,35 @@ def test_a_cashtag_in_one_row_does_not_turn_a_plain_word_in_a_later_row_into_a_s
     process_unprocessed(db, a)
     assert a.analyze_text.call_count == 1  # only the cashtag row was scored
     assert db.query(ContentStockMention).count() == 1
+
+
+def add_source_row(db, source, content, title=None):
+    row = RawContent(source=source, source_id=f"id{db.query(RawContent).count()}", content=content, title=title,
+                     collected_at=datetime.now(timezone.utc), processed=False)
+    db.add(row)
+    db.commit()
+    return row
+
+
+def test_news_naming_a_stock_only_deep_in_the_body_is_not_linked(db):
+    body = "Broadcom shares rose after earnings. " + "More about chips. " * 30 + "Analysts also watch $GOOG."
+    row = add_source_row(db, "news", body, title="What is going on with Broadcom stock")
+    a = analyzer()
+    stats = process_unprocessed(db, a)
+    db.refresh(row)
+    assert db.query(ContentStockMention).count() == 0 and row.sentiment_label is None
+    assert stats["no_stock"] == 1 and stats["scored"] == 0
+    a.analyze_text.assert_not_called()
+
+
+def test_news_naming_a_stock_in_the_title_or_the_opening_is_linked(db):
+    add_source_row(db, "news", "Chips rally on a strong week. " * 20, title="$AAPL jumps")
+    add_source_row(db, "news", "$MSFT leads the rally. " + "More about chips. " * 30)
+    stats = process_unprocessed(db, analyzer(GOOD, GOOD))
+    assert sorted(s.symbol for s in db.query(Stock)) == ["AAPL", "MSFT"] and stats["scored"] == 2
+
+
+def test_a_reddit_post_is_linked_by_a_cashtag_anywhere(db):
+    row = add_source_row(db, "reddit", "Long story. " * 60 + "Buying $TSLA.")
+    process_unprocessed(db, analyzer(GOOD))
+    assert db.query(Stock).one().symbol == "TSLA" and db.query(ContentStockMention).one().content_id == row.id
