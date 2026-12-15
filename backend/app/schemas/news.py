@@ -126,3 +126,22 @@ class NewsSearchRequest(BaseModel):
 
 class NewsQuestion(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class TrendingArticle(BaseModel):
+    title: str
+    url: str
+    source: str
+    published_at: datetime
+
+
+class TrendingStock(BaseModel):
+    symbol: str
+    name: Optional[str] = None
+    recent: int  # distinct articles in the window
+    usual: float  # distinct articles a window usually has
+    ratio: float  # recent / usual, with a floor of 1 on usual
+    avg_sentiment: Optional[float] = None
+    sentiment_change: Optional[float] = None  # against the baseline, when it has enough scored articles
+    label: str
+    articles: List[TrendingArticle]

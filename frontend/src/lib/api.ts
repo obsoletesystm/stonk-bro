@@ -55,6 +55,8 @@ export const getAlertHistory = (id: number) => api.get(`/alerts/${id}/history`)
 
 // News endpoints
 export const getNews = (params?: any) => api.get('/news/articles', { params })
+export const getTrending = (windowHours: number, limit = 5) =>
+  api.get('/news/trending', { params: { window_hours: windowHours, limit } })
 export const getNewsStats = (symbol?: string) => api.get('/news/stats', { params: { symbol: symbol || undefined } })
 export const getNewsSentiment = (symbol: string) => api.get(`/news/${symbol}/sentiment`)
 

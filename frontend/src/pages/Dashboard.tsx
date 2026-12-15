@@ -5,10 +5,84 @@ import StatCard from '../components/StatCard'
 import Term from '../components/Term'
 import Loader from '../components/Loader'
 import LoadState from '../components/LoadState'
-import { getHealth, getPortfolios, getPortfolioPerformance, getAlerts, getNews } from '../lib/api'
-import type { Portfolio, PortfolioPerformance } from '../types'
+import { getHealth, getPortfolios, getPortfolioPerformance, getAlerts, getNews, getTrending } from '../lib/api'
+import type { Portfolio, PortfolioPerformance, TrendingStock } from '../types'
+import { usePreferences } from '../lib/preferences'
 import { Link } from 'react-router-dom'
 import { money, pricesUpdated } from '../lib/format'
+
+const WINDOWS = [
+  { hours: 24, label: 'Last 24 hours' },
+  { hours: 48, label: 'Last 48 hours' },
+  { hours: 72, label: 'Last 3 days' },
+  { hours: 168, label: 'Last 7 days' },
+]
+
+const LABEL_STYLE: Record<string, string> = {
+  'Turning positive': 'bg-green-100 text-green-800',
+  Positive: 'bg-green-100 text-green-800',
+  'Turning negative': 'bg-red-100 text-red-800',
+  Negative: 'bg-red-100 text-red-800',
+}
+
+function TrendingCard() {
+  const [prefs, update] = usePreferences()
+  const hours = prefs.trendingWindowHours
+  const query = useQuery({
+    queryKey: ['trending', hours],
+    queryFn: async () => (await getTrending(hours)).data as TrendingStock[],
+    refetchInterval: 5 * 60_000,
+  })
+  const rows = query.data
+  return (
+    <Card
+      title="Trending"
+      subtitle="Stocks with more news than usual"
+      action={
+        <select
+          aria-label="Trending window"
+          value={hours}
+          onChange={(e) => update({ trendingWindowHours: Number(e.target.value) })}
+          className="text-sm border border-gray-300 rounded-md px-2 py-1"
+        >
+          {WINDOWS.map((w) => (
+            <option key={w.hours} value={w.hours}>{w.label}</option>
+          ))}
+        </select>
+      }
+    >
+      {!rows ? (
+        <LoadState query={query} />
+      ) : rows.length === 0 ? (
+        <p className="text-gray-500 text-sm">Nothing is trending. A stock needs 3 or more articles in the window, at twice its usual rate.</p>
+      ) : (
+        <div className="space-y-3">
+          {rows.map((r) => (
+            <div key={r.symbol} className="py-2 border-b border-gray-100 last:border-0">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <Link to={`/stock/${r.symbol}`} className="font-medium text-primary-600 hover:text-primary-700">{r.symbol}</Link>
+                  {r.name && <span className="text-sm text-gray-500 ml-2 truncate">{r.name}</span>}
+                  <p className="text-sm text-gray-500">{r.recent} articles, {r.ratio}x the usual</p>
+                </div>
+                <span className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${LABEL_STYLE[r.label] ?? 'bg-gray-100 text-gray-800'}`}>
+                  {r.label}
+                </span>
+              </div>
+              <ul className="mt-1 space-y-0.5">
+                {r.articles.slice(0, 2).map((a) => (
+                  <li key={a.url} className="text-sm truncate">
+                    <a href={a.url} target="_blank" rel="noopener noreferrer" className="text-gray-700 hover:text-primary-700">{a.title}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  )
+}
 
 export default function Dashboard() {
   const { data: healthData, isLoading: healthLoading } = useQuery({
@@ -185,6 +259,8 @@ export default function Dashboard() {
             </div>
           </div>
         </Card>
+
+        <TrendingCard />
 
         {/* Recent Alerts */}
         <Card
