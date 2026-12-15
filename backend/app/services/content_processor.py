@@ -20,6 +20,17 @@ logger = logging.getLogger(__name__)
 CASHTAG = re.compile(r'(?<![A-Za-z0-9$])\$([A-Z]{1,5})\b')
 BARE_TICKER = re.compile(r'\b([A-Z]{2,5})\b')
 
+# A news article is about the stocks its title or opening names. A name deeper in a long body is
+# usually a passing mention, and the article's one sentiment score would be wrongly applied to it.
+LEAD_CHARS = 300
+
+
+def link_text(row: RawContent) -> str:
+    """The text a stock must be named in for this item to be linked to it."""
+    if row.source == SourceType.NEWS.value:
+        return f"{row.title or ''}\n{(row.content or '')[:LEAD_CHARS]}".strip()
+    return f"{row.title or ''}\n{row.content or ''}".strip()
+
 
 def known_symbols(db: Session) -> Set[str]:
     """Symbols you chose to follow: holdings and alerts.
@@ -144,9 +155,10 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
     try:
         for row in rows:
             text = f"{row.title or ''}\n{row.content or ''}".strip()
-            symbols = extract_symbols(text, known)
+            lead = link_text(row)
+            symbols = extract_symbols(lead, known)
             if matcher:
-                for symbol, kind in match_aliases(text, matcher).items():
+                for symbol, kind in match_aliases(lead, matcher).items():
                     symbols.setdefault(symbol, kind)
 
             if symbols:

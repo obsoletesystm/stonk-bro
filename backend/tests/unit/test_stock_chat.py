@@ -61,7 +61,7 @@ def test_the_prompt_has_each_headline_with_its_score_and_plain_text(db):
     add(db, "Acme wins", description="<p>Big &amp; good</p>", score=0.8)
     add(db, "Acme unscored", score=None)
     system, used = stock_chat.build_prompt("ACME", db.query(NewsArticle).order_by(NewsArticle.id).all())
-    assert "(+0.80) Acme wins. Big & good" in system and "(not scored) Acme unscored" in system
+    assert "(+0.80; tagged ACME) Acme wins. Big & good" in system and "(not scored; tagged ACME) Acme unscored" in system
     assert len(used) == 2
 
 
