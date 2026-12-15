@@ -19,6 +19,11 @@ def _tagged(symbol: str):
     return exact if '.' in symbol else or_(exact, tags.like(f'%"{symbol}.%'))
 
 
+# An article tagged with no stock is not about one we follow, so lists and totals leave it out.
+# (A tag is a quoted symbol in the JSON text: "[]" and "null" have none.)
+_HAS_STOCK = cast(NewsArticle.symbols, Text).like('%"%')
+
+
 class NewsService:
     """Service for retrieving and querying news articles"""
 
@@ -49,7 +54,7 @@ class NewsService:
         Returns:
             Tuple of (articles list, total count)
         """
-        query = db.query(NewsArticle)
+        query = db.query(NewsArticle).filter(_HAS_STOCK)
 
         # Apply filters
         if symbols:
@@ -289,7 +294,7 @@ class NewsService:
         Returns:
             Dictionary with statistics
         """
-        query = db.query(NewsArticle)
+        query = db.query(NewsArticle).filter(_HAS_STOCK)
 
         if symbol:
             # Use text cast to avoid JSON LIKE operator issues
@@ -305,7 +310,7 @@ class NewsService:
         sources = db.query(
             NewsArticle.source,
             func.count(NewsArticle.id).label('count')
-        )
+        ).filter(_HAS_STOCK)
 
         if symbol:
             # Use text cast to avoid JSON LIKE operator issues
@@ -317,7 +322,7 @@ class NewsService:
         sentiments = db.query(
             NewsArticle.sentiment_label,
             func.count(NewsArticle.id).label('count')
-        )
+        ).filter(_HAS_STOCK)
 
         if symbol:
             # Use text cast to avoid JSON LIKE operator issues
