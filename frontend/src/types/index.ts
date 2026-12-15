@@ -62,7 +62,9 @@ export interface TrendingStock {
   avg_sentiment: number | null
   sentiment_change: number | null
   label: string
-  articles: { title: string; url: string; source: string; published_at: string }[]
+  digest: string | null
+  digest_at: string | null
+  articles: { id: number; title: string; url: string; source: string; published_at: string }[]
 }
 
 export interface Alert {

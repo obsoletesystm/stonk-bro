@@ -69,6 +69,7 @@ function TrendingCard() {
                   {r.label}
                 </span>
               </div>
+              {r.digest && <p className="text-sm text-gray-800 mt-2">{r.digest}</p>}
               <ul className="mt-1 space-y-0.5">
                 {r.articles.slice(0, 2).map((a) => (
                   <li key={a.url} className="text-sm truncate">
@@ -78,6 +79,9 @@ function TrendingCard() {
               </ul>
             </div>
           ))}
+          {rows.some((r) => r.digest) && (
+            <p className="text-xs text-gray-500">Summaries are written by a small local model and can be wrong. Check the articles.</p>
+          )}
         </div>
       )}
     </Card>

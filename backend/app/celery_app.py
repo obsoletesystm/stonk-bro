@@ -25,6 +25,7 @@ celery_app.conf.update(
 # so they cannot fill the default worker and delay alert checks and price fetches.
 SLOW_TASKS = [
     'process_unprocessed_content',
+    'build_trending_digests',
     'app.tasks.news_tasks.score_news_task',
     'app.tasks.ml_tasks.train_model_task',
 ]
