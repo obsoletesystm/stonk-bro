@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     # qwen2.5:3b answers an empty list for company extraction; llama3.2:3b does not
     OLLAMA_EXTRACT_MODEL: str = "llama3.2:3b"
 
+    # Penny stock watch scan (docs/penny-stock-watch-spec-2026-12-18.md). The scan runs on the server, so its
+    # limits are settings, not browser preferences. Pods read them at start: restart the worker after a change.
+    WATCH_MAX_PRICE: float = 5.0
+    WATCH_MIN_VOLUME: int = 100_000  # average daily shares: below this a stock cannot be traded at all
+    WATCH_EXCHANGES: str = "TOR,VAN,CNQ,NMS,NYQ,ASE"  # Toronto, TSX Venture, CSE, Nasdaq, NYSE, NYSE American. Add PNK for OTC.
+
     # Caching
     CACHE_TTL_HISTORICAL: int = 86400  # 24 hours for historical data
     CACHE_TTL_REALTIME: int = 300  # 5 minutes for real-time quotes

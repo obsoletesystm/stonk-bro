@@ -8,6 +8,7 @@ import StockDetails from './pages/StockDetails'
 import Alerts from './pages/Alerts'
 import News from './pages/News'
 import Aliases from './pages/Aliases'
+import Watch from './pages/Watch'
 import Settings from './pages/Settings'
 import Learn from './pages/Learn'
 
@@ -33,6 +34,7 @@ function App() {
             <Route path="stock/:symbol" element={<StockDetails />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="news" element={<News />} />
+            <Route path="watch" element={<Watch />} />
             <Route path="aliases" element={<Aliases />} />
             <Route path="settings" element={<Settings />} />
             <Route path="learn" element={<Learn />} />

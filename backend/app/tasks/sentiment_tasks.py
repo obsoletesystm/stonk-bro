@@ -253,3 +253,13 @@ def build_trending_digests_task(self):
     stats = build_all(self.db)
     logger.info(f"Trending digests: {stats}")
     return {"status": "success", **stats}
+
+
+@celery_app.task(bind=True, base=DatabaseTask, name='watch_scan')
+def watch_scan_task(self):
+    """Nightly scan for the penny stock watch list. A failed scan keeps the previous one and is not an error."""
+    from app.services.watch import run_scan
+
+    stats = run_scan(self.db)
+    logger.info(f"Watch scan: {stats}")
+    return stats

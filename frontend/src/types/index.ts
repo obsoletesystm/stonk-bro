@@ -53,6 +53,26 @@ export interface StockQuote {
   fetched_at?: string // when Yahoo answered; absent on an answer cached by an older version
 }
 
+export interface WatchStock {
+  symbol: string
+  name: string | null
+  exchange: string | null
+  currency: string | null
+  price: number
+  market_cap: number | null
+  avg_volume: number
+  rel_volume: number
+  change_5d: number | null
+  flags: string[]
+}
+
+export interface WatchList {
+  scanned_at: string | null
+  max_price: number | null
+  min_volume: number | null
+  stocks: WatchStock[]
+}
+
 export interface TrendingStock {
   symbol: string
   name: string | null

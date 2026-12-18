@@ -197,3 +197,31 @@ spec:
               envFrom:
                 - secretRef: {name: stonk-bro-secrets}
                 - configMapRef: {name: stonk-bro-config}
+---
+# Scan for low-priced stocks with unusual volume, weekdays after the Toronto close (the penny stock watch list)
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: watch-scan
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: watch-scan}
+spec:
+  schedule: "30 16 * * 1-5"
+  timeZone: America/Toronto
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: queue
+              image: localhost:30500/stonk-bro/api
+              imagePullPolicy: IfNotPresent
+              command: ["celery", "-A", "app.celery_app.celery_app", "call", "watch_scan"]
+              envFrom:
+                - secretRef: {name: stonk-bro-secrets}
+                - configMapRef: {name: stonk-bro-config}
