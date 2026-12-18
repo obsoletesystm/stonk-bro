@@ -26,6 +26,7 @@ celery_app.conf.update(
 SLOW_TASKS = [
     'process_unprocessed_content',
     'build_trending_digests',
+    'watch_scan',
     'app.tasks.news_tasks.score_news_task',
     'app.tasks.ml_tasks.train_model_task',
 ]

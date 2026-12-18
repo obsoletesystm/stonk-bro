@@ -9,6 +9,9 @@ data:
   OLLAMA_URL: "http://ollama.ollama.svc.cluster.local:11434"
   OLLAMA_MODEL: "llama3.2:3b"  # same as extraction: swapping two models leaks GPU memory
   OLLAMA_EXTRACT_MODEL: "llama3.2:3b"
+  WATCH_MAX_PRICE: "5"
+  WATCH_MIN_VOLUME: "100000"
+  WATCH_EXCHANGES: "TOR,VAN,CNQ,NMS,NYQ,ASE"
   REDDIT_USER_AGENT: "stonk-bro:v1.0.0 (by /u/your_reddit_username)"
 ---
 # Replaces the image's init scripts. Its init-time "CREATE EXTENSION timescaledb" hangs on this node;

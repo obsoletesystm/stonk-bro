@@ -1,6 +1,6 @@
 """API v1 router aggregation"""
 from fastapi import APIRouter
-from app.api.v1.endpoints import stocks, portfolio, health, alerts, indicators, ml, news, company_aliases, tfsa, collection
+from app.api.v1.endpoints import stocks, portfolio, health, alerts, indicators, ml, news, company_aliases, tfsa, collection, watch
 
 api_router = APIRouter()
 
@@ -15,3 +15,4 @@ api_router.include_router(news.router, prefix="/news", tags=["news"])
 api_router.include_router(company_aliases.router, prefix="/company-aliases", tags=["company-aliases"])
 api_router.include_router(tfsa.router, prefix="/tfsa", tags=["tfsa"])
 api_router.include_router(collection.router, prefix="/collection", tags=["collection"])
+api_router.include_router(watch.router, prefix="/watch", tags=["watch"])

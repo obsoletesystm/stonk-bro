@@ -6,9 +6,11 @@ const KEY = 'stonk-bro-preferences'
 export interface Preferences {
   defaultPortfolioId: number | null
   trendingWindowHours: number
+  watchMaxPrice: number | null // null: the scan's own limit
+  watchMinVolume: number | null
 }
 
-const DEFAULTS: Preferences = { defaultPortfolioId: null, trendingWindowHours: 48 }
+const DEFAULTS: Preferences = { defaultPortfolioId: null, trendingWindowHours: 48, watchMaxPrice: null, watchMinVolume: null }
 
 function load(): Preferences {
   try {

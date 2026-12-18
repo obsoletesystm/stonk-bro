@@ -55,6 +55,9 @@ export const getAlertHistory = (id: number) => api.get(`/alerts/${id}/history`)
 
 // News endpoints
 export const getNews = (params?: any) => api.get('/news/articles', { params })
+// A limit left out (null) is not sent: the scan's own limit applies
+export const getWatch = (maxPrice: number | null, minVolume: number | null) =>
+  api.get('/watch', { params: { max_price: maxPrice ?? undefined, min_volume: minVolume ?? undefined, limit: 60 } })
 export const getTrending = (windowHours: number, limit = 5) =>
   api.get('/news/trending', { params: { window_hours: windowHours, limit } })
 export const getNewsStats = (symbol?: string) => api.get('/news/stats', { params: { symbol: symbol || undefined } })
