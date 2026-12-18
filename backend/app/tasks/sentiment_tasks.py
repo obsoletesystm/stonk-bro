@@ -236,12 +236,18 @@ def process_unprocessed_content_task(self, batch_size: int = 100):
     Returns:
         dict: Processing statistics
     """
+    from app.services import watch, watch_news
     from app.services.content_processor import process_unprocessed
     from app.services.sentiment_service import get_sentiment_analyzer
 
-    stats = process_unprocessed(self.db, get_sentiment_analyzer(), batch_size)
+    scan = watch.load()
+    stats = process_unprocessed(
+        self.db, get_sentiment_analyzer(), batch_size,
+        skip_names=watch_news.combined((scan or {}).get("rows", [])),
+    )
     logger.info(f"Processed raw content: {stats}")
     build_trending_digests_task.delay()  # new articles may have changed what is trending
+    watch_link_task.delay()  # and which news names a watch list stock
     return {"status": "success", **stats, "timestamp": datetime.utcnow().isoformat()}
 
 
@@ -258,16 +264,35 @@ def build_trending_digests_task(self):
 @celery_app.task(bind=True, base=DatabaseTask, name='watch_scan')
 def watch_scan_task(self):
     """Nightly scan for the penny stock watch list. A failed scan keeps the previous one and is not an error."""
-    from app.services import watch, watch_scorecard
+    from app.services import watch, watch_news, watch_scorecard
     from app.services.tfsa import today_in_toronto
 
     stats = watch.run_scan(self.db)
     logger.info(f"Watch scan: {stats}")
+    rows = (watch.load() or {}).get("rows", []) if stats["status"] == "success" else []
     try:  # the scorecard must not fail a scan that is already stored; it picks up next night
-        if stats["status"] == "success":
-            stats["recorded"] = watch_scorecard.record_picks(self.db, watch.load()["rows"], today_in_toronto())
+        if rows:
+            stats["recorded"] = watch_scorecard.record_picks(self.db, rows, today_in_toronto())
         stats["scorecard"] = watch_scorecard.settle(self.db, today_in_toronto())
     except Exception:
         self.db.rollback()
         logger.exception("Watch scorecard failed")
+    try:  # news is the same: the list stands without it, and the next link run picks it up
+        if rows:
+            stats["news"] = watch_news.fetch(self.db, rows)
+            stats["linked"] = watch_news.link(self.db, rows)
+    except Exception:
+        self.db.rollback()
+        logger.exception("Watch news failed")
     return stats
+
+
+@celery_app.task(bind=True, base=DatabaseTask, name='watch_link')
+def watch_link_task(self):
+    """Link the watch list stocks to the news that names them. Runs after each batch of processed content."""
+    from app.services import watch, watch_news
+
+    scan = watch.load()
+    if not scan:
+        return {"status": "skipped", "reason": "no_scan"}
+    return {"status": "success", "linked": watch_news.link(self.db, scan["rows"])}

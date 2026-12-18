@@ -176,7 +176,8 @@ def test_no_scan_or_a_dead_redis_gives_an_empty_list():
 
 def test_the_endpoint_sends_no_limit_unless_asked(monkeypatch):
     seen = {}
-    monkeypatch.setattr(watch, "listing", lambda max_price, min_volume, limit: seen.update(a=(max_price, min_volume, limit)) or {"stocks": []})
+    monkeypatch.setattr(watch, "listing", lambda max_price, min_volume, limit, articles: seen.update(a=(max_price, min_volume, limit)) or {"stocks": []})
+    monkeypatch.setattr(watch_endpoint.watch_news, "articles", lambda db: {})
     app = FastAPI()
     app.include_router(watch_endpoint.router, prefix="/watch")
     client = TestClient(app)

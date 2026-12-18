@@ -137,7 +137,7 @@ class TaskDb:
 
 @pytest.mark.parametrize("recording_fails", [False, True])
 def test_the_scan_task_saves_then_measures_and_a_scorecard_error_keeps_the_scan(monkeypatch, recording_fails):
-    from app.services import watch
+    from app.services import watch, watch_news
     from app.tasks import sentiment_tasks
 
     calls = []
@@ -153,11 +153,14 @@ def test_the_scan_task_saves_then_measures_and_a_scorecard_error_keeps_the_scan(
     monkeypatch.setattr(watch, "load", lambda: {"rows": ["r1", "r2"]})
     monkeypatch.setattr(sc, "record_picks", record)
     monkeypatch.setattr(sc, "settle", lambda db, today: calls.append(("settle", today)) or {"measured": 0})
+    monkeypatch.setattr(watch_news, "fetch", lambda db, rows: {"feeds": 2, "new": 1})
+    monkeypatch.setattr(watch_news, "link", lambda db, rows: 3)
     monkeypatch.setattr(sentiment_tasks.watch_scan_task.__class__, "db", TaskDb(), raising=False)
 
     result = sentiment_tasks.watch_scan_task.run()
 
     assert result["status"] == "success" and result["kept"] == 2  # the scan result survives either way
+    assert result["linked"] == 3  # the news pass runs on its own, after the scorecard step either way
     assert calls[0][:2] == ("record", ["r1", "r2"])  # saved first, from the scan just stored
     if recording_fails:
         assert [c[0] for c in calls] == ["record"] and TaskDb.rollbacks == 1 and "scorecard" not in result

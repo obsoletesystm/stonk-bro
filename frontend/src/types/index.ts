@@ -63,6 +63,9 @@ export interface WatchStock {
   avg_volume: number
   rel_volume: number
   change_5d: number | null
+  articles: number
+  catalysts: string[]
+  latest: { title: string; url: string | null; published_at: string | null }[]
   flags: string[]
 }
 

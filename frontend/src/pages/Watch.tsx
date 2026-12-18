@@ -50,7 +50,7 @@ export default function Watch() {
     <div className="p-4 md:p-8">
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-gray-900">Watch</h1>
-        <p className="text-gray-600 mt-2">Low-priced stocks trading far more than usual. A list to research, not a forecast.</p>
+        <p className="text-gray-600 mt-2">Low-priced stocks trading far more than usual. Those with news about the company come first. A list to research, not a forecast.</p>
       </div>
 
       <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
@@ -94,6 +94,7 @@ export default function Watch() {
                   <th className="px-4 py-2 font-medium">5 days</th>
                   <th className="px-4 py-2 font-medium">Avg volume</th>
                   <th className="px-4 py-2 font-medium">Market cap</th>
+                  <th className="px-4 py-2 font-medium">News, last 48 hours</th>
                   <th className="px-4 py-2 font-medium">Flags</th>
                 </tr>
               </thead>
@@ -112,6 +113,25 @@ export default function Watch() {
                     </td>
                     <td className="px-4 py-3">{shares(s.avg_volume)}</td>
                     <td className="px-4 py-3">{cap(s.market_cap)}</td>
+                    <td className="px-4 py-3 max-w-xs">
+                      {s.articles === 0 ? (
+                        <span className="text-gray-400">-</span>
+                      ) : (
+                        <>
+                          <p>{s.articles} {s.articles === 1 ? 'headline' : 'headlines'}</p>
+                          <div className="flex flex-wrap gap-1 my-1">
+                            {s.catalysts.map((c) => (
+                              <span key={c} className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">{c}</span>
+                            ))}
+                          </div>
+                          {s.latest.map((a) => (
+                            <p key={a.title} className="text-xs">
+                              {a.url ? <a href={a.url} target="_blank" rel="noreferrer" className="text-primary-600 hover:text-primary-700">{a.title}</a> : a.title}
+                            </p>
+                          ))}
+                        </>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         {s.flags.map((f) => (

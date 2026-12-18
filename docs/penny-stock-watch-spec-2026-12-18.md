@@ -122,7 +122,7 @@ Every row shows the flags that apply, in plain words. They matter more than the 
 | Sub-penny | price under $0.10 |
 | Already ran | price up more than 50% in 5 days |
 | Financing news | a `financing` tag in the window: a placement can dilute holders |
-| Trading halt | a `halt or resume` tag in the window |
+| Halt news | a `halt or resume` tag in the window (a halt and a resume notice both carry it, so it is not called "Trading halt") |
 | Over-the-counter | the exchange is OTC |
 
 The page opens with a fixed notice: most spikes in penny stocks fade, the news is often written by
@@ -184,6 +184,15 @@ every request. The response says when the scan ran, and the page shows that time
 2. **News.** The candidate feeds, the name match, the catalyst tags, the ranking, and the flags
    that need news: financing news and trading halt. Run it for
    two weeks and read the list by hand before trusting the thresholds.
+
+   *As built (2026-12-18).* Three differences from the text above. The article links are one Redis key,
+   `watch:articles` (symbol to raw_content ids), not a set per candidate, and they point at `raw_content`
+   rows: an item with no stock tag never gets a `news_articles` row, so there is no id to link. Items are
+   not scored, because the page shows headlines and not sentiment. The trending ratio is left out of the
+   ranking: a stock is on the news with at least 2 distinct headlines and a relative volume of at least 2.
+   Candidate feeds are fetched by the nightly scan task, and the link step runs after it and after each
+   batch of processed content. A dry run on 2026-12-18 found items naming the company for 59 of the 60
+   candidates (509 of 719 feed items), which is about 500 new items a night for the content processor.
 3. **Scorecard.** Each scan, save the list (symbol, price, rank) in a table, one row per symbol per
    session date. After 1, 5 and 20 trading days, counted from the price history and not from nights,
    record the price change. Each change comes from a single history fetch (the first and last close
