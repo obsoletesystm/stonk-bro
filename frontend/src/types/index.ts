@@ -66,6 +66,22 @@ export interface WatchStock {
   flags: string[]
 }
 
+export interface WatchScorecardHorizon {
+  days: number
+  settled: number
+  up: number
+  no_quote: number
+  share_up: number | null
+  average: number | null
+  worst: { symbol: string; session_date: string; change: number | null }[]
+}
+
+export interface WatchScorecard {
+  picks: number
+  first_session: string | null
+  horizons: WatchScorecardHorizon[]
+}
+
 export interface WatchList {
   scanned_at: string | null
   max_price: number | null

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import Card from '../components/Card'
 import LoadState from '../components/LoadState'
+import WatchScorecard from '../components/WatchScorecard'
 import { getWatch } from '../lib/api'
 import { usePreferences } from '../lib/preferences'
 import type { WatchList } from '../types'
@@ -125,6 +126,8 @@ export default function Watch() {
           </div>
         )}
       </Card>
+
+      <WatchScorecard />
     </div>
   )
 }

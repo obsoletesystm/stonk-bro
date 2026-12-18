@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.services.data_fetcher import DataFetcher
+from app.services.watch_scorecard import session_of
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +108,10 @@ def run_scan(db: Session, client: Optional[redis.Redis] = None) -> dict:
     fetcher = DataFetcher(db)
     for r in top:
         # a month, so five trading days are always in it; a failed fetch returns [] and leaves the change empty
-        r["change_5d"] = five_day_change(fetcher.fetch_historical_yfinance(r["symbol"], period="1mo", use_cache=False))
+        history = fetcher.fetch_historical_yfinance(r["symbol"], period="1mo", use_cache=False)
+        r["change_5d"] = five_day_change(history)
+        session = session_of(history)  # the trading day of these prices, which the scorecard keys on
+        r["session"] = session.isoformat() if session else None
     scan = {
         "scanned_at": datetime.now(timezone.utc).isoformat(),
         # the limits this scan used, so the page can show them instead of keeping its own copy

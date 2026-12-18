@@ -1,0 +1,68 @@
+import { useQuery } from '@tanstack/react-query'
+import Card from './Card'
+import LoadState from './LoadState'
+import { getWatchScorecard } from '../lib/api'
+import type { WatchScorecard as Scorecard } from '../types'
+
+const pct = (n: number, digits = 0) => `${n >= 0 ? '+' : ''}${(n * 100).toFixed(digits)}%`
+
+// How past lists did. It is here to show whether the list is any good, so a stock with no price at the
+// check date is counted, as down 100%, and never left out.
+export default function WatchScorecard() {
+  const query = useQuery({
+    queryKey: ['watch-scorecard'],
+    queryFn: async () => (await getWatchScorecard()).data as Scorecard,
+  })
+  const data = query.data
+  return (
+    <Card
+      title="Scorecard"
+      subtitle="How the stocks on past lists moved afterwards. A stock with no price counts as down 100%."
+      className="mt-6"
+    >
+      {!data ? (
+        <LoadState query={query} />
+      ) : data.picks === 0 ? (
+        <p className="p-6 text-gray-500 text-sm">No list saved yet. Each weekday scan saves one.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <p className="px-4 pt-3 text-sm text-gray-600">
+            {data.picks} picks since {data.first_session}. A stock on the list on several days counts each day. Days are trading days after the list date.
+          </p>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-gray-500 border-b border-gray-200">
+                <th className="px-4 py-2 font-medium">After</th>
+                <th className="px-4 py-2 font-medium">Measured</th>
+                <th className="px-4 py-2 font-medium">Up</th>
+                <th className="px-4 py-2 font-medium">Average move</th>
+                <th className="px-4 py-2 font-medium">No price</th>
+                <th className="px-4 py-2 font-medium">Worst</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.horizons.map((h) => (
+                <tr key={h.days} className="border-b border-gray-100 last:border-0 align-top">
+                  <td className="px-4 py-3">{h.days} {h.days === 1 ? 'day' : 'days'}</td>
+                  {h.settled === 0 ? (
+                    <td colSpan={5} className="px-4 py-3 text-gray-400">Nothing measured yet</td>
+                  ) : (
+                    <>
+                      <td className="px-4 py-3">{h.settled}</td>
+                      <td className="px-4 py-3">{h.up} ({pct(h.share_up ?? 0)})</td>
+                      <td className={`px-4 py-3 ${(h.average ?? 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>{pct(h.average ?? 0, 1)}</td>
+                      <td className="px-4 py-3">{h.no_quote}</td>
+                      <td className="px-4 py-3 text-gray-600">
+                        {h.worst.map((w) => `${w.symbol} ${w.change === null ? 'no price' : pct(w.change)}`).join(', ')}
+                      </td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  )
+}
