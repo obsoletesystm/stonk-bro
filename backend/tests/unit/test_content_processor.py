@@ -229,3 +229,15 @@ def test_a_reddit_post_is_linked_by_a_cashtag_anywhere(db):
     row = add_source_row(db, "reddit", "Long story. " * 60 + "Buying $TSLA.")
     process_unprocessed(db, analyzer(GOOD))
     assert db.query(Stock).one().symbol == "TSLA" and db.query(ContentStockMention).one().content_id == row.id
+
+
+def test_news_naming_a_skipped_company_gets_no_company_name_call_and_other_news_still_does(db):
+    import re
+    for i, title in enumerate(["Stallion Uranium closes placement", "Acme Mining opens a mine"]):
+        db.add(RawContent(source="news", source_id=f"n{i}", title=title, content="text", processed=False,
+                          collected_at=datetime.now(timezone.utc) - timedelta(minutes=i)))
+    db.commit()
+    a = MagicMock()
+    a.extract_companies.return_value = []
+    process_unprocessed(db, a, skip_names=re.compile(r"(?<!\w)Stallion Uranium(?!\w)", re.I))
+    assert [c.args[0].splitlines()[0] for c in a.extract_companies.call_args_list] == ["Acme Mining opens a mine"]

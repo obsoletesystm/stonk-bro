@@ -5,6 +5,12 @@ from typing import List, Optional
 from pydantic import BaseModel
 
 
+class WatchArticle(BaseModel):
+    title: str
+    url: Optional[str] = None
+    published_at: Optional[datetime] = None
+
+
 class WatchStock(BaseModel):
     symbol: str
     name: Optional[str] = None
@@ -15,6 +21,9 @@ class WatchStock(BaseModel):
     avg_volume: float
     rel_volume: float  # today's volume over the 3-month average
     change_5d: Optional[float] = None  # a fraction; empty when Yahoo gave no prices
+    articles: int = 0  # distinct headlines in the last 48 hours that name the company
+    catalysts: List[str] = []
+    latest: List[WatchArticle] = []  # the two newest
     flags: List[str]
 
 

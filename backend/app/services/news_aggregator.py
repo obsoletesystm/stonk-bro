@@ -12,7 +12,7 @@ import logging
 import time
 import re
 from datetime import datetime
-from typing import List, Dict, Optional
+from typing import Dict, List, Optional, Pattern
 from urllib.parse import quote, urlparse
 
 import feedparser
@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.sentiment import RawContent, ScrapedSource, SourceType
 from app.services.company_linker import build_matcher, match_aliases
-from app.services.content_processor import extract_symbols, known_symbols
+from app.services.content_processor import LEAD_CHARS, extract_symbols, known_symbols
 from app.services.raw_content_store import save_raw_content
 from app.utils.text import plain_text
 
@@ -200,7 +200,8 @@ class NewsAggregatorService:
         db: Session,
         feed_url: str,
         source_name: str,
-        filter_stocks: bool = True
+        filter_stocks: bool = True,
+        company: Optional[Pattern] = None
     ) -> Dict[str, int]:
         """
         Parse a single RSS/Atom feed.
@@ -210,6 +211,9 @@ class NewsAggregatorService:
             feed_url: URL of the RSS/Atom feed
             source_name: Human-readable source name
             filter_stocks: Whether to filter for stock-related content
+            company: Keep only items that name this company in the title or the opening, instead of the
+                stock-word filter. For a stock's own feed, which has loose items about other companies
+                and company press releases with no finance word.
 
         Returns:
             Dict with statistics (articles_scraped, articles_skipped)
@@ -237,7 +241,7 @@ class NewsAggregatorService:
 
             logger.info(f"Found {len(feed.entries)} entries in {source_name}")
 
-            known, matcher = (known_symbols(db), build_matcher(db)) if filter_stocks else (set(), None)
+            known, matcher = (known_symbols(db), build_matcher(db)) if filter_stocks and company is None else (set(), None)
 
             for entry in feed.entries:
                 try:
@@ -252,7 +256,11 @@ class NewsAggregatorService:
                     published_date = self._parse_entry_date(entry)
 
                     # Filter for stock content if enabled
-                    if filter_stocks:
+                    if company is not None:
+                        if not company.search(f"{title}\n{description[:LEAD_CHARS]}"):  # what link_text reads
+                            stats['articles_filtered'] += 1
+                            continue
+                    elif filter_stocks:
                         combined_text = f"{title} {description}"
                         if not (self._is_stock_related(combined_text) or self._mentions_followed(combined_text, known, matcher)):
                             stats['articles_filtered'] += 1
@@ -308,7 +316,7 @@ class NewsAggregatorService:
 
         Args:
             db: Database session
-            feeds: List of dicts with 'url' and 'name'. If None, uses active sources from DB
+            feeds: List of dicts with 'url' and 'name', and optionally 'company' (see parse_feed). If None, uses active sources from DB
                 and one Yahoo feed per symbol you hold or have an alert on.
             filter_stocks: Whether to filter for stock-related content
 
@@ -346,7 +354,8 @@ class NewsAggregatorService:
                 db=db,
                 feed_url=feed_url,
                 source_name=feed_name,
-                filter_stocks=filter_stocks
+                filter_stocks=filter_stocks,
+                company=feed.get('company')
             )
             results[feed_name] = stats
 

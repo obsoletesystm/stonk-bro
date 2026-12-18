@@ -7,7 +7,7 @@ import json
 import logging
 import time
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import redis
 import yfinance as yf
@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.services.data_fetcher import DataFetcher
+from app.services import watch_news
 from app.services.watch_scorecard import session_of
 
 logger = logging.getLogger(__name__)
@@ -123,8 +124,8 @@ def run_scan(db: Session, client: Optional[redis.Redis] = None) -> dict:
     return {"status": "success", "screened": len(rows), "kept": len(top)}
 
 
-def flags(row: dict) -> List[str]:
-    """Risk flags in plain words. They matter more than the ranking."""
+def flags(row: dict, catalysts: List[str] = ()) -> List[str]:
+    """Risk flags in plain words. They matter more than the ranking. The catalysts come from the news pass."""
     out = []
     price, avg = row["price"], row["avg_volume"]
     if avg < THIN_SHARES or avg * price < THIN_DOLLARS:
@@ -137,6 +138,10 @@ def flags(row: dict) -> List[str]:
         out.append("Already ran")
     if "OTC" in (row["exchange"] or "").upper():
         out.append("Over-the-counter")
+    if "financing" in catalysts:
+        out.append("Financing news")  # a raise often means new shares and a falling price
+    if "halt or resume" in catalysts:
+        out.append("Halt news")  # a halt or a resume notice: the headline does not say which
     return out
 
 
@@ -150,8 +155,15 @@ def load(client: Optional[redis.Redis] = None) -> Optional[dict]:
     return json.loads(raw) if raw else None
 
 
-def listing(max_price: Optional[float], min_volume: Optional[int], limit: int, client: Optional[redis.Redis] = None) -> dict:
-    """The stored scan narrowed by the page's fields, with flags, highest relative volume first.
+def listing(
+    max_price: Optional[float], min_volume: Optional[int], limit: int,
+    client: Optional[redis.Redis] = None, articles: Optional[Dict[str, List[dict]]] = None,
+) -> dict:
+    """The stored scan narrowed by the page's fields, with flags and news.
+
+    Stocks on the news come first: at least 2 distinct headlines and volume at least twice the usual, ordered by
+    relative volume times the headline count, so a news burst with no trading ranks low. The rest follow by relative
+    volume. A stock that already ran is flagged, not removed.
 
     A field left out (None) does not narrow. A field can only narrow: the scan already dropped anything above
     its own cap and below its own volume, and returns those limits so the page can show them.
@@ -163,10 +175,16 @@ def listing(max_price: Optional[float], min_volume: Optional[int], limit: int, c
         r for r in scan["rows"]
         if (max_price is None or r["price"] <= max_price) and (min_volume is None or r["avg_volume"] >= min_volume)
     ]
-    rows.sort(key=lambda r: -r["rel_volume"])
+    stocks = []
+    for r in rows:
+        news = watch_news.summarize((articles or {}).get(r["symbol"], []))
+        on_news = news["articles"] >= watch_news.MIN_ARTICLES and r["rel_volume"] >= watch_news.MIN_REL_VOLUME
+        score = r["rel_volume"] * news["articles"] if on_news else r["rel_volume"]
+        stocks.append((not on_news, -score, {**r, **news, "flags": flags(r, news["catalysts"])}))
+    stocks.sort(key=lambda s: s[:2])
     return {
         "scanned_at": scan["scanned_at"],
         "max_price": scan.get("max_price"),
         "min_volume": scan.get("min_volume"),
-        "stocks": [{**r, "flags": flags(r)} for r in rows[:limit]],
+        "stocks": [s[2] for s in stocks[:limit]],
     }

@@ -2,7 +2,7 @@
 import logging
 import re
 from datetime import datetime, timezone
-from typing import Dict, Set
+from typing import Dict, Optional, Pattern, Set
 
 import requests
 from sqlalchemy import String, cast, literal
@@ -128,7 +128,7 @@ def publish_news(db: Session, limit: int = 500) -> int:
     return len(rows)
 
 
-def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[str, int]:
+def process_unprocessed(db: Session, analyzer, batch_size: int = 100, skip_names: Optional[Pattern] = None) -> Dict[str, int]:
     """
     Process up to batch_size unprocessed rows, newest first.
 
@@ -138,6 +138,9 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
     rows already done, so Celery retries and the failed row stays unprocessed. A bad
     answer from the model marks that one row processed without sentiment, so one
     poison row cannot block the queue.
+
+    skip_names: news that names one of these companies does not get the company-name call. They are the watch list
+    stocks, which must not become approved aliases and reach the Trending card.
     """
     rows = (
         db.query(RawContent)
@@ -176,7 +179,7 @@ def process_unprocessed(db: Session, analyzer, batch_size: int = 100) -> Dict[st
                 _link(db, row, symbols)
             else:
                 stats["no_stock"] += 1
-                if row.source == SourceType.NEWS.value:  # news is low volume; Reddit would swamp Ollama
+                if row.source == SourceType.NEWS.value and not (skip_names and skip_names.search(lead)):  # news is low volume; Reddit would swamp Ollama
                     try:
                         proposals.extend(find_companies(analyzer, text))
                     except requests.RequestException:
