@@ -1,5 +1,5 @@
 """Penny stock watch list responses"""
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Optional
 
 from pydantic import BaseModel
@@ -23,3 +23,25 @@ class WatchList(BaseModel):
     max_price: Optional[float] = None  # the limits the scan itself used
     min_volume: Optional[int] = None
     stocks: List[WatchStock]
+
+
+class ScorecardWorst(BaseModel):
+    symbol: str
+    session_date: date
+    change: Optional[float] = None  # None: no quote, counted as -100%
+
+
+class ScorecardHorizon(BaseModel):
+    days: int  # trading days after the list date
+    settled: int  # picks measured at this horizon, no-quote ones included
+    up: int
+    no_quote: int
+    share_up: Optional[float] = None
+    average: Optional[float] = None  # a no-quote pick counts as -1
+    worst: List[ScorecardWorst]
+
+
+class Scorecard(BaseModel):
+    picks: int
+    first_session: Optional[date] = None
+    horizons: List[ScorecardHorizon]

@@ -1,10 +1,12 @@
 """Penny stock watch list endpoint"""
 from typing import Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
 
-from app.schemas.watch import WatchList
-from app.services import watch
+from app.core.db import get_db
+from app.schemas.watch import Scorecard, WatchList
+from app.services import watch, watch_scorecard
 
 router = APIRouter()
 
@@ -21,3 +23,9 @@ def get_watch(
     limits. A research queue, not a prediction.
     """
     return watch.listing(max_price, min_volume, limit)
+
+
+@router.get("/scorecard", response_model=Scorecard)
+def get_scorecard(db: Session = Depends(get_db)):
+    """How the stocks on past lists moved 1, 5 and 20 trading days later. A stock with no price counts as -100%."""
+    return watch_scorecard.scorecard(db)

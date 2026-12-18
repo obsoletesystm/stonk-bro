@@ -88,7 +88,9 @@ class History:
 
     def fetch_historical_yfinance(self, symbol, period, use_cache):
         assert period == "1mo" and use_cache is False
-        return [] if symbol == "EMPTY" else [{"close": 1.0}, {"close": 1.5}]
+        if symbol == "EMPTY":
+            return []
+        return [{"timestamp": "2026-12-17T00:00:00-05:00", "close": 1.0}, {"timestamp": "2026-12-18T00:00:00-05:00", "close": 1.5}]
 
 
 def test_the_scan_keeps_the_top_candidates_by_relative_volume_and_stores_them(monkeypatch):
@@ -100,7 +102,8 @@ def test_the_scan_keeps_the_top_candidates_by_relative_volume_and_stores_them(mo
     assert watch.run_scan(None, fake) == {"status": "success", "screened": 4, "kept": 3}
     stored = json.loads(fake.data[watch.KEY])
     assert [r["symbol"] for r in stored["rows"]] == ["TOP", "EMPTY", "MID"]  # LOW dropped
-    assert stored["rows"][0]["change_5d"] == 0.5
+    assert stored["rows"][0]["change_5d"] == 0.5 and stored["rows"][0]["session"] == "2026-12-18"
+    assert stored["rows"][1]["session"] is None  # no prices, no session
     assert stored["rows"][1]["change_5d"] is None  # kept, with no change
     assert fake.ttl[watch.KEY] == 5 * 24 * 3600 and stored["scanned_at"]
     assert (stored["max_price"], stored["min_volume"]) == (watch.settings.WATCH_MAX_PRICE, watch.settings.WATCH_MIN_VOLUME)

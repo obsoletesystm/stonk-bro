@@ -258,8 +258,16 @@ def build_trending_digests_task(self):
 @celery_app.task(bind=True, base=DatabaseTask, name='watch_scan')
 def watch_scan_task(self):
     """Nightly scan for the penny stock watch list. A failed scan keeps the previous one and is not an error."""
-    from app.services.watch import run_scan
+    from app.services import watch, watch_scorecard
+    from app.services.tfsa import today_in_toronto
 
-    stats = run_scan(self.db)
+    stats = watch.run_scan(self.db)
     logger.info(f"Watch scan: {stats}")
+    try:  # the scorecard must not fail a scan that is already stored; it picks up next night
+        if stats["status"] == "success":
+            stats["recorded"] = watch_scorecard.record_picks(self.db, watch.load()["rows"], today_in_toronto())
+        stats["scorecard"] = watch_scorecard.settle(self.db, today_in_toronto())
+    except Exception:
+        self.db.rollback()
+        logger.exception("Watch scorecard failed")
     return stats
