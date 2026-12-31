@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import dialect_insert
 from app.models.watch import WatchPick
+from app.services import watch_news
 from app.services.data_fetcher import DataFetcher
 
 logger = logging.getLogger(__name__)
@@ -37,11 +38,15 @@ def deadline(session: date, h: int) -> date:
     return session + timedelta(days=math.ceil(h * 7 / 5) + 4)
 
 
+def _session(r: dict, scan_day: date) -> date:
+    return date.fromisoformat(r["session"]) if r.get("session") else scan_day  # no history: the scan's day
+
+
 def record_picks(db: Session, rows: List[dict], scan_day: date) -> int:
     """Save a scan's list, one row per symbol per session date. A repeat (a market holiday) adds nothing."""
     added = 0
     for rank, r in enumerate(rows, start=1):
-        session = date.fromisoformat(r["session"]) if r.get("session") else scan_day  # no history: the scan's day
+        session = _session(r, scan_day)
         stmt = dialect_insert(db)(WatchPick).values(
             symbol=r["symbol"], session_date=session, rank=rank, price=r["price"], currency=r.get("currency"),
             exchange=r.get("exchange"), name=r.get("name"), rel_volume=r.get("rel_volume"), outcomes={},
@@ -49,6 +54,20 @@ def record_picks(db: Session, rows: List[dict], scan_day: date) -> int:
         added += db.execute(stmt).rowcount
     db.commit()
     return added
+
+
+def record_news(db: Session, rows: List[dict], articles: Dict[str, List[dict]], scan_day: date) -> int:
+    """Save the headline count and tags each listed stock had, as the page showed them. The news comes after the
+    picks are saved, and only the first run of a session counts: a rerun later in the day must not rewrite it."""
+    saved = 0
+    for r in rows:
+        pick = db.query(WatchPick).filter_by(symbol=r["symbol"], session_date=_session(r, scan_day)).one_or_none()
+        if pick and pick.articles is None:
+            news = watch_news.summarize(articles.get(r["symbol"], []))
+            pick.articles, pick.catalysts = news["articles"], news["catalysts"]
+            saved += 1
+    db.commit()
+    return saved
 
 
 def measure(history: List[dict], session: date, h: int) -> Optional[float]:
@@ -97,30 +116,41 @@ def settle(db: Session, today: date, fetcher=None) -> dict:
     return stats
 
 
+def _totals(picks: List[WatchPick], h: int) -> dict:
+    """The results of these picks at one horizon. A no-quote pick counts as -100% and as not up."""
+    settled = [(p, p.outcomes[str(h)]) for p in picks if str(h) in p.outcomes]
+    moves = [(p, -1.0 if v == NO_QUOTE else v) for p, v in settled]
+    up = sum(1 for _, v in moves if v > 0)
+    return {
+        "settled": len(settled),
+        "up": up,
+        "no_quote": sum(1 for _, v in settled if v == NO_QUOTE),
+        "share_up": up / len(settled) if settled else None,
+        "average": sum(v for _, v in moves) / len(moves) if moves else None,
+        "worst": [
+            {"symbol": p.symbol, "session_date": p.session_date, "change": None if p.outcomes[str(h)] == NO_QUOTE else v}
+            for p, v in sorted(moves, key=lambda pv: pv[1])[:WORST]
+        ],
+    }
+
+
 def scorecard(db: Session) -> dict:
-    """How the listed stocks moved, per horizon. A no-quote pick counts as -100% and as not up."""
+    """How the listed stocks moved, per horizon, and the same split by whether the list had news for them.
+
+    Picks saved before the news was kept have no headline count and are in neither group.
+    """
     # shortcut: reads every pick on each request, about 60 a weekday; aggregate in SQL past tens of thousands
     picks = db.query(WatchPick).all()
-    horizons = []
-    for h in HORIZONS:
-        settled = [(p, p.outcomes[str(h)]) for p in picks if str(h) in p.outcomes]
-        moves = [(p, -1.0 if v == NO_QUOTE else v) for p, v in settled]
-        up = sum(1 for _, v in moves if v > 0)
-        worst = sorted(moves, key=lambda pv: pv[1])[:WORST]
-        horizons.append({
-            "days": h,
-            "settled": len(settled),
-            "up": up,
-            "no_quote": sum(1 for _, v in settled if v == NO_QUOTE),
-            "share_up": up / len(settled) if settled else None,
-            "average": sum(v for _, v in moves) / len(moves) if moves else None,
-            "worst": [
-                {"symbol": p.symbol, "session_date": p.session_date, "change": None if p.outcomes[str(h)] == NO_QUOTE else v}
-                for p, v in worst
-            ],
-        })
+    on, off = [], []
+    for p in picks:
+        if p.articles is not None:
+            (on if watch_news.on_news(p.articles, p.rel_volume or 0) else off).append(p)
     return {
         "picks": len(picks),
         "first_session": min((p.session_date for p in picks), default=None),
-        "horizons": horizons,
+        "with_news_data": len(on) + len(off),
+        "horizons": [
+            {"days": h, **_totals(picks, h), "on_news": _totals(on, h), "no_news": _totals(off, h)}
+            for h in HORIZONS
+        ],
     }

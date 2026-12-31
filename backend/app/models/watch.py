@@ -23,5 +23,7 @@ class WatchPick(Base):
     exchange = Column(String(50), nullable=True)
     name = Column(String(255), nullable=True)
     rel_volume = Column(Float, nullable=True)
+    articles = Column(Integer, nullable=True)  # distinct headlines of the last 48 hours when listed; empty if not known
+    catalysts = Column(JSON, nullable=True)  # their tags
     outcomes = Column(JSON, nullable=False, default=dict)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
