@@ -14,9 +14,9 @@ interface Source {
 // A message meant for the person, as opposed to a network or parse failure
 class AskError extends Error {}
 
-// One question at a time, answered from this stock's news of the last 30 days. The server streams
-// JSON lines: the sources, then pieces of the answer, then {"done": true}.
-export default function AskNews({ symbol }: { symbol: string }) {
+// One question at a time, answered from this stock's recent prices, your holding and its news of the
+// last 30 days. The server streams JSON lines: the sources, then pieces of the answer, then {"done": true}.
+export default function AskStock({ symbol }: { symbol: string }) {
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
   const [sources, setSources] = useState<Source[]>([])
@@ -77,15 +77,15 @@ export default function AskNews({ symbol }: { symbol: string }) {
   }
 
   return (
-    <Card title="Ask about the news" subtitle="Answers use this stock's headlines and short summaries from the last 30 days">
+    <Card title="Ask about this stock" subtitle="Answers use its recent prices, your holding if you have one, and its headlines and short summaries from the last 30 days">
       <form onSubmit={ask} className="flex gap-3">
         <input
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           maxLength={500}
-          aria-label={`Ask a question about ${symbol}'s news`}
-          placeholder="For example: why is the sentiment negative this week?"
+          aria-label={`Ask a question about ${symbol}`}
+          placeholder="For example: why is it down this week?"
           className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
         />
         <button
@@ -99,7 +99,7 @@ export default function AskNews({ symbol }: { symbol: string }) {
       </form>
 
       <div aria-live="polite" className="mt-4">
-        {busy && !answer && <p className="text-sm text-gray-500">Reading the news. This can take half a minute.</p>}
+        {busy && !answer && <p className="text-sm text-gray-500">Reading the prices and news. This can take half a minute.</p>}
         {answer && <p className="text-gray-900 whitespace-pre-wrap">{answer}</p>}
         {error && <p className="text-red-600">{error}</p>}
       </div>
@@ -122,7 +122,7 @@ export default function AskNews({ symbol }: { symbol: string }) {
 
       {asked && (
         <p className="mt-4 text-xs text-gray-500">
-          A small local model wrote this and can be wrong. Check the articles. It is not investment advice.
+          A small local model wrote this and can be wrong. Check the figures and the articles. It is not investment advice.
         </p>
       )}
     </Card>

@@ -21,7 +21,7 @@ import StatCard from '../components/StatCard'
 import Term from '../components/Term'
 import Loader from '../components/Loader'
 import TrainModel from '../components/TrainModel'
-import AskNews from '../components/AskNews'
+import AskStock from '../components/AskStock'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AddHoldingModal from '../components/AddHoldingModal'
 import { sentimentKind } from '../lib/sentiment'
@@ -470,7 +470,7 @@ export default function StockDetails() {
 
       {symbol && (
         <div className="mt-6">
-          <AskNews key={symbol} symbol={symbol} />
+          <AskStock key={symbol} symbol={symbol} />
         </div>
       )}
 
