@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Newspaper, Search, TrendingUp, TrendingDown, Activity, ExternalLink, Calendar } from 'lucide-react'
 import Card from '../components/Card'
@@ -19,7 +20,8 @@ function getSentimentLabel(score?: number | null) {
 }
 
 export default function News() {
-  const [symbolFilter, setSymbolFilter] = useState('')
+  const [searchParams] = useSearchParams() // a stock page links here with its symbol
+  const [symbolFilter, setSymbolFilter] = useState(searchParams.get('symbol') || '')
   const [sentimentFilter, setSentimentFilter] = useState<'all' | 'positive' | 'neutral' | 'negative'>('all')
   const [page, setPage] = useState(1)
   const limit = 20

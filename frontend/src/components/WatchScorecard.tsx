@@ -17,7 +17,7 @@ function Row({ label, group, totals, first }: { label?: string; group: string; t
       ) : (
         <>
           <td className="px-4 py-2">{totals.settled}</td>
-          <td className="px-4 py-2">{totals.up} ({pct(totals.share_up ?? 0)})</td>
+          <td className="px-4 py-2">{totals.up} ({Math.round((totals.share_up ?? 0) * 100)}%)</td>
           <td className={`px-4 py-2 ${(totals.average ?? 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>{pct(totals.average ?? 0, 1)}</td>
           <td className="px-4 py-2">{totals.no_quote}</td>
           <td className="px-4 py-2 text-gray-600">
@@ -52,7 +52,7 @@ export default function WatchScorecard() {
           <p className="px-4 pt-3 text-sm text-gray-600">
             {data.picks} picks since {data.first_session}. A stock on the list on several days counts each day. Days are trading days after the list date. On the news means at least 2 headlines and twice the usual volume when listed; only the {data.with_news_data} latest picks have that data, so the split starts small.
           </p>
-          <table className="w-full text-sm">
+          <table className="w-full text-sm max-md:whitespace-nowrap">
             <thead>
               <tr className="text-left text-gray-500 border-b border-gray-200">
                 <th className="px-4 py-2 font-medium">After</th>
