@@ -178,7 +178,7 @@ def listing(
     stocks = []
     for r in rows:
         news = watch_news.summarize((articles or {}).get(r["symbol"], []))
-        on_news = news["articles"] >= watch_news.MIN_ARTICLES and r["rel_volume"] >= watch_news.MIN_REL_VOLUME
+        on_news = watch_news.on_news(news["articles"], r["rel_volume"])
         score = r["rel_volume"] * news["articles"] if on_news else r["rel_volume"]
         stocks.append((not on_news, -score, {**r, **news, "flags": flags(r, news["catalysts"])}))
     stocks.sort(key=lambda s: s[:2])

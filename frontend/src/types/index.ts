@@ -69,8 +69,7 @@ export interface WatchStock {
   flags: string[]
 }
 
-export interface WatchScorecardHorizon {
-  days: number
+export interface WatchScorecardTotals {
   settled: number
   up: number
   no_quote: number
@@ -79,9 +78,16 @@ export interface WatchScorecardHorizon {
   worst: { symbol: string; session_date: string; change: number | null }[]
 }
 
+export interface WatchScorecardHorizon extends WatchScorecardTotals {
+  days: number
+  on_news: WatchScorecardTotals
+  no_news: WatchScorecardTotals
+}
+
 export interface WatchScorecard {
   picks: number
   first_session: string | null
+  with_news_data: number
   horizons: WatchScorecardHorizon[]
 }
 

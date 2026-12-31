@@ -40,8 +40,7 @@ class ScorecardWorst(BaseModel):
     change: Optional[float] = None  # None: no quote, counted as -100%
 
 
-class ScorecardHorizon(BaseModel):
-    days: int  # trading days after the list date
+class ScorecardTotals(BaseModel):
     settled: int  # picks measured at this horizon, no-quote ones included
     up: int
     no_quote: int
@@ -50,7 +49,14 @@ class ScorecardHorizon(BaseModel):
     worst: List[ScorecardWorst]
 
 
+class ScorecardHorizon(ScorecardTotals):
+    days: int  # trading days after the list date
+    on_news: ScorecardTotals  # picks that had at least 2 headlines and twice the usual volume when listed
+    no_news: ScorecardTotals  # the other picks that have news data
+
+
 class Scorecard(BaseModel):
     picks: int
     first_session: Optional[date] = None
+    with_news_data: int = 0  # picks saved since the news was kept; only these can be split
     horizons: List[ScorecardHorizon]

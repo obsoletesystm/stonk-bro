@@ -154,15 +154,53 @@ def test_the_scan_task_saves_then_measures_and_a_scorecard_error_keeps_the_scan(
     monkeypatch.setattr(sc, "record_picks", record)
     monkeypatch.setattr(sc, "settle", lambda db, today: calls.append(("settle", today)) or {"measured": 0})
     monkeypatch.setattr(watch_news, "fetch", lambda db, rows: {"feeds": 2, "new": 1})
-    monkeypatch.setattr(watch_news, "link", lambda db, rows: 3)
+    monkeypatch.setattr(watch_news, "link", lambda db, rows: calls.append(("link",)) or 3)
+    monkeypatch.setattr(watch_news, "articles", lambda db: {"A": []})
+    monkeypatch.setattr(sc, "record_news", lambda db, rows, articles, day: calls.append(("news", articles)) or 2)
     monkeypatch.setattr(sentiment_tasks.watch_scan_task.__class__, "db", TaskDb(), raising=False)
 
     result = sentiment_tasks.watch_scan_task.run()
 
     assert result["status"] == "success" and result["kept"] == 2  # the scan result survives either way
-    assert result["linked"] == 3  # the news pass runs on its own, after the scorecard step either way
+    assert result["linked"] == 3 and result["news_saved"] == 2  # the news pass runs on its own, after the scorecard step
+    assert [c[0] for c in calls][-2:] == ["link", "news"]  # the picks keep the news the link step found
     assert calls[0][:2] == ("record", ["r1", "r2"])  # saved first, from the scan just stored
     if recording_fails:
-        assert [c[0] for c in calls] == ["record"] and TaskDb.rollbacks == 1 and "scorecard" not in result
+        assert [c[0] for c in calls if c[0] in ("record", "settle")] == ["record"]
+        assert TaskDb.rollbacks == 1 and "scorecard" not in result
     else:
-        assert [c[0] for c in calls] == ["record", "settle"] and result["recorded"] == 2 and "scorecard" in result
+        assert [c[0] for c in calls if c[0] in ("record", "settle")] == ["record", "settle"]
+        assert result["recorded"] == 2 and "scorecard" in result
+
+
+def add_news_pick(db, symbol, articles, rel_volume=3.0, outcomes=None, session=DAY):
+    db.add(WatchPick(symbol=symbol, session_date=session, rank=1, price=1.0, rel_volume=rel_volume,
+                     articles=articles, catalysts=[], outcomes=outcomes or {}))
+    db.commit()
+
+
+def test_the_news_is_saved_on_the_pick_once_and_a_rerun_does_not_rewrite_it(db):
+    sc.record_picks(db, [row("A"), row("B"), row("C", session="2026-11-30")], date(2026, 12, 1))
+    articles = {"A": [{"title": "A closes private placement"}, {"title": "A drills 12 g/t"}], "B": []}
+    assert sc.record_news(db, [row("A"), row("B"), row("C", session="2026-11-30"), row("GONE")], articles, date(2026, 12, 1)) == 3
+    got = {p.symbol: (p.articles, p.catalysts) for p in db.query(WatchPick)}
+    assert got["A"] == (2, ["financing", "drill or assay results"]) and got["B"] == (0, []) and got["C"][0] == 0
+    assert sc.record_news(db, [row("A")], {"A": [{"title": "late news"}] * 5}, date(2026, 12, 1)) == 0  # the first run stands
+    assert db.query(WatchPick).filter_by(symbol="A").one().articles == 2
+
+
+def test_the_split_uses_the_lists_rule_and_leaves_out_picks_with_no_news_data(db):
+    add_news_pick(db, "NEWS", articles=2, outcomes={"1": 0.5})
+    add_news_pick(db, "FEW", articles=1, outcomes={"1": -0.2})         # one headline is not enough
+    add_news_pick(db, "QUIET", articles=5, rel_volume=1.5, outcomes={"1": -0.1})  # news but low volume
+    add_news_pick(db, "GONE", articles=3, outcomes={"1": "no_quote"})  # on the news, then no price
+    add_pick(db, "OLD", outcomes={"1": 0.9})                           # saved before the news was kept
+    out = sc.scorecard(db)
+    one = out["horizons"][0]
+    assert out["picks"] == 5 and out["with_news_data"] == 4
+    assert one["settled"] == 5  # the totals still count every pick
+    assert (one["on_news"]["settled"], one["on_news"]["up"], one["on_news"]["no_quote"]) == (2, 1, 1)
+    assert one["on_news"]["average"] == pytest.approx((0.5 - 1.0) / 2)
+    assert (one["no_news"]["settled"], one["no_news"]["up"]) == (2, 0) and one["no_news"]["average"] == pytest.approx(-0.15)
+    assert one["on_news"]["worst"][0]["symbol"] == "GONE" and one["no_news"]["worst"][0]["symbol"] == "FEW"
+    assert sc.scorecard(db)["horizons"][1]["on_news"]["share_up"] is None  # nothing measured at 5 days

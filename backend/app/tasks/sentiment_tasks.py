@@ -281,6 +281,9 @@ def watch_scan_task(self):
         if rows:
             stats["news"] = watch_news.fetch(self.db, rows)
             stats["linked"] = watch_news.link(self.db, rows)
+            stats["news_saved"] = watch_scorecard.record_news(
+                self.db, rows, watch_news.articles(self.db), today_in_toronto()
+            )
     except Exception:
         self.db.rollback()
         logger.exception("Watch news failed")

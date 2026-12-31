@@ -204,6 +204,11 @@ every request. The response says when the scan ran, and the page shows that time
    it would count only survivors and flatter the list. The page shows the share of listed stocks
    that were up, the average move, the worst moves, and the "no quote" count. This is the only way to learn whether the list is any
    good, and it keeps the page honest if it is not. It needs a table and a migration, so back up first.
+   *Split by news (2026-12-31).* Each pick also keeps the headline count and tags the list showed when it was
+   saved (`articles`, `catalysts`), written by the nightly task after the link step and only the first time for
+   a session. The scorecard then shows every horizon three ways: all picks, picks on the news (at least 2
+   headlines and twice the usual volume, the list's own rule) and the rest. Picks saved before this have no
+   news data and are in neither group. This is what tells whether the news pass is worth anything.
 4. **Chatter.** After #163: r/pennystocks mentions as a second signal, with the same name match.
 
 ## Risks and open points

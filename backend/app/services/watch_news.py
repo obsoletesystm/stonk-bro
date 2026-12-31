@@ -123,6 +123,11 @@ def articles(db: Session, client: Optional[redis.Redis] = None) -> Dict[str, Lis
 TAG_PATTERNS = {tag: re.compile(r'\b(?:' + '|'.join(map(re.escape, words)) + ')', re.I) for tag, words in CATALYSTS.items()}
 
 
+def on_news(articles: int, rel_volume: float) -> bool:
+    """The list's rule: enough distinct headlines and enough trading. The scorecard splits its picks the same way."""
+    return articles >= MIN_ARTICLES and rel_volume >= MIN_REL_VOLUME
+
+
 def tags(title: str) -> List[str]:
     return [tag for tag, pattern in TAG_PATTERNS.items() if pattern.search(title)]
 
