@@ -120,16 +120,18 @@ def get_recent_news(
 @router.post("/{symbol}/ask")
 def ask_about_news(symbol: str, body: news_schemas.NewsQuestion, db: Session = Depends(get_db)):
     """
-    Answer a question about a stock from its news of the last 30 days, streamed as JSON lines:
+    Answer a question about a stock from its news of the last 30 days and its stored price facts
+    (recent changes, range, RSI, 50-day average, and the holding if any), streamed as JSON lines:
     {"sources": [...]} first, then {"text": "..."} pieces, then {"done": true} (or {"error": "..."}).
     """
     symbol = symbol.upper()
     articles = NewsService.get_recent_news(
         db, symbols=[symbol], hours=stock_chat.DAYS * 24, limit=stock_chat.MAX_ARTICLES
     )
-    if not articles:
-        raise HTTPException(status_code=404, detail=f"No news stored for {symbol} in the last {stock_chat.DAYS} days")
-    system, used = stock_chat.build_prompt(symbol, articles)
+    facts = stock_chat.facts(db, symbol)
+    if not articles and not facts:
+        raise HTTPException(status_code=404, detail=f"No news or prices stored for {symbol}")
+    system, used = stock_chat.build_prompt(symbol, articles, facts)
     sources = [
         {"title": a.title, "url": a.url, "published_at": a.published_at.isoformat(), "source": a.source}
         for a in used

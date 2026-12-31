@@ -67,7 +67,7 @@ def attach(rows: List[dict], client: Optional[redis.Redis] = None) -> None:
 
 def write_digest(symbol: str, articles: List[NewsArticle]) -> str:
     """Ask the model for a digest of these articles. Raises requests errors when Ollama is down."""
-    system, _ = stock_chat.build_prompt(symbol, articles, PROMPT)
+    system, _ = stock_chat.build_prompt(symbol, articles, template=PROMPT)
     return "".join(stock_chat.ask(system, QUESTION.format(symbol=symbol))).strip()
 
 
