@@ -186,3 +186,10 @@ def test_names_from_a_run_that_fails_partway_are_still_looked_up(db, no_yahoo_se
     with pytest.raises(requests.ConnectionError):
         process_unprocessed(db, analyzer)
     assert db.query(CompanyAlias).one().status == "approved"
+
+
+def test_strip_legal_drops_one_legal_ending_and_keeps_the_rest():
+    from app.services.company_linker import strip_legal
+    assert strip_legal("TELUS Corporation") == "TELUS" and strip_legal("Stallion Uranium Corp.") == "Stallion Uranium"
+    assert strip_legal("Evotec SE") == "Evotec" and strip_legal("Adamas Trust, Inc.") == "Adamas Trust"
+    assert strip_legal("Corporate Travel") == "Corporate Travel" and strip_legal(None) == ""

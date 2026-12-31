@@ -1,6 +1,6 @@
 """Pydantic schemas for news and sentiment"""
 from pydantic import BaseModel, Field, StringConstraints, field_validator
-from typing import Annotated, Optional, List, Dict, Any
+from typing import Annotated, Optional, List
 from datetime import datetime, timezone
 
 

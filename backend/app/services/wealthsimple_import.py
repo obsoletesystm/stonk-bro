@@ -4,7 +4,7 @@ import io
 from collections import Counter
 from datetime import datetime
 from itertools import accumulate
-from typing import Dict, List
+from typing import Dict
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException

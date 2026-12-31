@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.sentiment import RawContent, SourceType
-from app.services.company_linker import EVERYDAY_WORDS
+from app.services.company_linker import EVERYDAY_WORDS, strip_legal
 from app.services.content_processor import link_text
 from app.services.news_aggregator import HOLDING_FEED, get_news_aggregator
 
@@ -30,7 +30,6 @@ TTL = 5 * 24 * 3600  # as long as the scan
 HOURS = 48
 MIN_ARTICLES = 2  # distinct headlines for a stock to count as on the news
 MIN_REL_VOLUME = 2.0
-LEGAL = re.compile(r'[,\s]+(corporation|corp|incorporated|inc|limited|ltd|plc|co|se|ag|nv|sa|llc|lp)\.?$', re.I)
 
 # Plain keyword lists, not a model: cheap and predictable. A headline gets every tag it has a keyword for.
 CATALYSTS = {
@@ -47,7 +46,7 @@ CATALYSTS = {
 def search_name(name: Optional[str]) -> Optional[Pattern]:
     """A pattern for the company's name in text, without the legal suffix. None for a name too short or too
     ordinary to match safely ("Global", "Gold"): it would link news about anything."""
-    short = LEGAL.sub('', name or '').strip()
+    short = strip_legal(name)
     if len(short) < 4 or short.lower() in EVERYDAY_WORDS:
         return None
     return re.compile(r'(?<!\w)' + re.escape(short) + r'(?!\w)', re.I)

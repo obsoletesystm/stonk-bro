@@ -28,6 +28,13 @@ EVERYDAY_WORDS = set(
 
 Matcher = Tuple[Pattern, Dict[str, str]]
 
+# News says "Telus", not "TELUS Corporation": the legal ending is dropped before a name is searched for
+LEGAL = re.compile(r'[,\s]+(corporation|corp|incorporated|inc|limited|ltd|plc|co|se|ag|nv|sa|llc|lp)\.?$', re.I)
+
+
+def strip_legal(name: Optional[str]) -> str:
+    return LEGAL.sub('', name or '').strip()
+
 
 def ticker_base(symbol: str) -> Optional[str]:
     """The name news uses for a listing with an exchange suffix: XEQT for XEQT.TO.

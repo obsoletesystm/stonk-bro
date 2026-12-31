@@ -22,6 +22,7 @@ __all__ = [
     "CashMovement",
     "Alert",
     "AlertHistory",
+    "WatchPick",
     # Sentiment models
     "RawContent",
     "ScrapedSource",

@@ -8,7 +8,7 @@ These tasks handle:
 from celery import Task
 from celery.utils.log import get_task_logger
 from typing import Dict, List, Optional
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from app.celery_app import celery_app
 from app.core.config import settings

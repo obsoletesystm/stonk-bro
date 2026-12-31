@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.core.config import settings
 from app.core.db import Base
-from app.models import *  # Import all models
+from app.models import *  # noqa: F403  Import all models: each one registers its table on Base.metadata
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

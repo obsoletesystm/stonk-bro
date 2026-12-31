@@ -2,10 +2,9 @@
 import json
 import logging
 from fastapi import APIRouter, HTTPException
-from typing import List, Optional
 import redis
 import yfinance as yf
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from app.core.config import settings
 from app.services.data_fetcher import complete_rows

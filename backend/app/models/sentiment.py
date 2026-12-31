@@ -1,9 +1,8 @@
 """Sentiment data models for social media scraping and analysis"""
 from sqlalchemy import (
     Column, String, Text, Integer, BigInteger, Float, Boolean,
-    DateTime, ForeignKey, Index, JSON, Enum as SQLEnum
+    DateTime, ForeignKey, Index, JSON
 )
-from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.db import Base
 import enum

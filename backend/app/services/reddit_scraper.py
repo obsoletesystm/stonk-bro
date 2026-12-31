@@ -10,7 +10,7 @@ This module handles:
 import logging
 import time
 from datetime import datetime
-from typing import List, Dict, Set, Optional
+from typing import List, Dict, Optional
 import praw
 from praw.exceptions import APIException, PRAWException
 from prawcore.exceptions import ResponseException, RequestException

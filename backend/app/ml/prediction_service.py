@@ -7,7 +7,6 @@ from typing import Dict, Any, Optional, List
 from datetime import datetime
 import logging
 import pandas as pd
-import numpy as np
 from sqlalchemy.orm import Session
 
 from app.ml.baseline import beats_baseline, improvement_over_baseline

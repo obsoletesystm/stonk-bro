@@ -12,7 +12,7 @@ from sqlalchemy import cast, Text
 
 from app.models.news import NewsArticle, SentimentHistory
 from app.models.sentiment import CompanyAlias
-from app.services.company_linker import ticker_base
+from app.services.company_linker import strip_legal, ticker_base
 from app.services.sentiment_service import get_sentiment_analyzer
 from app.core.config import settings
 from app.core.db import dialect_insert
@@ -93,7 +93,7 @@ class NewsFetcher:
                         import yfinance as yf
                         name = (yf.Ticker(symbol).info or {}).get('longName')
                         # "TELUS Corporation" as an exact phrase matches almost nothing; news says "Telus"
-                        name = re.sub(r'[,\s]+(corporation|corp|incorporated|inc|limited|ltd|plc|co)\.?$', '', name or '', flags=re.I)
+                        name = strip_legal(name)
                         if name:  # a failed lookup is not cached, so the next run tries again
                             self._cache_name(symbol.upper(), name)
                     except Exception as e:

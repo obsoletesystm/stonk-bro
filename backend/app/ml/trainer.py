@@ -1,7 +1,7 @@
 """Model training pipeline"""
 import numpy as np
 import pandas as pd
-from typing import Dict, Any, Tuple, Optional
+from typing import Dict, Any, Tuple
 from datetime import datetime
 import logging
 import os

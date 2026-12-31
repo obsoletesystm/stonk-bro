@@ -97,7 +97,8 @@ def test_links_use_the_title_and_opening_of_recent_news_and_write_no_stock_tags(
 
 
 def test_articles_come_newest_first_and_a_missing_redis_gives_none(db):
-    old, new = add(db, "Stallion Uranium drills", hours_ago=5), add(db, "Stallion Uranium assay", hours_ago=1)
+    add(db, "Stallion Uranium drills", hours_ago=5)
+    add(db, "Stallion Uranium assay", hours_ago=1)
     redis = FakeRedis()
     wn.link(db, [stock("STUD.V", "Stallion Uranium Corp.")], redis, NOW)
     got = wn.articles(db, redis)["STUD.V"]

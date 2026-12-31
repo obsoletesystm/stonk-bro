@@ -97,7 +97,7 @@ kubectl -n stonk-bro create job --from=cronjob/backup backup-now
 
 ```bash
 # Install dependencies
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
 # Run development server (with auto-reload)
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
@@ -108,16 +108,12 @@ pytest
 # Run tests with coverage
 pytest --cov=app tests/
 
-# Run linting
+# Run linting (the code is not black-formatted: do not run black)
 ruff check .
-black --check .
-
-# Format code
-black .
 ruff check --fix .
 
 # Run Celery worker locally
-celery -A app.celery worker --loglevel=info
+celery -A app.celery_app.celery_app worker --loglevel=info
 
 
 # Database migrations
@@ -133,15 +129,15 @@ alembic downgrade -1
 npm install
 
 # Run development server
-npm start
+npm run dev
 
-# Build for production
+# Build for production (also type-checks)
 npm run build
 
-# Run tests
-npm test
+# Check types only
+npx tsc --noEmit
 
-# Run linting
+# Run linting (there is no frontend test runner)
 npm run lint
 ```
 
