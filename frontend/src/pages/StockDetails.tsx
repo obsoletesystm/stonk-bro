@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useQuery, useQueries } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -12,7 +12,6 @@ import {
   Plus,
   Bell,
   Target,
-  Newspaper,
   CalendarDays,
 } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
@@ -26,8 +25,8 @@ import PredictionRecord from '../components/PredictionRecord'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AddHoldingModal from '../components/AddHoldingModal'
 import { sentimentKind } from '../lib/sentiment'
-import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getPortfolios, getPortfolioPerformance, getDividendShares } from '../lib/api'
-import type { StockQuote, Prediction, SentimentSummary, Portfolio } from '../types'
+import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getNews, getPortfolios, getPortfolioPerformance, getDividendShares } from '../lib/api'
+import type { StockQuote, Prediction, SentimentSummary, Portfolio, Holding, NewsArticle } from '../types'
 import { format, parseISO } from 'date-fns'
 import { currencyOf, money, price, pricesUpdated } from '../lib/format'
 
@@ -93,6 +92,14 @@ export default function StockDetails() {
     enabled: !!symbol,
   })
 
+  // The sentiment figure covers 7 days; the headlines are the latest, however old
+  const { data: newsData, isLoading: isLoadingNews } = useQuery({
+    queryKey: ['stock-news', symbol],
+    queryFn: async () => (await getNews({ symbols: symbol!.toUpperCase(), page_size: 5 })).data,
+    enabled: !!symbol,
+  })
+  const articles: NewsArticle[] = newsData?.articles || []
+
   const { data: portfoliosData } = useQuery({
     queryKey: ['portfolios'],
     queryFn: async () => (await getPortfolios()).data,
@@ -106,9 +113,16 @@ export default function StockDetails() {
       queryFn: async () => (await getPortfolioPerformance(p.id)).data,
     })),
   })
-  const held = holdingQueries.some((q) =>
-    (q.data as { holdings: { symbol: string }[] } | undefined)?.holdings.some((h) => h.symbol === symbol?.toUpperCase()),
+  const lots = holdingQueries.flatMap((q) =>
+    ((q.data as { holdings: Holding[] } | undefined)?.holdings || []).filter((h) => h.symbol === symbol?.toUpperCase()),
   )
+  const held = lots.length > 0
+  const sum = (field: 'shares' | 'total_cost' | 'current_value' | 'gain_loss') =>
+    lots.reduce((total, h) => total + (h[field] ?? 0), 0)
+  // No price for a lot means no value or gain to show: a part total would read as the whole
+  const valued = lots.every((h) => h.current_value != null)
+  // Add goes to the first portfolio, which refuses a symbol it already has
+  const inFirst = lots.some((h) => h.portfolio_id === portfolioId)
 
   const quote: StockQuote | null = quoteData || null
   const history: any[] = historyData || []
@@ -181,15 +195,29 @@ export default function StockDetails() {
           <div>
             <h1 className="text-4xl font-bold text-gray-900">{symbol}</h1>
             <p className="text-xl text-gray-600 mt-2">{quote.name}</p>
+            {held && (
+              <p className="text-sm text-gray-700 mt-2">
+                You own {Number(sum('shares').toFixed(4))} shares, average cost {money(sum('total_cost') / sum('shares'))}
+                {valued && (
+                  <>
+                    , worth {money(sum('current_value'))}{' '}
+                    <span className={sum('gain_loss') >= 0 ? 'text-green-600' : 'text-red-600'}>
+                      ({sum('gain_loss') >= 0 ? '+' : ''}{money(sum('gain_loss'))}
+                      {sum('total_cost') > 0 && `, ${((sum('gain_loss') / sum('total_cost')) * 100).toFixed(2)}%`})
+                    </span>
+                  </>
+                )}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <button
-              onClick={() => (portfolioId ? setIsAddHoldingModalOpen(true) : navigate('/portfolio'))}
+              onClick={() => (portfolioId && !inFirst ? setIsAddHoldingModalOpen(true) : navigate('/portfolio'))}
               title={portfolioId ? undefined : 'Create a portfolio first'}
               className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition-colors inline-flex items-center space-x-2"
             >
-              <Plus className="w-4 h-4" />
-              <span>Add to Portfolio</span>
+              {!inFirst && <Plus className="w-4 h-4" />}
+              <span>{inFirst ? 'View in Portfolio' : 'Add to Portfolio'}</span>
             </button>
             <button
               onClick={() => setIsAlertModalOpen(true)}
@@ -263,7 +291,7 @@ export default function StockDetails() {
         <div className={showPrediction ? 'lg:col-span-2' : ''}>
           <Card title="Price History">
             {/* Period Selector */}
-            <div className="mb-6 flex items-center space-x-2">
+            <div className="mb-6 flex flex-wrap items-center gap-2">
               {['1d', '5d', '1mo', '3mo', '6mo', '1y'].map((p) => (
                 <button
                   key={p}
@@ -399,74 +427,65 @@ export default function StockDetails() {
 
       {/* News & Sentiment */}
       <Card title="News & Sentiment">
-        {isLoadingSentiment ? (
+        {isLoadingNews || isLoadingSentiment ? (
           <div className="py-12">
             <Loader />
           </div>
-        ) : sentiment && sentiment.total_articles > 0 ? (
-          <div>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
-              <div className="text-center p-4 bg-gray-50 rounded-lg">
-                <Newspaper className="w-8 h-8 text-gray-600 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-gray-900">{sentiment.total_articles}</p>
-                <p className="text-sm text-gray-600">Total Articles</p>
-              </div>
-
-              <div className="text-center p-4 bg-green-50 rounded-lg">
-                <TrendingUp className="w-8 h-8 text-green-600 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-green-900">{sentiment.positive_count}</p>
-                <p className="text-sm text-green-700">Positive</p>
-              </div>
-
-              <div className="text-center p-4 bg-gray-50 rounded-lg">
-                <Activity className="w-8 h-8 text-gray-600 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-gray-900">{sentiment.neutral_count}</p>
-                <p className="text-sm text-gray-600">Neutral</p>
-              </div>
-
-              <div className="text-center p-4 bg-red-50 rounded-lg">
-                <TrendingDown className="w-8 h-8 text-red-600 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-red-900">{sentiment.negative_count}</p>
-                <p className="text-sm text-red-700">Negative</p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-4 p-6 bg-gradient-to-r from-gray-50 to-white rounded-lg border border-gray-200">
-              <div>
-                <p className="text-sm font-medium text-gray-600 mb-1">
-                  Average Sentiment
-                  <Term name="sentiment" />
-                </p>
-                <div className="flex items-center space-x-3">
-                  <span className="text-3xl font-bold text-gray-900">
-                    {sentiment.avg_sentiment.toFixed(3)}
-                  </span>
-                  <span
-                    className={`px-3 py-1 rounded-full text-sm font-medium ${
-                      getSentimentLabel(sentiment.avg_sentiment, sentiment.total_articles).bg
-                    } ${getSentimentLabel(sentiment.avg_sentiment, sentiment.total_articles).color}`}
-                  >
-                    {getSentimentLabel(sentiment.avg_sentiment, sentiment.total_articles).label}
-                  </span>
-                </div>
-              </div>
-              {sentiment.sentiment_trend && (
-                <div className="text-right">
-                  <p className="text-sm font-medium text-gray-600 mb-1">Trend</p>
-                  <p className="text-lg font-semibold text-gray-900 capitalize">
-                    {sentiment.sentiment_trend}
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
         ) : (
-          <div className="text-center py-12">
-            <Newspaper className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-            <p className="text-gray-500 text-sm">
-              {sentiment ? 'No news for this stock yet' : 'No sentiment data available'}
-            </p>
-          </div>
+          <>
+            {sentiment && sentiment.total_articles > 0 && (
+              <p className="mb-4 text-sm text-gray-600">
+                Last 7 days: {sentiment.total_articles} article{sentiment.total_articles === 1 ? '' : 's'}, average sentiment{' '}
+                {sentiment.avg_sentiment.toFixed(3)}
+                <Term name="sentiment" />
+                <span
+                  className={`ml-2 px-2 py-0.5 rounded-full text-xs font-medium ${
+                    getSentimentLabel(sentiment.avg_sentiment, sentiment.total_articles).bg
+                  } ${getSentimentLabel(sentiment.avg_sentiment, sentiment.total_articles).color}`}
+                >
+                  {getSentimentLabel(sentiment.avg_sentiment, sentiment.total_articles).label}
+                </span>
+                {sentiment.sentiment_trend && `, trend ${sentiment.sentiment_trend}`}
+              </p>
+            )}
+            {articles.length === 0 ? (
+              <p className="py-6 text-center text-gray-500 text-sm">
+                {newsData ? 'No news for this stock yet' : 'Could not load the news'}
+              </p>
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {articles.map((a) => (
+                  <li key={a.id} className="py-3 flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <a
+                        href={a.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-gray-900 hover:text-primary-600"
+                      >
+                        {a.title}
+                      </a>
+                      <p className="text-xs text-gray-500 mt-1">{format(new Date(a.published_at), 'MMM d, yyyy h:mm a')}</p>
+                    </div>
+                    {a.sentiment_score != null && (
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded-full text-xs font-medium ${
+                          getSentimentLabel(a.sentiment_score, 1).bg
+                        } ${getSentimentLabel(a.sentiment_score, 1).color}`}
+                      >
+                        {getSentimentLabel(a.sentiment_score, 1).label}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(newsData?.total ?? 0) > articles.length && (
+              <Link to={`/news?symbol=${encodeURIComponent(symbol)}`} className="text-sm text-primary-600 hover:text-primary-700">
+                All {newsData.total} articles →
+              </Link>
+            )}
+          </>
         )}
       </Card>
 

@@ -86,7 +86,7 @@ export default function AskStock({ symbol }: { symbol: string }) {
           maxLength={500}
           aria-label={`Ask a question about ${symbol}`}
           placeholder="For example: why is it down this week?"
-          className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          className="flex-1 min-w-0 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
         />
         <button
           type="submit"
