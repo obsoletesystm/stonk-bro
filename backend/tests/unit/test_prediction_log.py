@@ -80,7 +80,7 @@ def test_the_scorecard_sets_the_model_against_no_change_and_always_up(db):
     add(db, 0.01)                                              # not measured
     add(db, 0.5, 0.5, symbol="OTHR")
     card = prediction_log.scorecard(db, "acme")
-    assert (card["logged"], card["measured"], card["first_session"]) == (4, 3, TODAY - timedelta(days=3))
+    assert (card["logged"], card["measured"]) == (4, 3)
     assert card["direction_right"] == pytest.approx(1 / 3) and card["always_up_right"] == pytest.approx(1 / 3)
     assert card["rmse"] == pytest.approx(((0.01 ** 2 + 0.03 ** 2 + 0.01 ** 2) / 3) ** 0.5)
     assert card["no_change_rmse"] == pytest.approx(((0.02 ** 2 + 0.02 ** 2) / 3) ** 0.5)
@@ -141,5 +141,17 @@ def test_the_scorecard_route_answers_in_its_shape(db):
     app.include_router(ml.router, prefix="/ml")
     app.dependency_overrides[get_db] = lambda: db
     body = TestClient(app).get("/ml/scorecard", params={"symbol": "acme"}).json()
-    assert body["measured"] == 1 and body["direction_right"] == 1.0 and body["first_session"] == str(TODAY)
-    assert set(body) == {"logged", "measured", "first_session", "direction_right", "always_up_right", "rmse", "no_change_rmse"}
+    assert body["measured"] == 1 and body["direction_right"] == 1.0
+    assert set(body) == {"logged", "measured", "direction_right", "always_up_right", "rmse", "no_change_rmse"}
+
+
+def test_a_database_error_on_one_symbol_does_not_stop_the_next(db):
+    def predict(session, symbol):
+        if symbol == "BAD":
+            session.add(PredictionLog(symbol="BAD"))  # no date or prediction: the flush fails
+            session.flush()
+        return {"prediction": 0.01, "session_date": TODAY, "model_metadata": {"beats_baseline": True}}
+
+    service = MagicMock()
+    service.predict.side_effect = predict
+    assert prediction_log.record(db, ["BAD", "ACME"], service, TODAY) == 1

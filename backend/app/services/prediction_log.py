@@ -32,6 +32,7 @@ def record(db: Session, symbols: List[str], service, today: date) -> int:
             continue
         except Exception:
             logger.exception(f"Prediction failed for {symbol}")
+            db.rollback()  # a database error would otherwise fail every symbol after this one
             continue
         if p["session_date"] != today:
             logger.info(f"Latest close of {symbol} is {p['session_date']}, not today: not logged")
@@ -83,7 +84,6 @@ def scorecard(db: Session, symbol: Optional[str] = None) -> dict:
     return {
         "logged": len(rows),
         "measured": n,
-        "first_session": min((r.session_date for r in rows), default=None),
         # a flat day is neither up nor down, so it counts against both
         "direction_right": sum(1 for r in done if r.predicted * r.actual > 0) / n if n else None,
         "always_up_right": sum(1 for r in done if r.actual > 0) / n if n else None,
