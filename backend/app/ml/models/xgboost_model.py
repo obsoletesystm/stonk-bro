@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 import xgboost as xgb
-from typing import Dict, Any, Optional
+from typing import Dict, Optional
 import logging
 import pickle
 

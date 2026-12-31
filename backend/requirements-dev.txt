@@ -1,0 +1,5 @@
+# Tests only: the image does not install these. httpx is what FastAPI's TestClient runs on.
+-r requirements.txt
+httpx==0.26.0
+pytest==7.4.4
+pytest-cov==4.1.0

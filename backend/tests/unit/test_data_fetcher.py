@@ -61,7 +61,7 @@ def test_a_cached_answer_skips_yahoo_and_use_cache_false_bypasses_it(db):
          patch.object(DataFetcher, "_rate_limit"):
         first = fetcher.fetch_historical_yfinance("T.TO", period="5d")
         again = fetcher.fetch_historical_yfinance("T.TO", period="5d")
-        fresh = fetcher.fetch_historical_yfinance("T.TO", period="5d", use_cache=False)
+        fetcher.fetch_historical_yfinance("T.TO", period="5d", use_cache=False)
     assert first == again and len(first) == 2
     assert ticker.call_count == 2  # the repeat came from the cache; use_cache=False went to Yahoo
 

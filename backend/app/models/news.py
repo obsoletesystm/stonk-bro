@@ -1,7 +1,6 @@
 """News and sentiment data models"""
 from sqlalchemy import Column, String, Text, Float, DateTime, Integer, Index, JSON
 from sqlalchemy.sql import func
-from datetime import datetime
 
 from app.core.db import Base
 

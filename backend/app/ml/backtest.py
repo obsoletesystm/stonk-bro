@@ -133,7 +133,6 @@ class Backtester:
             Dictionary with performance metrics
         """
         strategy_returns = returns_df['strategy_return'].values
-        actual_returns = returns_df['actual_return'].values
 
         # Total return
         total_return = returns_df['cumulative_return'].iloc[-1] - 1

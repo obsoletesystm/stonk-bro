@@ -6,7 +6,6 @@ from celery import Task
 from app.celery_app import celery_app
 from app.core.db import SessionLocal
 from app.services.alert_service import AlertService
-from app.services.news_alert_service import NewsAlertService
 from app.utils.discord import send_price_alert_discord, send_news_alert_discord
 
 logger = logging.getLogger(__name__)

@@ -1,0 +1,3 @@
+[lint]
+# Real-error rules only. The code is not styled to the wider default sets.
+select = ["F"]

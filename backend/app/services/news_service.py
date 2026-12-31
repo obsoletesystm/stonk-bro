@@ -4,7 +4,7 @@ import statistics
 from typing import List, Optional, Tuple
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
-from sqlalchemy import and_, or_, desc, func, cast, Text
+from sqlalchemy import or_, desc, func, cast, Text
 
 from app.models.news import NewsArticle, SentimentHistory
 

@@ -2,7 +2,6 @@
 from celery.result import AsyncResult
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from typing import Optional, List
 
 from app.celery_app import celery_app
 from app.core.db import get_db

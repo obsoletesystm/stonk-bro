@@ -13,14 +13,13 @@ import time
 import re
 from datetime import datetime
 from typing import Dict, List, Optional, Pattern
-from urllib.parse import quote, urlparse
+from urllib.parse import quote
 
 import feedparser
 import requests
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
-from app.models.sentiment import RawContent, ScrapedSource, SourceType
+from app.models.sentiment import ScrapedSource, SourceType
 from app.services.company_linker import build_matcher, match_aliases
 from app.services.content_processor import LEAD_CHARS, extract_symbols, known_symbols
 from app.services.raw_content_store import save_raw_content

@@ -3,7 +3,7 @@ import logging
 import yfinance as yf
 import requests
 from typing import Optional, Dict, List
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import redis
 import json
 import time

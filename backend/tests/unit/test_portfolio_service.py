@@ -93,7 +93,6 @@ def test_only_buy_and_sell_are_accepted_and_nothing_is_saved_for_the_rest(db, ki
 def test_unpriced_holding_counts_at_cost_but_shows_no_price(db):
     from unittest.mock import MagicMock, patch
 
-    import pandas as pd
 
     db.add_all([
         PortfolioHolding(portfolio_id=1, symbol="UP.TO", shares=10, average_cost=100),    # priced at 120

@@ -1,7 +1,6 @@
 """Alert service"""
 import logging
 from sqlalchemy.orm import Session
-from sqlalchemy import and_
 from typing import List, Optional
 from datetime import datetime
 import yfinance as yf

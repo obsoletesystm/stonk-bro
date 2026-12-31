@@ -51,7 +51,7 @@ kubectl -n stonk-bro create job --from=cronjob/backup backup-now
 ```bash
 cd backend
 python -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 pytest                       # tests/ only; the Postgres integration test skips without a database
 ```
 
