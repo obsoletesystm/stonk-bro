@@ -11,9 +11,9 @@ namespace: stonk-bro
 # Image tags live here only. Bump newTag after pushing a new image to the registry.
 images:
   - name: localhost:30500/stonk-bro/api
-    newTag: 0.1.81
+    newTag: 0.1.82
   - name: localhost:30500/stonk-bro/frontend
-    newTag: 0.1.53
+    newTag: 0.1.54
 
 resources:
   - namespace.yaml
