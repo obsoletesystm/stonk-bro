@@ -22,6 +22,7 @@ import Term from '../components/Term'
 import Loader from '../components/Loader'
 import TrainModel from '../components/TrainModel'
 import AskStock from '../components/AskStock'
+import PredictionRecord from '../components/PredictionRecord'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AddHoldingModal from '../components/AddHoldingModal'
 import { sentimentKind } from '../lib/sentiment'
@@ -390,6 +391,7 @@ export default function StockDetails() {
             ) : (
               <TrainModel key={symbol} symbol={symbol} />
             )}
+            {symbol && <PredictionRecord symbol={symbol} />}
           </Card>
         </div>
         )}

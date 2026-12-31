@@ -192,3 +192,13 @@ export interface StockSearchResult {
   exchange: string
   type?: string | null
 }
+
+export interface PredictionScorecard {
+  logged: number
+  measured: number
+  first_session: string | null
+  direction_right: number | null
+  always_up_right: number | null
+  rmse: number | null
+  no_change_rmse: number | null
+}
