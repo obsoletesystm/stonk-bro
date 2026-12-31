@@ -6,7 +6,7 @@ A self-hosted stock research platform for managing a Canadian TFSA portfolio. Fa
 
 - **Portfolio tracking**: holdings, buy/sell transactions, performance
 - **Price and news alerts**: Discord notifications
-- **Sentiment pipeline**: Reddit and RSS collected into `raw_content`, scored by Ollama, linked to stocks
+- **Sentiment pipeline**: RSS news collected into `raw_content`, scored by Ollama, linked to stocks
 - **Company-to-ticker audit queue**: Ollama proposes names; new ones Yahoo's search confirms are approved automatically, you review the rest (`/api/v1/company-aliases`)
 - **Technical indicators and ML predictions**
 - **Ask about the news**: on a stock's page, a question is answered by Ollama from that stock's news of the last 30 days (`POST /api/v1/news/{symbol}/ask`)
@@ -15,7 +15,7 @@ A self-hosted stock research platform for managing a Canadian TFSA portfolio. Fa
 
 Manifests are in `k8s/` and applied with kustomize. Images come from the in-cluster registry at `localhost:30500`.
 
-1. **Secrets:** copy `k8s/secret.example.yaml` to `k8s/secret.yaml` (git-ignored) and fill it in. `DATABASE_URL` must use the same password as `POSTGRES_PASSWORD`. Reddit collection only runs when `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET` are set.
+1. **Secrets:** copy `k8s/secret.example.yaml` to `k8s/secret.yaml` (git-ignored) and fill it in. `DATABASE_URL` must use the same password as `POSTGRES_PASSWORD`.
 2. **Build and push the api image** on the server (it is amd64). Do not pack the source with plain `tar` from macOS: it adds `._*` files (`backend/.dockerignore` excludes them from the image):
    ```bash
    git archive HEAD backend | ssh will@server.local 'rm -rf /tmp/stonk-build && mkdir -p /tmp/stonk-build && tar -x -C /tmp/stonk-build'

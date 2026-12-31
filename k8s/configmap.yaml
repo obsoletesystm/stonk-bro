@@ -12,7 +12,6 @@ data:
   WATCH_MAX_PRICE: "5"
   WATCH_MIN_VOLUME: "100000"
   WATCH_EXCHANGES: "TOR,VAN,CNQ,NMS,NYQ,ASE"
-  REDDIT_USER_AGENT: "stonk-bro:v1.0.0 (by /u/your_reddit_username)"
 ---
 # Replaces the image's init scripts. Its init-time "CREATE EXTENSION timescaledb" hangs on this node;
 # the api migrate init container creates the extension against the running server instead.

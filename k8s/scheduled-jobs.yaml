@@ -142,7 +142,7 @@ spec:
                 - secretRef: {name: stonk-bro-secrets}
                 - configMapRef: {name: stonk-bro-config}
 ---
-# Score collected Reddit/RSS content with Ollama
+# Score collected RSS content with Ollama
 apiVersion: batch/v1
 kind: CronJob
 metadata:
