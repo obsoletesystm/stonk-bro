@@ -43,6 +43,7 @@ export const getStockHistory = (symbol: string, period = '1mo') =>
     params: { period, interval: HISTORY_INTERVAL[period] ?? '1d' },
   })
 export const getStockPrediction = (symbol: string) => api.get(`/ml/${symbol}/predict`)
+export const getPredictionScorecard = (symbol: string) => api.get('/ml/scorecard', { params: { symbol } })
 export const trainModel = (symbol: string) => api.post(`/ml/${symbol}/train`, { symbol })
 export const getTrainingStatus = (taskId: string) => api.get(`/ml/train/${taskId}`)
 

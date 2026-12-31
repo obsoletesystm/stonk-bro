@@ -123,3 +123,13 @@ class FeatureImportanceResponse(BaseModel):
     symbol: str
     model_type: str
     top_features: List[FeatureImportance]
+
+
+class PredictionScorecard(BaseModel):
+    """Logged predictions against what happened. The shares and errors are empty until one is measured."""
+    logged: int
+    measured: int
+    direction_right: Optional[float] = None
+    always_up_right: Optional[float] = None
+    rmse: Optional[float] = None
+    no_change_rmse: Optional[float] = None

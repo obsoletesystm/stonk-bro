@@ -1,4 +1,6 @@
 """ML prediction endpoints"""
+from typing import Optional
+
 from celery.result import AsyncResult
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -9,6 +11,7 @@ from app.ml.prediction_service import PredictionService
 from app.ml.backtest import Backtester
 from app.ml.features import FeatureEngineering
 from app.schemas import ml as ml_schemas
+from app.services import prediction_log
 from app.tasks.ml_tasks import train_model_task
 import logging
 
@@ -20,6 +23,12 @@ MIN_BACKTEST_DAYS = 20  # fewer days than this say nothing about a strategy
 
 # Initialize services
 prediction_service = PredictionService()
+
+
+@router.get("/scorecard", response_model=ml_schemas.PredictionScorecard)
+def get_prediction_scorecard(symbol: Optional[str] = None, db: Session = Depends(get_db)):
+    """How logged predictions turned out, for one stock or all, against guessing "no change" and "always up"."""
+    return prediction_log.scorecard(db, symbol)
 
 
 @router.get("/{symbol}/predict", response_model=ml_schemas.PredictionResponse)

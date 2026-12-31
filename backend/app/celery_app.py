@@ -29,6 +29,7 @@ SLOW_TASKS = [
     'watch_scan',
     'app.tasks.news_tasks.score_news_task',
     'app.tasks.ml_tasks.train_model_task',
+    'app.tasks.ml_tasks.log_predictions_task',
 ]
 celery_app.conf.task_routes = {name: {'queue': 'slow'} for name in SLOW_TASKS}
 

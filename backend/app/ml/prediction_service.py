@@ -217,6 +217,7 @@ class PredictionService:
             'target_type': target_type,
             'horizon': horizon,
             'current_price': current_price,
+            'session_date': df.index[-1].date(),  # the day of the close predicted from
             'prediction': float(prediction),
             'timestamp': datetime.now().isoformat(),
             'model_metadata': {

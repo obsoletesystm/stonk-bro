@@ -198,6 +198,34 @@ spec:
                 - secretRef: {name: stonk-bro-secrets}
                 - configMapRef: {name: stonk-bro-config}
 ---
+# Log today's prediction for each held stock and measure earlier ones, after the daily prices are in
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: log-predictions
+  namespace: stonk-bro
+  labels: {app: stonk-bro, component: log-predictions}
+spec:
+  schedule: "0 18 * * 1-5"
+  timeZone: America/Toronto
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: queue
+              image: localhost:30500/stonk-bro/api
+              imagePullPolicy: IfNotPresent
+              command: ["celery", "-A", "app.celery_app.celery_app", "call", "app.tasks.ml_tasks.log_predictions_task"]
+              envFrom:
+                - secretRef: {name: stonk-bro-secrets}
+                - configMapRef: {name: stonk-bro-config}
+---
 # Scan for low-priced stocks with unusual volume, weekdays after the Toronto close (the penny stock watch list)
 apiVersion: batch/v1
 kind: CronJob
