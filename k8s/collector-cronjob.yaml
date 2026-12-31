@@ -1,4 +1,4 @@
-# Queues the hourly Reddit and news collection. The worker does the actual work.
+# Queues the hourly news collection. The worker does the actual work.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -25,15 +25,8 @@ spec:
                 - python
                 - -c
                 - |
-                  from app.core.config import settings
-                  from app.tasks.sentiment_tasks import collect_reddit_content_task, collect_news_content_task
-                  tasks = [collect_news_content_task]
-                  if settings.REDDIT_CLIENT_ID and settings.REDDIT_CLIENT_SECRET:
-                      tasks.append(collect_reddit_content_task)
-                  else:
-                      print("Reddit skipped: REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET not set in stonk-bro-secrets")
-                  for t in tasks:
-                      print(t.name, t.delay().id)
+                  from app.tasks.sentiment_tasks import collect_news_content_task
+                  print(collect_news_content_task.name, collect_news_content_task.delay().id)
               envFrom:
                 - secretRef: {name: stonk-bro-secrets}
                 - configMapRef: {name: stonk-bro-config}

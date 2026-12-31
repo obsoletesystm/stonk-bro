@@ -2,7 +2,7 @@
 Sentiment collection and analysis tasks.
 
 These tasks handle:
-- Scraping Reddit and news sources
+- Collecting news sources
 - Scoring raw content with Ollama and detecting stock mentions
 """
 from celery import Task
@@ -11,7 +11,6 @@ from typing import Dict, List, Optional
 from datetime import datetime
 
 from app.celery_app import celery_app
-from app.core.config import settings
 from app.core.db import SessionLocal
 from app.models.sentiment import CollectionRun
 
@@ -46,95 +45,6 @@ def _record_run(db, status: str, feeds: Optional[List[dict]] = None, error: Opti
         db.commit()
     except Exception:
         logger.exception("Could not save the collection run")
-
-
-@celery_app.task(
-    bind=True,
-    base=DatabaseTask,
-    acks_late=True,  # rerun if worker dies; safe because inserts are idempotent
-    name='collect_reddit_content',
-    max_retries=3,
-    default_retry_delay=60,  # 1 minute
-    autoretry_for=(Exception,),
-    retry_backoff=True,
-    retry_backoff_max=600,  # 10 minutes max
-    retry_jitter=True,
-)
-def collect_reddit_content_task(
-    self,
-    subreddits: Optional[List[str]] = None,
-    limit: int = 100,
-    scrape_comments: bool = True,
-    comment_limit: int = 50
-):
-    """
-    Collect content from Reddit subreddits using PRAW.
-
-    Args:
-        subreddits: List of subreddit names to scrape. If None, uses active sources from DB.
-        limit: Maximum number of posts to fetch per subreddit.
-        scrape_comments: Whether to scrape comments from posts.
-        comment_limit: Maximum number of comments to scrape per post.
-
-    Returns:
-        dict: Statistics about collected content
-    """
-    try:
-        logger.info(
-            f"Starting Reddit collection. Subreddits: {subreddits}, Limit: {limit}, "
-            f"Comments: {'yes' if scrape_comments else 'no'}"
-        )
-
-        if not (settings.REDDIT_CLIENT_ID and settings.REDDIT_CLIENT_SECRET):
-            logger.warning("Reddit credentials not set; skipping Reddit collection")
-            return {"status": "skipped", "reason": "no_credentials"}
-
-        # Import here to avoid circular dependencies
-        from app.services.reddit_scraper import get_reddit_scraper
-
-        scraper = get_reddit_scraper()
-
-        # Credentials are set, so a failed login is an error worth retrying
-        if not scraper.is_authenticated():
-            raise RuntimeError("Reddit login failed; check REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET")
-
-        # Scrape subreddits
-        results = scraper.scrape_multiple_subreddits(
-            db=self.db,
-            subreddit_names=subreddits,
-            limit_per_subreddit=limit,
-            scrape_comments=scrape_comments,
-            comment_limit=comment_limit
-        )
-
-        if not results:
-            logger.warning("No subreddits scraped")
-            return {"status": "skipped", "reason": "no_active_sources"}
-
-        # Aggregate statistics
-        total_posts = sum(s.get('posts_scraped', 0) for s in results.values())
-        total_comments = sum(s.get('comments_scraped', 0) for s in results.values())
-        total_skipped = sum(s.get('posts_skipped', 0) for s in results.values())
-
-        logger.info(
-            f"Reddit collection complete. Posts: {total_posts}, Comments: {total_comments}, "
-            f"Skipped: {total_skipped}"
-        )
-
-        return {
-            "status": "success",
-            "subreddits_scraped": len(results),
-            "posts_collected": total_posts,
-            "comments_collected": total_comments,
-            "posts_skipped": total_skipped,
-            "subreddit_breakdown": results,
-            "timestamp": datetime.utcnow().isoformat()
-        }
-
-    except Exception as e:
-        logger.error(f"Reddit collection failed: {e}", exc_info=True)
-        # Retry with exponential backoff
-        raise
 
 
 @celery_app.task(

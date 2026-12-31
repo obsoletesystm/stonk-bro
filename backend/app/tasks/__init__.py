@@ -14,7 +14,6 @@ from app.tasks.news_tasks import (
 )
 from app.tasks.ml_tasks import train_model_task, train_holdings_task
 from app.tasks.sentiment_tasks import (
-    collect_reddit_content_task,
     collect_news_content_task,
     process_unprocessed_content_task
 )
@@ -34,7 +33,6 @@ __all__ = [
     "train_model_task",
     "train_holdings_task",
     # Sentiment collection tasks
-    "collect_reddit_content_task",
     "collect_news_content_task",
     "process_unprocessed_content_task",
 ]

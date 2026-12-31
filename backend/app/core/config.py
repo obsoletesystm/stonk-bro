@@ -24,11 +24,6 @@ class Settings(BaseSettings):
     ALPHA_VANTAGE_KEY: Optional[str] = None
     NEWS_API_KEY: Optional[str] = None
 
-    # Reddit API (PRAW)
-    REDDIT_CLIENT_ID: Optional[str] = None
-    REDDIT_CLIENT_SECRET: Optional[str] = None
-    REDDIT_USER_AGENT: str = "stonk-bro:v1.0.0 (by /u/your_username)"
-
     # Ollama (sentiment analysis)
     OLLAMA_URL: str = "http://ollama.ollama.svc.cluster.local:11434"
     OLLAMA_MODEL: str = "qwen2.5:3b"
