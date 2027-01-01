@@ -57,7 +57,7 @@ Every suggestion uses an alert type that already exists, so the checking code do
 | Below your cost | price below | 10% under your average cost | latest close is above it | "10% under what you paid" |
 | 52-week low | price below | lowest close of the past year | latest close is above it | "Lowest price in a year" |
 | 52-week high | price above | highest close of the past year | latest close is below it | "Highest price in a year" |
-| Unusual move | daily change % | 2.5 times the standard deviation of the last 60 daily changes, at least 3% | 60 days of prices | "Bigger than this stock's usual day" |
+| Unusual move | daily change % | 2.5 times the typical deviation of the last 60 daily changes (median absolute deviation, scaled), at least 3% | 60 days of prices | "Bigger than this stock's usual day" |
 | Unusual volume | volume above | 3 times the median volume of the last 60 days | 60 days of prices, median above 0 | "Three times the usual trading" |
 | News spike | news volume spike | 3 times usual | at least 3 days of news history before the alert window, averaging an article a day or more | "Much more news than usual" |
 | News turns bad | sentiment below | -0.3 | 5 or more articles in 7 days, and the recent tone is not already below -0.3 | "The news has turned negative" |
