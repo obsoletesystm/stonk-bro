@@ -52,6 +52,8 @@ export const getAlerts = () => api.get('/alerts/')
 export const updateAlert = (id: number, data: any) => api.put(`/alerts/${id}`, data)
 export const createAlert = (data: any) => api.post('/alerts/', data)
 export const deleteAlert = (id: number) => api.delete(`/alerts/${id}`)
+export const getNotifications = () => api.get('/notifications')
+export const markNotificationsRead = (up_to: number) => api.post('/notifications/read', { up_to })
 export const getAlertHistory = (id: number) => api.get(`/alerts/${id}/history`)
 
 // News endpoints
