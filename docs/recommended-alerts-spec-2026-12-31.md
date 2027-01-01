@@ -1,6 +1,6 @@
 # Recommended alerts and notification center: spec
 
-Status: part 1 (notification center) is built. Part 2 is a proposal.
+Status: built.
 
 ## Goal
 
@@ -59,13 +59,14 @@ Every suggestion uses an alert type that already exists, so the checking code do
 | 52-week high | price above | highest close of the past year | latest close is below it | "Highest price in a year" |
 | Unusual move | daily change % | 2.5 times the standard deviation of the last 60 daily changes, at least 3% | 60 days of prices | "Bigger than this stock's usual day" |
 | Unusual volume | volume above | 3 times the median volume of the last 60 days | 60 days of prices, median above 0 | "Three times the usual trading" |
-| News spike | news volume spike | 3 times usual | at least 3 days of news history before the alert window | "Much more news than usual" |
+| News spike | news volume spike | 3 times usual | at least 3 days of news history before the alert window, averaging an article a day or more | "Much more news than usual" |
 | News turns bad | sentiment below | -0.3 | 5 or more articles in 7 days, and the recent tone is not already below -0.3 | "The news has turned negative" |
 
 Prices are rounded to cents, or three decimals under $1. The numbers are constants in one module and
 are a first guess, to be tuned after some weeks of use.
 
-A rule with too little data makes no suggestion.
+A rule with too little data makes no suggestion. The year rules need 200 trading days, and no price
+rule is used when the newest price is more than 7 days old.
 
 ### What is hidden
 

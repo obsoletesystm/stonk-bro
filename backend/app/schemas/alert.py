@@ -27,6 +27,12 @@ def check_threshold(condition: AlertCondition, value: float) -> None:
 Symbol = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10)]
 
 
+class RecommendationKey(BaseModel):
+    """Which suggestion: one per stock and condition"""
+    symbol: Symbol
+    condition: AlertCondition
+
+
 class AlertBase(BaseModel):
     """Base alert schema"""
     symbol: Symbol = Field(..., description="Stock symbol")

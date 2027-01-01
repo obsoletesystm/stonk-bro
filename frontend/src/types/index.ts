@@ -216,3 +216,10 @@ export interface Notifications {
   unread_count: number
   notifications: Notification[]
 }
+
+export interface Recommendation {
+  symbol: string
+  condition: string
+  threshold: number
+  reason: string
+}
