@@ -13,6 +13,7 @@ import {
   Menu,
   X,
 } from 'lucide-react'
+import { useNotifications } from '../lib/useNotifications'
 
 const navigation = [
   { name: 'Dashboard', to: '/', icon: LayoutDashboard },
@@ -29,6 +30,7 @@ export default function Layout() {
   // Below md the sidebar slides over the page and opens from the top bar
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
+  const unread = useNotifications().data?.unread_count ?? 0
   const symbol = useMatch('/stock/:symbol')?.params.symbol
   const path = pathname.replace(/\/+$/, '') || '/'
   // Company aliases are reached from Settings, and count as part of it
@@ -89,6 +91,12 @@ export default function Layout() {
             >
               <item.icon className="w-5 h-5" />
               <span className="font-medium">{item.name}</span>
+              {item.to === '/alerts' && unread > 0 && (
+                <span className="ml-auto px-2 py-0.5 rounded-full bg-primary-600 text-white text-xs font-semibold">
+                  {unread}
+                  <span className="sr-only"> new</span>
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -106,10 +114,11 @@ export default function Layout() {
         <div className="md:hidden flex items-center space-x-3 px-4 py-3 bg-white border-b border-gray-200">
           <button
             onClick={() => setMenuOpen((open) => !open)}
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            className="p-2 -ml-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+            aria-label={menuOpen ? 'Close menu' : unread > 0 ? `Open menu, ${unread} new alerts` : 'Open menu'}
+            className="relative p-2 -ml-2 text-gray-700 hover:bg-gray-100 rounded-lg"
           >
             {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            {!menuOpen && unread > 0 && <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-primary-600" />}
           </button>
           <span className="font-bold text-gray-900">Stonk Bro</span>
         </div>

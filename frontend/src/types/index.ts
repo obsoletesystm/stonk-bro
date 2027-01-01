@@ -201,3 +201,18 @@ export interface PredictionScorecard {
   rmse: number | null
   no_change_rmse: number | null
 }
+
+export interface Notification {
+  id: number
+  symbol: string
+  condition: string
+  threshold: number
+  price: number | null
+  triggered_at: string
+  read_at: string | null
+}
+
+export interface Notifications {
+  unread_count: number
+  notifications: Notification[]
+}

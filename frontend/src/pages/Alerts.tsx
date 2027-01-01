@@ -4,6 +4,7 @@ import { Plus, Bell, BellOff, Trash2, History, TrendingUp, Newspaper } from 'luc
 import Card from '../components/Card'
 import StatCard from '../components/StatCard'
 import LoadState from '../components/LoadState'
+import RecentAlerts from '../components/RecentAlerts'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AlertHistoryModal from '../components/AlertHistoryModal'
 import { getAlerts, deleteAlert, updateAlert } from '../lib/api'
@@ -29,6 +30,8 @@ export default function Alerts() {
     mutationFn: (id: number) => deleteAlert(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['alerts'] })
+      // its past triggers went with it
+      queryClient.invalidateQueries({ queryKey: ['notifications'] })
     },
   })
 
@@ -96,6 +99,8 @@ export default function Alerts() {
           <span>Create Alert</span>
         </button>
       </div>
+
+      <RecentAlerts />
 
       {/* Overview Cards: with no alerts they are four zeros above the empty state */}
       {alerts.length > 0 && (
