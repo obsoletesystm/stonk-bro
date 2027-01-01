@@ -6,6 +6,7 @@ from app.models.alert import Alert, AlertHistory
 from app.models.watch import WatchPick
 from app.models.prediction import PredictionLog
 from app.models.recommendation import DismissedRecommendation
+from app.models.news_notice import NewsNotice
 from app.models.sentiment import (
     RawContent,
     ScrapedSource,
@@ -27,6 +28,7 @@ __all__ = [
     "WatchPick",
     "PredictionLog",
     "DismissedRecommendation",
+    "NewsNotice",
     # Sentiment models
     "RawContent",
     "ScrapedSource",

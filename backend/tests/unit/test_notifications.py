@@ -6,13 +6,15 @@ from sqlalchemy.orm import sessionmaker
 from app.api.v1.endpoints.notifications import ReadUpTo, list_notifications, mark_read
 from app.core.db import Base
 from app.models.alert import Alert, AlertCondition, AlertHistory
+from app.models.news_notice import NewsNotice
+from app.models.recommendation import DismissedRecommendation
 from app.services.alert_service import AlertService
 
 
 @pytest.fixture
 def db():
     engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine, tables=[Alert.__table__, AlertHistory.__table__])
+    Base.metadata.create_all(engine, tables=[m.__table__ for m in (Alert, AlertHistory, NewsNotice, DismissedRecommendation)])
     session = sessionmaker(bind=engine)()
     yield session
     session.close()

@@ -56,7 +56,10 @@ export const getRecommendations = () => api.get('/alerts/recommendations')
 export const dismissRecommendation = (key: { symbol: string; condition: string }) =>
   api.post('/alerts/recommendations/dismiss', key)
 export const getNotifications = () => api.get('/notifications')
-export const markNotificationsRead = (up_to: number) => api.post('/notifications/read', { up_to })
+export const markNotificationsRead = (newest: { up_to?: number; news_up_to?: number }) =>
+  api.post('/notifications/read', newest)
+export const muteNewsNotices = (symbol: string) => api.post('/notifications/mute', { symbol })
+export const unmuteNewsNotices = (symbol: string) => api.delete(`/notifications/mute/${encodeURIComponent(symbol)}`)
 export const getAlertHistory = (id: number) => api.get(`/alerts/${id}/history`)
 
 // News endpoints

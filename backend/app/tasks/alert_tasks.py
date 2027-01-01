@@ -6,6 +6,7 @@ from celery import Task
 from app.celery_app import celery_app
 from app.core.db import SessionLocal
 from app.services.alert_service import AlertService
+from app.services.news_notices import raise_notices
 from app.utils.discord import send_price_alert_discord, send_news_alert_discord
 
 logger = logging.getLogger(__name__)
@@ -108,6 +109,15 @@ def check_news_alerts_task(self):
                 history_id=alert_info["history_id"],
                 alert_type="news"
             )
+
+        # Stocks you do not hold that started trending. A failure here must not lose the alerts above.
+        try:
+            logger.info(f"News notices raised: {raise_notices(self.db)}")
+        except SoftTimeLimitExceeded:
+            raise
+        except Exception as e:
+            self.db.rollback()
+            logger.exception(f"Error raising news notices: {e}")
 
         return {
             "status": "success",

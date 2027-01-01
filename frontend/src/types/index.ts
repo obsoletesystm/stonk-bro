@@ -202,15 +202,28 @@ export interface PredictionScorecard {
   no_change_rmse: number | null
 }
 
-export interface Notification {
+interface NotificationBase {
   id: number
   symbol: string
-  condition: string
-  threshold: number
-  price: number | null
   triggered_at: string
   read_at: string | null
 }
+
+export interface AlertNotification extends NotificationBase {
+  kind: 'alert'
+  condition: string
+  threshold: number
+  price: number | null
+}
+
+export interface NewsNotification extends NotificationBase {
+  kind: 'news'
+  message: string
+  digest: string | null
+  muted: boolean
+}
+
+export type Notification = AlertNotification | NewsNotification
 
 export interface Notifications {
   unread_count: number
