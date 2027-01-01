@@ -5,7 +5,9 @@ import { Search, TrendingUp, TrendingDown, ArrowRight, BarChart3 } from 'lucide-
 import Card from '../components/Card'
 import Loader from '../components/Loader'
 import { searchStocks, getStockQuote } from '../lib/api'
+import { useHoldings } from '../lib/useHoldings'
 import type { StockSearchResult, StockQuote } from '../types'
+import { usePreferences } from '../lib/preferences'
 import { price } from '../lib/format'
 
 export default function StockSearch() {
@@ -34,7 +36,13 @@ export default function StockSearch() {
 
   const results: StockSearchResult[] = searchResults || []
 
-  const popularStocks = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'TSLA', 'NVDA', 'META', 'BRK-B']
+  const [{ recentSymbols }] = usePreferences()
+  const { holdings } = useHoldings()
+  const held = [...new Set(holdings.map((h) => h.symbol))]
+  const shortcuts = [
+    { title: 'Your Holdings', symbols: held },
+    { title: 'Recently Viewed', symbols: recentSymbols.filter((s) => !held.includes(s)) },
+  ].filter((group) => group.symbols.length > 0)
 
   const handleStockClick = (symbol: string) => {
     navigate(`/stock/${symbol}`)
@@ -99,21 +107,17 @@ export default function StockSearch() {
         </div>
       )}
 
-      {/* Popular Stocks */}
-      {!searchQuery && (
-        <div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Popular Stocks</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {popularStocks.map((symbol) => (
-              <PopularStockCard
-                key={symbol}
-                symbol={symbol}
-                onClick={() => handleStockClick(symbol)}
-              />
-            ))}
+      {!searchQuery &&
+        shortcuts.map((group) => (
+          <div key={group.title} className="mb-8">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">{group.title}</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {group.symbols.map((symbol) => (
+                <QuoteCard key={symbol} symbol={symbol} onClick={() => handleStockClick(symbol)} />
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        ))}
     </div>
   )
 }
@@ -150,12 +154,12 @@ function StockResultCard({ stock, onClick }: StockResultCardProps) {
   )
 }
 
-interface PopularStockCardProps {
+interface QuoteCardProps {
   symbol: string
   onClick: () => void
 }
 
-function PopularStockCard({ symbol, onClick }: PopularStockCardProps) {
+function QuoteCard({ symbol, onClick }: QuoteCardProps) {
   const { data: quoteData, isLoading } = useQuery({
     queryKey: ['stock-quote', symbol],
     queryFn: async () => {
@@ -212,7 +216,8 @@ function PopularStockCard({ symbol, onClick }: PopularStockCardProps) {
         </>
       ) : (
         <div className="text-center py-8">
-          <p className="text-gray-500 text-sm">Unable to load quote</p>
+          <h3 className="text-lg font-bold text-gray-900">{symbol}</h3>
+          <p className="text-gray-500 text-sm mt-1">Unable to load quote</p>
         </div>
       )}
     </button>

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useQuery, useQueries } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Newspaper, Search, TrendingUp, TrendingDown, Activity, ExternalLink, Calendar } from 'lucide-react'
 import Card from '../components/Card'
 import LoadState from '../components/LoadState'
-import { getNews, getNewsStats, getPortfolios, getPortfolioPerformance } from '../lib/api'
-import type { NewsArticle, Portfolio, PortfolioPerformance } from '../types'
+import { getNews, getNewsStats } from '../lib/api'
+import { useHoldings } from '../lib/useHoldings'
+import type { NewsArticle } from '../types'
 import { format } from 'date-fns'
 import { sentimentKind } from '../lib/sentiment'
 
@@ -26,17 +27,8 @@ export default function News() {
   const [mine, setMine] = useState(false) // only the stocks you hold; replaces the symbol filter
   const limit = 20
 
-  const { data: portfolios } = useQuery({
-    queryKey: ['portfolios'],
-    queryFn: async () => (await getPortfolios()).data as Portfolio[],
-  })
-  const performances = useQueries({
-    queries: (portfolios || []).map((p) => ({
-      queryKey: ['portfolio-performance', p.id],
-      queryFn: async (): Promise<PortfolioPerformance> => (await getPortfolioPerformance(p.id)).data,
-    })),
-  })
-  const held = [...new Set(performances.flatMap((q) => q.data?.holdings.map((h) => h.symbol) || []))].sort().join(',')
+  const { holdings } = useHoldings()
+  const held = [...new Set(holdings.map((h) => h.symbol))].sort().join(',')
   const symbols = mine ? held : symbolFilter.toUpperCase()
 
   const newsQuery = useQuery({

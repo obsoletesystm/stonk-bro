@@ -1,12 +1,13 @@
-import { useQuery, useQueries } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { TrendingUp, TrendingDown, DollarSign, Bell, Calculator } from 'lucide-react'
 import Card from '../components/Card'
 import StatCard from '../components/StatCard'
 import Term from '../components/Term'
 import LoadState from '../components/LoadState'
-import { getHealth, getPortfolios, getPortfolioPerformance, getAlerts, getTrending, getTFSARoom } from '../lib/api'
-import type { Portfolio, PortfolioPerformance, TrendingStock } from '../types'
+import { getHealth, getAlerts, getTrending, getTFSARoom } from '../lib/api'
+import type { TrendingStock } from '../types'
 import { usePreferences } from '../lib/preferences'
+import { useHoldings } from '../lib/useHoldings'
 import { Link } from 'react-router-dom'
 import { money, pricesUpdated } from '../lib/format'
 
@@ -123,23 +124,9 @@ export default function Dashboard() {
     },
   })
 
-  const portfoliosQuery = useQuery({
-    queryKey: ['portfolios'],
-    queryFn: async () => {
-      const res = await getPortfolios()
-      return res.data
-    },
-  })
-
+  // refetched to keep prices current; pauses while the tab is hidden
+  const { portfoliosQuery, performances, holdings: lots } = useHoldings(60_000)
   const portfoliosData = portfoliosQuery.data
-
-  const performances = useQueries({
-    queries: ((portfoliosData as Portfolio[] | undefined) || []).map((p) => ({
-      queryKey: ['portfolio-performance', p.id],
-      queryFn: async (): Promise<PortfolioPerformance> => (await getPortfolioPerformance(p.id)).data,
-      refetchInterval: 60_000, // keeps prices current; pauses while the tab is hidden
-    })),
-  })
 
   const alertsQuery = useQuery({
     queryKey: ['alerts'],
@@ -160,7 +147,7 @@ export default function Dashboard() {
   const totalCost = perf.reduce((sum, p) => sum + p.total_cost, 0)
   const totalGain = perf.reduce((sum, p) => sum + p.total_gain_loss, 0)
   const totalGainPercent = totalCost > 0 ? (totalGain / totalCost) * 100 : 0
-  const holdings = perf.flatMap((p) => p.holdings).sort((a, b) => (b.current_value ?? 0) - (a.current_value ?? 0))
+  const holdings = [...lots].sort((a, b) => (b.current_value ?? 0) - (a.current_value ?? 0))
   // Only what needs attention is shown. A failed check says nothing is known to work
   const health = healthQuery.data
   const problems = healthQuery.isError

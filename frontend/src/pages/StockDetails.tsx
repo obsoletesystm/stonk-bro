@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
-import { useQuery, useQueries } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeft,
   TrendingUp,
@@ -11,7 +11,6 @@ import {
   Percent,
   Plus,
   Bell,
-  Target,
   CalendarDays,
 } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
@@ -25,10 +24,14 @@ import PredictionRecord from '../components/PredictionRecord'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AddHoldingModal from '../components/AddHoldingModal'
 import { sentimentKind } from '../lib/sentiment'
-import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getNews, getPortfolios, getPortfolioPerformance, getDividendShares } from '../lib/api'
-import type { StockQuote, Prediction, SentimentSummary, Portfolio, Holding, NewsArticle } from '../types'
+import { getStockQuote, getStockHistory, getStockPrediction, getNewsSentiment, getNews, getDividendShares } from '../lib/api'
+import type { StockQuote, Prediction, SentimentSummary, NewsArticle } from '../types'
 import { format, parseISO } from 'date-fns'
+import { rememberSymbol } from '../lib/preferences'
+import { useHoldings } from '../lib/useHoldings'
 import { currencyOf, money, price, pricesUpdated } from '../lib/format'
+
+const MIN_FOR_TREND = 5
 
 const day = (iso: string) => format(parseISO(iso), 'MMM d, yyyy')
 
@@ -52,6 +55,12 @@ export default function StockDetails() {
     enabled: !!symbol,
     refetchInterval: 60_000, // keeps the price current; pauses while the tab is hidden
   })
+
+  // Only a symbol with a quote is remembered, so a mistyped address is not offered again on Search
+  const found = !!quoteData
+  useEffect(() => {
+    if (found && symbol) rememberSymbol(symbol.toUpperCase())
+  }, [found, symbol])
 
   // What you held before the ex-date is what the dividend pays on
   const exDate = quoteData?.ex_dividend_date
@@ -100,22 +109,10 @@ export default function StockDetails() {
   })
   const articles: NewsArticle[] = newsData?.articles || []
 
-  const { data: portfoliosData } = useQuery({
-    queryKey: ['portfolios'],
-    queryFn: async () => (await getPortfolios()).data,
-  })
-  const portfolios = (portfoliosData as Portfolio[] | undefined) || []
+  const { portfolios, holdings } = useHoldings()
   const portfolioId: number | undefined = portfolios[0]?.id
   // Only a holding can be trained: its prices are fetched daily, so its prediction does not go stale
-  const holdingQueries = useQueries({
-    queries: portfolios.map((p) => ({
-      queryKey: ['portfolio-performance', p.id],
-      queryFn: async () => (await getPortfolioPerformance(p.id)).data,
-    })),
-  })
-  const lots = holdingQueries.flatMap((q) =>
-    ((q.data as { holdings: Holding[] } | undefined)?.holdings || []).filter((h) => h.symbol === symbol?.toUpperCase()),
-  )
+  const lots = holdings.filter((h) => h.symbol === symbol?.toUpperCase())
   const held = lots.length > 0
   const sum = (field: 'shares' | 'total_cost' | 'current_value' | 'gain_loss') =>
     lots.reduce((total, h) => total + (h[field] ?? 0), 0)
@@ -360,18 +357,13 @@ export default function StockDetails() {
               </div>
             ) : prediction && prediction.model_metadata?.beats_baseline !== true ? (
               <p className="py-6 text-sm text-gray-600">
-                The {prediction.model_type} model for this stock is not clearly better than guessing that the price
+                The model for this stock is not clearly better than guessing that the price
                 will not change, so its prediction is not shown.
               </p>
             ) : prediction ? (
               <div className="space-y-4">
                 <div className="text-center p-6 bg-gradient-to-br from-primary-50 to-primary-100 rounded-lg">
-                  <div className="flex items-center justify-center mb-2">
-                    <Target className="w-6 h-6 text-primary-600 mr-2" />
-                    <span className="text-sm font-medium text-primary-900">
-                      {prediction.model_type}
-                    </span>
-                  </div>
+                  <p className="text-sm font-medium text-primary-900 mb-2">Predicted price</p>
                   {prediction.predicted_price !== undefined && (
                     <p className="text-3xl font-bold text-primary-900">
                       {price(prediction.predicted_price, symbol)}
@@ -435,9 +427,7 @@ export default function StockDetails() {
           <>
             {sentiment && sentiment.total_articles > 0 && (
               <p className="mb-4 text-sm text-gray-600">
-                Last 7 days: {sentiment.total_articles} article{sentiment.total_articles === 1 ? '' : 's'}, average sentiment{' '}
-                {sentiment.avg_sentiment.toFixed(3)}
-                <Term name="sentiment" />
+                Last 7 days: {sentiment.total_articles} article{sentiment.total_articles === 1 ? '' : 's'}, overall tone
                 <span
                   className={`ml-2 px-2 py-0.5 rounded-full text-xs font-medium ${
                     getSentimentLabel(sentiment.avg_sentiment, sentiment.total_articles).bg
@@ -445,7 +435,11 @@ export default function StockDetails() {
                 >
                   {getSentimentLabel(sentiment.avg_sentiment, sentiment.total_articles).label}
                 </span>
-                {sentiment.sentiment_trend && `, trend ${sentiment.sentiment_trend}`}
+                <Term name="sentiment" />
+                {/* a trend from a few articles means nothing */}
+                {sentiment.total_articles >= MIN_FOR_TREND &&
+                  ['improving', 'declining'].includes(sentiment.sentiment_trend ?? '') &&
+                  ` · getting more ${sentiment.sentiment_trend === 'improving' ? 'positive' : 'negative'}`}
               </p>
             )}
             {articles.length === 0 ? (

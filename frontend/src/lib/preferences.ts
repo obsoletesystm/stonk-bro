@@ -8,9 +8,10 @@ export interface Preferences {
   trendingWindowHours: number
   watchMaxPrice: number | null // null: the scan's own limit
   watchMinVolume: number | null
+  recentSymbols: string[] // stock pages opened, newest first
 }
 
-const DEFAULTS: Preferences = { defaultPortfolioId: null, trendingWindowHours: 48, watchMaxPrice: null, watchMinVolume: null }
+const DEFAULTS: Preferences = { defaultPortfolioId: null, trendingWindowHours: 48, watchMaxPrice: null, watchMinVolume: null, recentSymbols: [] }
 
 function load(): Preferences {
   try {
@@ -20,11 +21,24 @@ function load(): Preferences {
   }
 }
 
+function save(prefs: Preferences) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(prefs))
+  } catch {
+    // storage blocked or full: the choice is not kept, and the page still works
+  }
+}
+
+export function rememberSymbol(symbol: string) {
+  const prefs = load()
+  save({ ...prefs, recentSymbols: [symbol, ...prefs.recentSymbols.filter((s) => s !== symbol)].slice(0, 8) })
+}
+
 export function usePreferences() {
   const [prefs, setPrefs] = useState<Preferences>(load)
   const update = (patch: Partial<Preferences>) => {
     const next = { ...prefs, ...patch }
-    localStorage.setItem(KEY, JSON.stringify(next))
+    save(next)
     setPrefs(next)
   }
   return [prefs, update] as const
