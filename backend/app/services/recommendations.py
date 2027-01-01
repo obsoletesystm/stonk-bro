@@ -20,6 +20,7 @@ from app.services.news_service import NewsService
 
 UNDER_COST = 0.90
 MOVE_DEVIATIONS, MOVE_FLOOR = 2.5, 3.0  # daily change, percent
+MAD_TO_DEVIATION = 1.4826  # scales a median absolute deviation to a standard deviation on ordinary days
 VOLUME_TIMES = 3
 SPIKE_TIMES = 3.0
 SPIKE_MIN_DAILY = 1.0  # quieter than this and two articles in a day would count as a spike
@@ -57,7 +58,10 @@ def _price_rules(db: Session, symbol: str, cost: float):
     if len(rows) > RECENT_DAYS:
         recent = closes[-RECENT_DAYS - 1:]
         changes = [(b - a) / a * 100 for a, b in zip(recent, recent[1:]) if a]
-        move = max(MOVE_FLOOR, round(MOVE_DEVIATIONS * statistics.stdev(changes), 1))
+        # the median ignores a few huge days, which would push the threshold out of reach
+        middle = statistics.median(changes)
+        typical = MAD_TO_DEVIATION * statistics.median(abs(c - middle) for c in changes)
+        move = max(MOVE_FLOOR, round(MOVE_DEVIATIONS * typical, 1))
         rules.append((C.PRICE_CHANGE_PERCENT, move, "Bigger than this stock's usual day"))
         median = statistics.median(r.volume for r in rows[-RECENT_DAYS:])
         if median > 0:

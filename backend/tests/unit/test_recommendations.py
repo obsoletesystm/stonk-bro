@@ -41,7 +41,7 @@ def thresholds(db):
 
 
 # a year of quiet days between 90 and 110, ending at 100
-YEAR = [90, 110] + [100, 101] * 120 + [100]
+YEAR = [90, 110] + [100, 100.5] * 120 + [100]
 
 
 def test_price_move_and_volume_rules(db):
@@ -136,3 +136,11 @@ def test_cost_is_averaged_by_shares_across_portfolios(db):
     db.add(PortfolioHolding(portfolio_id=2, symbol="AAA", shares=30, average_cost=104))
     db.commit()
     assert thresholds(db)[C.PRICE_BELOW] == 92.7  # 10% under 103, not under the plain average of 102
+
+
+def test_a_few_huge_days_do_not_inflate_the_unusual_move(db):
+    closes = [100, 102] * 30 + [100]  # about 2% a day
+    for jump in (45, 55):  # and two days near +20%
+        closes[jump:] = [c * 1.2 for c in closes[jump:]]
+    hold(db, cost=50, closes=closes)
+    assert thresholds(db)[C.PRICE_CHANGE_PERCENT] == 7.3  # 2.5 typical deviations of about 2%
