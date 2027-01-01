@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import Card from '../components/Card'
 import LoadState from '../components/LoadState'
-import WatchScorecard from '../components/WatchScorecard'
+import WatchScorecard, { WatchScorecardSummary } from '../components/WatchScorecard'
 import { getWatch } from '../lib/api'
 import { usePreferences } from '../lib/preferences'
 import type { WatchList, WatchStock } from '../types'
@@ -91,6 +91,8 @@ export default function Watch() {
         nothing about which way the price goes. Whether a stock can go in a TFSA depends on its exchange: confirm
         with the CRA before buying.
       </div>
+
+      <WatchScorecardSummary />
 
       <Card
         title="Unusual volume"
