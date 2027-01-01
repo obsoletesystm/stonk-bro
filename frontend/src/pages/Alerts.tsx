@@ -5,6 +5,7 @@ import Card from '../components/Card'
 import StatCard from '../components/StatCard'
 import LoadState from '../components/LoadState'
 import RecentAlerts from '../components/RecentAlerts'
+import SuggestedAlerts from '../components/SuggestedAlerts'
 import CreateAlertModal from '../components/CreateAlertModal'
 import AlertHistoryModal from '../components/AlertHistoryModal'
 import { getAlerts, deleteAlert, updateAlert } from '../lib/api'
@@ -101,6 +102,7 @@ export default function Alerts() {
       </div>
 
       <RecentAlerts />
+      <SuggestedAlerts />
 
       {/* Overview Cards: with no alerts they are four zeros above the empty state */}
       {alerts.length > 0 && (

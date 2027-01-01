@@ -8,13 +8,15 @@ from typing import List, Optional
 from app.core.db import get_db
 from app.services.alert_service import AlertService
 from app.services.data_fetcher import require_price
+from app.services.recommendations import dismiss, recommend
 from app.services.news_alert_service import NewsAlertService
 from app.schemas.alert import (
     AlertCreate,
     AlertUpdate,
     AlertResponse,
     AlertHistoryResponse,
-    AlertWithHistory
+    AlertWithHistory,
+    RecommendationKey,
 )
 from app.models.alert import AlertStatus
 from app.utils.discord import send_discord_webhook
@@ -34,6 +36,19 @@ def test_notification():
     if not send_discord_webhook(url, content="Stonk Bro test message: alert notifications are working."):
         raise HTTPException(status_code=502, detail="Discord did not accept the message. Check the webhook URL.")
     return {"status": "sent"}
+
+
+# declared before /{alert_id}, which would otherwise take "recommendations" for an id
+@router.get("/recommendations")
+def list_recommendations(db: Session = Depends(get_db)):
+    """Alerts worth setting for held stocks. Add one with POST /alerts/."""
+    return recommend(db)
+
+
+@router.post("/recommendations/dismiss", status_code=204)
+def dismiss_recommendation(key: RecommendationKey, db: Session = Depends(get_db)):
+    """Stop suggesting this alert type for this stock for 90 days"""
+    dismiss(db, key.symbol, key.condition)
 
 
 @router.post("/", response_model=AlertResponse, status_code=201)
