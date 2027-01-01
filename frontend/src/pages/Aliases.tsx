@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link2 } from 'lucide-react'
 import Card from '../components/Card'
@@ -35,7 +36,8 @@ export default function Aliases() {
   return (
     <div className="p-4 md:p-8">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Company Aliases</h1>
+        <Link to="/settings" className="text-sm text-primary-600 hover:text-primary-700">← Settings</Link>
+        <h1 className="text-3xl font-bold text-gray-900 mt-2">Company Aliases</h1>
         <p className="text-gray-600 mt-2">
           Names found in news that the model thinks belong to a ticker. Approve the right ones, fix the
           symbol if it is wrong, reject the rest. Only approved names link news to a stock, and only for

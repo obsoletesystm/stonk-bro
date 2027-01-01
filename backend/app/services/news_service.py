@@ -289,16 +289,16 @@ class NewsService:
 
         Args:
             db: Database session
-            symbol: Optional symbol filter
+            symbol: Optional symbol filter; several separated by commas count an article tagged with any of them once
 
         Returns:
             Dictionary with statistics
         """
-        query = db.query(NewsArticle).filter(_HAS_STOCK)
-
+        scope = [_HAS_STOCK]
         if symbol:
-            # Use text cast to avoid JSON LIKE operator issues
-            query = query.filter(_tagged(symbol))
+            scope.append(or_(*(_tagged(s.strip()) for s in symbol.split(","))))
+
+        query = db.query(NewsArticle).filter(*scope)
 
         total_articles = query.count()
 
@@ -310,11 +310,7 @@ class NewsService:
         sources = db.query(
             NewsArticle.source,
             func.count(NewsArticle.id).label('count')
-        ).filter(_HAS_STOCK)
-
-        if symbol:
-            # Use text cast to avoid JSON LIKE operator issues
-            sources = sources.filter(_tagged(symbol))
+        ).filter(*scope)
 
         sources = sources.group_by(NewsArticle.source).all()
 
@@ -322,11 +318,7 @@ class NewsService:
         sentiments = db.query(
             NewsArticle.sentiment_label,
             func.count(NewsArticle.id).label('count')
-        ).filter(_HAS_STOCK)
-
-        if symbol:
-            # Use text cast to avoid JSON LIKE operator issues
-            sentiments = sentiments.filter(_tagged(symbol))
+        ).filter(*scope)
 
         sentiments = sentiments.filter(
             NewsArticle.sentiment_label.isnot(None)

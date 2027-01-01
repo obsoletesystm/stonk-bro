@@ -24,6 +24,9 @@ def test_a_bare_symbol_finds_its_listing_and_a_suffixed_one_stays_exact():
 
     assert found("T") == ["T", "T.TO"]
     assert found("T.TO") == ["T.TO"]
+    # "My holdings" asks for several at once
+    assert NewsService.get_news_stats(db, "T.TO,TD.TO")["total_articles"] == 2
+    assert NewsService.get_news(db, symbols=["T.TO", "TD.TO"])[1] == 2
 
 
 def test_articles_tagged_with_no_stock_are_left_out_of_lists_and_totals():

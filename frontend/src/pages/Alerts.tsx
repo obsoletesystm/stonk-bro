@@ -97,16 +97,18 @@ export default function Alerts() {
         </button>
       </div>
 
-      {/* Overview Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <StatCard label="Active Alerts" term="alert" value={activeCount} icon={Bell} iconClassName="w-8 h-8 text-green-600" />
+      {/* Overview Cards: with no alerts they are four zeros above the empty state */}
+      {alerts.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <StatCard label="Active Alerts" term="alert" value={activeCount} icon={Bell} iconClassName="w-8 h-8 text-green-600" />
 
-        <StatCard label="Triggered" value={triggeredCount} icon={BellOff} valueClassName="text-2xl font-bold text-orange-600 mt-1" iconClassName="w-8 h-8 text-orange-600" />
+          <StatCard label="Triggered" value={triggeredCount} icon={BellOff} valueClassName="text-2xl font-bold text-orange-600 mt-1" iconClassName="w-8 h-8 text-orange-600" />
 
-        <StatCard label="Price Alerts" value={priceAlerts} icon={TrendingUp} />
+          <StatCard label="Price Alerts" value={priceAlerts} icon={TrendingUp} />
 
-        <StatCard label="News Alerts" value={newsAlerts} icon={Newspaper} />
-      </div>
+          <StatCard label="News Alerts" value={newsAlerts} icon={Newspaper} />
+        </div>
+      )}
 
       {/* Filters */}
       <div className="mb-6 flex flex-wrap items-center gap-2">

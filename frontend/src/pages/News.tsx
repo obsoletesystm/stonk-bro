@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueries } from '@tanstack/react-query'
 import { Newspaper, Search, TrendingUp, TrendingDown, Activity, ExternalLink, Calendar } from 'lucide-react'
 import Card from '../components/Card'
-import StatCard from '../components/StatCard'
 import LoadState from '../components/LoadState'
-import { getNews, getNewsStats } from '../lib/api'
-import type { NewsArticle } from '../types'
+import { getNews, getNewsStats, getPortfolios, getPortfolioPerformance } from '../lib/api'
+import type { NewsArticle, Portfolio, PortfolioPerformance } from '../types'
 import { format } from 'date-fns'
 import { sentimentKind } from '../lib/sentiment'
 
@@ -24,18 +23,32 @@ export default function News() {
   const [symbolFilter, setSymbolFilter] = useState(searchParams.get('symbol') || '')
   const [sentimentFilter, setSentimentFilter] = useState<'all' | 'positive' | 'neutral' | 'negative'>('all')
   const [page, setPage] = useState(1)
+  const [mine, setMine] = useState(false) // only the stocks you hold; replaces the symbol filter
   const limit = 20
 
+  const { data: portfolios } = useQuery({
+    queryKey: ['portfolios'],
+    queryFn: async () => (await getPortfolios()).data as Portfolio[],
+  })
+  const performances = useQueries({
+    queries: (portfolios || []).map((p) => ({
+      queryKey: ['portfolio-performance', p.id],
+      queryFn: async (): Promise<PortfolioPerformance> => (await getPortfolioPerformance(p.id)).data,
+    })),
+  })
+  const held = [...new Set(performances.flatMap((q) => q.data?.holdings.map((h) => h.symbol) || []))].sort().join(',')
+  const symbols = mine ? held : symbolFilter.toUpperCase()
+
   const newsQuery = useQuery({
-    queryKey: ['news', symbolFilter, sentimentFilter, page],
+    queryKey: ['news', symbols, sentimentFilter, page],
     queryFn: async () => {
       const params: any = {
         page,
         page_size: limit,
       }
 
-      if (symbolFilter) {
-        params.symbols = symbolFilter.toUpperCase()
+      if (symbols) {
+        params.symbols = symbols
       }
 
       if (sentimentFilter !== 'all') {
@@ -50,8 +63,8 @@ export default function News() {
 
   // Every article (for this symbol), not only the page of 20 below
   const { data: stats } = useQuery({
-    queryKey: ['news-stats', symbolFilter],
-    queryFn: async () => (await getNewsStats(symbolFilter.toUpperCase())).data,
+    queryKey: ['news-stats', symbols],
+    queryFn: async () => (await getNewsStats(symbols)).data,
   })
 
   const articles: NewsArticle[] = newsData?.articles || []
@@ -77,17 +90,6 @@ export default function News() {
         <p className="text-gray-600 mt-2">Latest market news with AI-powered sentiment analysis</p>
       </div>
 
-      {/* Stats Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <StatCard label="Total Articles" value={stats?.total_articles ?? '-'} icon={Newspaper} />
-
-        <StatCard label="Positive" value={stats ? stats.by_sentiment.positive ?? 0 : '-'} icon={TrendingUp} valueClassName="text-2xl font-bold text-green-600 mt-1" iconClassName="w-8 h-8 text-green-600" />
-
-        <StatCard label="Neutral" value={stats ? stats.by_sentiment.neutral ?? 0 : '-'} icon={Activity} valueClassName="text-2xl font-bold text-gray-600 mt-1" iconClassName="w-8 h-8 text-gray-600" />
-
-        <StatCard label="Negative" value={stats ? stats.by_sentiment.negative ?? 0 : '-'} icon={TrendingDown} valueClassName="text-2xl font-bold text-red-600 mt-1" iconClassName="w-8 h-8 text-red-600" />
-      </div>
-
       {/* Filters */}
       <div className="mb-6 space-y-4">
         {/* Symbol Search */}
@@ -99,7 +101,10 @@ export default function News() {
             <input
               type="text"
               value={symbolFilter}
-              onChange={(e) => setSymbolFilter(e.target.value)}
+              onChange={(e) => {
+                setSymbolFilter(e.target.value)
+                setMine(false)
+              }}
               aria-label="Filter by symbol"
               placeholder="Filter by symbol (e.g., AAPL)"
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -121,8 +126,24 @@ export default function News() {
               }`}
             >
               {filter.charAt(0).toUpperCase() + filter.slice(1)}
+              {stats && ` (${filter === 'all' ? stats.total_articles : (stats.by_sentiment[filter] ?? 0)})`}
             </button>
           ))}
+          {held && (
+            <button
+              onClick={() => {
+                setMine((m) => !m)
+                setSymbolFilter('')
+                setPage(1)
+              }}
+              aria-pressed={mine}
+              className={`sm:ml-4 px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                mine ? 'bg-primary-600 border-primary-600 text-white' : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              My holdings
+            </button>
+          )}
         </div>
       </div>
 
@@ -135,8 +156,8 @@ export default function News() {
             <Newspaper className="w-16 h-16 text-gray-400 mx-auto mb-4" />
             <h3 className="text-lg font-semibold text-gray-900 mb-2">No articles found</h3>
             <p className="text-gray-600">
-              {symbolFilter
-                ? `No news articles found for ${symbolFilter}`
+              {symbols
+                ? `No news articles found for ${symbols.split(',').join(', ')}`
                 : 'No news articles available at this time'}
             </p>
           </div>
@@ -252,11 +273,6 @@ function NewsArticleCard({ article }: NewsArticleCardProps) {
               <span>{format(new Date(article.published_at), 'MMM d, yyyy h:mm a')}</span>
             </div>
 
-            <div className="flex items-center space-x-1">
-              <Newspaper className="w-4 h-4" />
-              <span>{article.source}</span>
-            </div>
-
             {article.symbols && article.symbols.length > 0 && (
               <div className="flex items-center space-x-2">
                 <span className="text-gray-400">•</span>
@@ -276,17 +292,6 @@ function NewsArticleCard({ article }: NewsArticleCardProps) {
               </div>
             )}
 
-            {article.sentiment_score != null && (
-              <>
-                <span className="text-gray-400">•</span>
-                <div className="flex items-center space-x-1">
-                  <span className="text-gray-500">Score:</span>
-                  <span className={`font-medium ${sentiment.color}`}>
-                    {article.sentiment_score.toFixed(3)}
-                  </span>
-                </div>
-              </>
-            )}
           </div>
         </div>
       </div>
