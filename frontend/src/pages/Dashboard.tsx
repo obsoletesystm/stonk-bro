@@ -1,15 +1,22 @@
 import { useQuery, useQueries } from '@tanstack/react-query'
-import { TrendingUp, TrendingDown, DollarSign, Bell, Newspaper } from 'lucide-react'
+import { TrendingUp, TrendingDown, DollarSign, Bell, Calculator } from 'lucide-react'
 import Card from '../components/Card'
 import StatCard from '../components/StatCard'
 import Term from '../components/Term'
-import Loader from '../components/Loader'
 import LoadState from '../components/LoadState'
-import { getHealth, getPortfolios, getPortfolioPerformance, getAlerts, getNews, getTrending } from '../lib/api'
+import { getHealth, getPortfolios, getPortfolioPerformance, getAlerts, getTrending, getTFSARoom } from '../lib/api'
 import type { Portfolio, PortfolioPerformance, TrendingStock } from '../types'
 import { usePreferences } from '../lib/preferences'
 import { Link } from 'react-router-dom'
 import { money, pricesUpdated } from '../lib/format'
+
+const SERVICES = [
+  ['database', 'Database'],
+  ['redis', 'Redis Cache'],
+  ['celery', 'Celery Worker'],
+  ['ollama', 'Ollama'],
+  ['processing', 'News Processing'],
+] as const
 
 const WINDOWS = [
   { hours: 24, label: 'Last 24 hours' },
@@ -88,8 +95,27 @@ function TrendingCard() {
   )
 }
 
+function TfsaRoomCard() {
+  // 422 means no birth year is saved yet: something to set up, not a failure
+  const query = useQuery({
+    queryKey: ['tfsa-room', 'dashboard'],
+    queryFn: async () => (await getTFSARoom()).data,
+    retry: false,
+  })
+  const r = query.data
+  const unset = (query.error as { response?: { status?: number } } | null)?.response?.status === 422
+  return (
+    <StatCard label="TFSA Room" term="tfsaRoom" value={r ? money(r.contribution_room) : '-'} icon={Calculator}>
+      {unset && <Link to="/settings" className="text-sm text-primary-600">Set your birth year →</Link>}
+      {query.isError && !unset && <p className="text-sm text-red-600 mt-1">Could not load</p>}
+      {r?.over_contributed_by > 0 && <p className="text-sm text-red-600 mt-1">Over the limit by {money(r.over_contributed_by)}</p>}
+      {r?.limits_out_of_date && <p className="text-sm text-yellow-700 mt-1">This year's limit is not counted</p>}
+    </StatCard>
+  )
+}
+
 export default function Dashboard() {
-  const { data: healthData, isLoading: healthLoading } = useQuery({
+  const healthQuery = useQuery({
     queryKey: ['health'],
     queryFn: async () => {
       const res = await getHealth()
@@ -123,28 +149,25 @@ export default function Dashboard() {
     },
   })
 
-  const newsQuery = useQuery({
-    queryKey: ['news'],
-    queryFn: async () => {
-      const res = await getNews({ page_size: 5 })
-      return res.data
-    },
-  })
-
-  if (healthLoading) return <Loader />
-
   const alertsData = alertsQuery.data
-  const newsData = newsQuery.data
   const alerts = alertsData || []
   // A figure that has not arrived shows "-", never zero
   const totalsKnown = !!portfoliosData && performances.every((q) => q.data)
-  const failed = [portfoliosQuery, alertsQuery, newsQuery, ...performances].filter((q) => q.isError && !q.data)
+  const failed = [portfoliosQuery, alertsQuery, ...performances].filter((q) => q.isError && !q.data)
 
   const perf = performances.flatMap((q) => (q.data ? [q.data] : []))
   const totalValue = perf.reduce((sum, p) => sum + p.total_value, 0)
   const totalCost = perf.reduce((sum, p) => sum + p.total_cost, 0)
   const totalGain = perf.reduce((sum, p) => sum + p.total_gain_loss, 0)
   const totalGainPercent = totalCost > 0 ? (totalGain / totalCost) * 100 : 0
+  const holdings = perf.flatMap((p) => p.holdings).sort((a, b) => (b.current_value ?? 0) - (a.current_value ?? 0))
+  // Only what needs attention is shown. A failed check says nothing is known to work
+  const health = healthQuery.data
+  const problems = healthQuery.isError
+    ? [['api', 'API', 'unreachable']]
+    : health
+      ? SERVICES.filter(([key]) => health[key] !== 'healthy').map(([key, name]) => [key, name, health[key] || 'unknown'])
+      : []
 
   // The oldest across portfolios, and none if any portfolio with holdings cannot say
   const priceTimes = perf.filter((p) => p.holdings_count > 0).map((p) => p.prices_as_of)
@@ -206,65 +229,57 @@ export default function Dashboard() {
           </div>
         </Card>
 
-        <StatCard label="Active Alerts" term="alert" value={alertsData ? activeAlerts : '-'} icon={Bell}>
-            {triggeredAlerts > 0 && (
-                <p className="text-sm text-orange-600 mt-1">{triggeredAlerts} triggered</p>
-              )}
-          </StatCard>
+        <TfsaRoomCard />
 
-        <StatCard label="News Articles" value={newsData?.total ?? '-'} icon={Newspaper}>
-            <p className="text-sm text-gray-500 mt-1">saved in total</p>
-          </StatCard>
+        <StatCard label="Active Alerts" term="alert" value={alertsData ? activeAlerts : '-'} icon={Bell}>
+          {triggeredAlerts > 0 && <p className="text-sm text-orange-600 mt-1">{triggeredAlerts} triggered</p>}
+        </StatCard>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* System Status */}
-        <Card title="System Status">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Database</span>
-              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                healthData?.database === 'healthy' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-              }`}>
-                {healthData?.database || 'Unknown'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Redis Cache</span>
-              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                healthData?.redis === 'healthy' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-              }`}>
-                {healthData?.redis || 'Unknown'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Celery Worker</span>
-              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                healthData?.celery === 'healthy' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
-              }`}>
-                {healthData?.celery || 'Unknown'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Ollama</span>
-              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                healthData?.ollama === 'healthy' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-              }`}>
-                {healthData?.ollama || 'Unknown'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">News Processing</span>
-              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                healthData?.processing === 'healthy' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-              }`}>
-                {healthData?.processing || 'Unknown'}
-              </span>
-            </div>
-          </div>
+        <Card
+          title="Your Holdings"
+          action={
+            <Link to="/portfolio" className="text-sm font-medium text-primary-600 hover:text-primary-700">
+              Portfolio →
+            </Link>
+          }
+        >
+          {!totalsKnown ? (
+            <LoadState query={performances.find((q) => q.isError) ?? portfoliosQuery} />
+          ) : holdings.length === 0 ? (
+            <p className="text-gray-500 text-sm">No holdings yet. Add one on the Portfolio page.</p>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {holdings.map((h) => (
+                <li key={h.id} className="py-2 flex items-center justify-between gap-3">
+                  <Link to={`/stock/${h.symbol}`} className="font-medium text-primary-600 hover:text-primary-700">{h.symbol}</Link>
+                  <span className="text-sm text-gray-900 ml-auto">
+                    {h.current_value != null ? `${money(h.current_value)} ${h.currency ?? ''}` : 'No price'}
+                  </span>
+                  <span className={`text-sm w-20 text-right ${(h.gain_loss_percent ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {h.gain_loss_percent != null ? `${h.gain_loss_percent >= 0 ? '+' : ''}${h.gain_loss_percent.toFixed(2)}%` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
 
         <TrendingCard />
+
+        {problems.length > 0 && (
+          <Card title="System Status">
+            <div className="space-y-4">
+              {problems.map(([key, name, status]) => (
+                <div key={key} className="flex items-center justify-between">
+                  <span className="text-sm text-gray-600">{name}</span>
+                  <span className="px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">{status}</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {/* Recent Alerts */}
         <Card
