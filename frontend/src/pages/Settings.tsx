@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, Calculator, Newspaper, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Bell, Calculator, Newspaper, SlidersHorizontal, Trash2, Link2 } from 'lucide-react'
 import Card from '../components/Card'
 import Loader from '../components/Loader'
 import LoadState from '../components/LoadState'
@@ -317,6 +318,13 @@ export default function Settings() {
               <span className="font-medium">{label}</span>
             </button>
           ))}
+          <Link
+            to="/aliases"
+            className="w-full flex items-center space-x-3 px-4 py-3 rounded-lg bg-white text-gray-700 hover:bg-gray-50 border border-gray-200"
+          >
+            <Link2 className="w-5 h-5" />
+            <span className="font-medium">Company Aliases</span>
+          </Link>
         </div>
         <div className="lg:col-span-3">
           {activeTab === 'tfsa' && <TFSASettings />}

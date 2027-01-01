@@ -7,7 +7,6 @@ import {
   Bell,
   Newspaper,
   Eye,
-  Link2,
   Settings as SettingsIcon,
   GraduationCap,
   TrendingUp,
@@ -22,7 +21,6 @@ const navigation = [
   { name: 'Alerts', to: '/alerts', icon: Bell },
   { name: 'News', to: '/news', icon: Newspaper },
   { name: 'Watch', to: '/watch', icon: Eye },
-  { name: 'Aliases', to: '/aliases', icon: Link2 },
   { name: 'Learn', to: '/learn', icon: GraduationCap },
   { name: 'Settings', to: '/settings', icon: SettingsIcon },
 ]
@@ -33,7 +31,10 @@ export default function Layout() {
   const { pathname } = useLocation()
   const symbol = useMatch('/stock/:symbol')?.params.symbol
   const path = pathname.replace(/\/+$/, '') || '/'
-  const title = symbol?.toUpperCase() ?? navigation.find((item) => item.to === path)?.name ?? 'Page not found'
+  // Company aliases are reached from Settings, and count as part of it
+  const aliases = path === '/aliases'
+  const title =
+    symbol?.toUpperCase() ?? (aliases ? 'Company Aliases' : navigation.find((item) => item.to === path)?.name) ?? 'Page not found'
 
   useEffect(() => {
     document.title = `${title} - Stonk Bro`
@@ -80,7 +81,7 @@ export default function Layout() {
               onClick={() => setMenuOpen(false)}
               className={({ isActive }) =>
                 `flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
-                  isActive
+                  isActive || (aliases && item.to === '/settings')
                     ? 'bg-primary-50 text-primary-700'
                     : 'text-gray-700 hover:bg-gray-50'
                 }`
